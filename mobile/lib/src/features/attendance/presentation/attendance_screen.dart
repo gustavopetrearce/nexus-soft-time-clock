@@ -10,7 +10,6 @@ import '../../../core/ui/nx_ui.dart';
 import '../application/attendance_controller.dart';
 import '../application/attendance_message.dart';
 import '../application/today_attendance.dart';
-import '../data/break_type_service.dart';
 import '../data/evidence_capture_service.dart';
 import '../data/event_type_service.dart';
 import '../data/site_policy_service.dart';
@@ -32,22 +31,29 @@ class AttendanceScreen extends ConsumerStatefulWidget {
   ConsumerState<AttendanceScreen> createState() => _AttendanceScreenState();
 }
 
+/// Evento a registrar: el tipo y, en un Inicio de descanso, su categoría.
+typedef _Event = ({String eventType, String? breakTypeId});
+
+/// Clave del botón de un evento (para "Registrando…"): varios Inicio de descanso comparten tipo.
+String _eventKey(String eventType, String? breakTypeId) => '$eventType:${breakTypeId ?? ''}';
+
 /// Aviso que queda en pantalla hasta el siguiente intento (HIFI/08 R6).
 class _Notice {
-  const _Notice(this.tone, this.text, {this.icon, this.retryEvent});
+  const _Notice(this.tone, this.text, {this.icon, this.retry});
 
   final NxTone tone;
   final String text;
   final IconData? icon;
 
   /// Evento a repetir con "Reintentar" (vuelve a P05); `null` si no aplica.
-  final String? retryEvent;
+  final _Event? retry;
 }
 
 class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   static const _uuid = Uuid();
 
   /// Evento en curso desde que se leyó el QR hasta el veredicto; su botón muestra "Registrando…".
+  /// Es la [_eventKey] del botón tocado.
   String? _activeEvent;
   _Notice? _notice;
 
@@ -60,31 +66,19 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> _register(String eventType) async {
+  Future<void> _register(String eventType, {String? breakTypeId}) async {
     if (_activeEvent != null) return; // bloquea el doble envío
     setState(() => _notice = null);
 
-    // 0) Al iniciar un descanso, su categoría (almuerzo, comida…) si la empresa las define. Se
-    //    pregunta antes de abrir la cámara: es una decisión del colaborador, no del QR.
-    //    Solo se pueden elegir las que el turno admite y no se usaron hoy (V38); si no queda
-    //    ninguna, se avisa sin abrir la cámara.
-    String? breakTypeId;
-    if (eventType == 'INICIO_DESCANSO') {
-      final pending = await localPendingRecords(ref.read(appDatabaseProvider));
-      final options = await ref
-          .read(breakTypeServiceProvider)
-          .options(usedOffline: breakTypesUsedOfflineToday(pending, DateTime.now()));
-      if (!mounted) return;
-      if (options.isNotEmpty) {
-        if (!options.any((o) => o.available)) {
-          setState(() => _notice = _Notice(NxTone.info, context.l10n.attendanceNoBreaksLeft));
-          return;
-        }
-        final chosen = await _pickBreakType(options);
-        if (!mounted || chosen == null) return;
-        breakTypeId = chosen.id;
-      }
+    // 0) Descansos con categoría ("Inicio de Comida" / "Fin de Comida"): se comprueba antes de abrir
+    //    la cámara lo que el servidor rechazaría (V38), para no gastar un intento. El servidor sigue
+    //    decidiendo; esto solo explica por qué ese botón no aplica ahora.
+    final blocked = _breakBlocker(eventType, breakTypeId);
+    if (blocked != null) {
+      setState(() => _notice = _Notice(NxTone.info, blocked, icon: Icons.free_breakfast_outlined));
+      return;
     }
+    final retry = (eventType: eventType, breakTypeId: breakTypeId);
 
     // 1) Abrir la cámara y esperar el QR válido (o null si el colaborador cancela).
     final raw = await Navigator.of(context).push<String>(
@@ -99,11 +93,11 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     final scope = scopeFromQrToken(raw);
     final l10n = context.l10n;
     if (scope == null) {
-      setState(() => _notice = _Notice(NxTone.error, l10n.attendanceInvalidQr, retryEvent: eventType));
+      setState(() => _notice = _Notice(NxTone.error, l10n.attendanceInvalidQr, retry: retry));
       return;
     }
     final workSiteId = scope.workSiteId;
-    setState(() => _activeEvent = eventType);
+    setState(() => _activeEvent = _eventKey(eventType, breakTypeId));
 
     try {
       // 3) ¿Hace falta foto? Con centro manda su política (HU-13 CA1), consultada al backend y
@@ -128,7 +122,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                 NxTone.info,
                 scope.isCompanyWide ? l10n.attendancePhotoRequiredSiteless : l10n.attendancePhotoRequiredSite,
                 icon: Icons.photo_camera_outlined,
-                retryEvent: eventType,
+                retry: retry,
               ),);
           return;
         }
@@ -153,59 +147,40 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
           );
       final result = ref.read(attendanceControllerProvider).message;
       if (!mounted || result == null) return;
-      _showResult(result, eventType);
+      _showResult(result, retry);
     } catch (e) {
       if (mounted) {
-        setState(() => _notice = _Notice(NxTone.error, l10n.attendanceUnexpected('$e'), retryEvent: eventType));
+        setState(() => _notice = _Notice(NxTone.error, l10n.attendanceUnexpected('$e'), retry: retry));
       }
     } finally {
       if (mounted) setState(() => _activeEvent = null);
     }
   }
 
-  /// Hoja inferior para elegir la categoría del descanso; `null` si el colaborador la cierra. Las no
-  /// disponibles se muestran deshabilitadas con el motivo.
-  Future<BreakType?> _pickBreakType(List<BreakOption> options) {
+  /// Motivo por el que un botón de descanso con categoría no aplica ahora; `null` si se puede
+  /// intentar. Los botones nunca se deshabilitan (DS/09 n.º 1): se explica al tocarlos.
+  String? _breakBlocker(String eventType, String? breakTypeId) {
+    if (breakTypeId == null) return null;
     final l10n = context.l10n;
-    return showModalBottomSheet<BreakType>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-              child: Text(l10n.attendanceBreakTypeTitle, style: Theme.of(sheetContext).textTheme.titleMedium),
-            ),
-            for (final option in options)
-              ListTile(
-                leading: const Icon(Icons.free_breakfast_outlined),
-                title: Text(option.type.label),
-                subtitle: _breakTypeDetails(l10n, option),
-                enabled: option.available,
-                onTap: option.available ? () => Navigator.of(sheetContext).pop(option.type) : null,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget? _breakTypeDetails(AppLocalizations l10n, BreakOption option) {
-    final type = option.type;
-    final parts = [
-      if (option.availability == 'ALREADY_USED') l10n.attendanceBreakUsedToday,
-      if (option.availability == 'NOT_ALLOWED_FOR_SHIFT') l10n.attendanceBreakNotInShift,
-      if (type.maxMinutes != null) l10n.attendanceBreakTypeMax(type.maxMinutes!),
-      if (type.paid) l10n.attendanceBreakTypePaid,
-    ];
-    return parts.isEmpty ? null : Text(parts.join(' · '));
+    final today = ref.read(todayAttendanceProvider).valueOrNull;
+    final options = ref.read(breakOptionsProvider).valueOrNull ?? const <BreakOption>[];
+    final option = options.where((o) => o.type.id == breakTypeId).firstOrNull;
+    final label = option?.type.label ?? '';
+    if (eventType == 'FIN_DESCANSO') {
+      return today?.openBreakTypeId == breakTypeId ? null : l10n.attendanceBreakNotOpen(label);
+    }
+    final openLabel = today == null ? null : _openBreakLabel(today, options);
+    if (openLabel != null) return l10n.attendanceBreakFinishFirst(openLabel);
+    return switch (option?.availability) {
+      'ALREADY_USED' => l10n.attendanceBreakUsedTodayNamed(label),
+      'NOT_ALLOWED_FOR_SHIFT' => l10n.attendanceBreakNotInShiftNamed(label),
+      _ => null,
+    };
   }
 
   /// Resultado del registro: Snackbar si quedó registrado o a salvo; Aviso persistente si se
   /// rechazó o quedó en revisión (con "Reintentar" cuando volver a intentarlo tiene sentido).
-  void _showResult(AttendanceMessage result, String eventType) {
+  void _showResult(AttendanceMessage result, _Event retry) {
     final text = context.l10n.attendanceMessageText(result);
     if (!result.persistent) {
       _snack(text);
@@ -213,7 +188,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     }
     setState(() => _notice = switch (result) {
           InReviewMessage() => _Notice(NxTone.warning, text, icon: Icons.warning_amber_outlined),
-          _ => _Notice(NxTone.error, text, retryEvent: eventType),
+          _ => _Notice(NxTone.error, text, retry: retry),
         },);
   }
 
@@ -265,14 +240,15 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
               icon: notice.icon,
               message: notice.text,
               liveRegion: true,
-              action: notice.retryEvent == null
+              action: notice.retry == null
                   ? null
                   : Align(
                       alignment: Alignment.centerLeft,
                       child: NxBoton(
                         label: l10n.commonRetry,
                         variant: NxBotonVariant.secondary,
-                        onPressed: () => _register(notice.retryEvent!),
+                        onPressed: () =>
+                            _register(notice.retry!.eventType, breakTypeId: notice.retry!.breakTypeId),
                       ),
                     ),
             ),
@@ -287,6 +263,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
           ),
           _EventButtons(
             next: next,
+            today: today,
             activeEvent: _activeEvent,
             onRegister: _register,
           ),
@@ -323,14 +300,32 @@ class _GpsIndicator extends ConsumerWidget {
   }
 }
 
+/// Etiqueta del descanso abierto: la del servidor o, si se inició sin red, la de la caché.
+String? _openBreakLabel(TodayAttendance today, List<BreakOption> options) {
+  final id = today.openBreakTypeId;
+  if (id == null) return null;
+  return today.openBreakLabel ?? options.where((o) => o.type.id == id).firstOrNull?.type.label;
+}
+
 /// Botones de evento (R4): Entrada y Salida a 6 + 6, primary el que toca; los intermedios
 /// habilitados por la empresa (HU-12 CA1) debajo, a ancho completo.
+///
+/// Si la empresa define categorías de descanso ("Desayuno", "Comida"…), el Inicio/Fin de descanso
+/// genéricos se sustituyen por un par "Inicio de X" / "Fin de X" por categoría. El Fin del
+/// descanso abierto es el primary (es lo que toca); los demás explican al tocarlos por qué no
+/// aplican. Sin categorías, los botones genéricos de siempre.
 class _EventButtons extends ConsumerWidget {
-  const _EventButtons({required this.next, required this.activeEvent, required this.onRegister});
+  const _EventButtons({
+    required this.next,
+    required this.today,
+    required this.activeEvent,
+    required this.onRegister,
+  });
 
   final String next;
+  final TodayAttendance? today;
   final String? activeEvent;
-  final Future<void> Function(String eventType) onRegister;
+  final Future<void> Function(String eventType, {String? breakTypeId}) onRegister;
 
   static IconData _iconFor(String eventType) => switch (eventType) {
         'ENTRADA' => Icons.login,
@@ -345,16 +340,74 @@ class _EventButtons extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final intermediate = ref.watch(enabledIntermediateEventTypesProvider).valueOrNull ?? const [];
+    final breakStart = intermediate.any((t) => t.eventType == 'INICIO_DESCANSO');
+    final breakEnd = intermediate.any((t) => t.eventType == 'FIN_DESCANSO');
+    final breakOptions = breakStart ? ref.watch(breakOptionsProvider) : null;
+    // Mientras cargan las categorías no se pintan descansos: evita mostrar un instante los
+    // genéricos a una empresa que sí las tiene (el servidor exigiría la categoría).
+    final options = breakOptions?.valueOrNull ?? const <BreakOption>[];
+    final loadingBreaks = breakOptions != null && breakOptions.isLoading && !breakOptions.hasValue;
+    final named = options.isNotEmpty;
+    final openId = today?.openBreakTypeId;
+    final breakOpen = today?.breakOpen ?? false;
+    // Un descanso abierto sin categoría (o de una que ya no se ofrece) se cierra con el genérico.
+    final orphanOpenBreak = breakOpen && !options.any((o) => o.type.id == openId);
 
-    Widget button(String code, String label) => NxBoton(
+    Widget button(String code, String label, {String? breakTypeId, bool primary = false}) => NxBoton(
           label: label,
           icon: _iconFor(code),
-          variant: code == next ? NxBotonVariant.primary : NxBotonVariant.secondary,
-          busy: activeEvent == code,
+          variant: primary || code == next ? NxBotonVariant.primary : NxBotonVariant.secondary,
+          busy: activeEvent == _eventKey(code, breakTypeId),
           busyLabel: l10n.attendanceRegistering,
           block: true,
-          onPressed: () => onRegister(code),
+          onPressed: () => onRegister(code, breakTypeId: breakTypeId),
         );
+
+    Widget breakPair(BreakOption option) {
+      final type = option.type;
+      final start = button('INICIO_DESCANSO', l10n.attendanceBreakStart(type.label), breakTypeId: type.id);
+      final end = breakEnd
+          ? button('FIN_DESCANSO', l10n.attendanceBreakEnd(type.label),
+              breakTypeId: type.id, primary: openId == type.id,)
+          : null;
+      final details = [
+        if (option.availability == 'ALREADY_USED') l10n.attendanceBreakUsedToday,
+        if (option.availability == 'NOT_ALLOWED_FOR_SHIFT') l10n.attendanceBreakNotInShift,
+        if (type.maxMinutes != null) l10n.attendanceBreakTypeMax(type.maxMinutes!),
+        if (type.paid) l10n.attendanceBreakTypePaid,
+      ];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Pair(first: start, second: end, labels: [
+            l10n.attendanceBreakStart(type.label),
+            if (end != null) l10n.attendanceBreakEnd(type.label),
+          ],),
+          if (details.isNotEmpty) ...[
+            const SizedBox(height: NxTokens.space1),
+            Text(details.join(' · '), style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ],
+      );
+    }
+
+    final children = <Widget>[];
+    for (final t in intermediate) {
+      final isBreak = t.eventType == 'INICIO_DESCANSO' || t.eventType == 'FIN_DESCANSO';
+      if (isBreak && loadingBreaks) continue;
+      if (isBreak && named) {
+        // Los pares van una sola vez, en el lugar del Inicio de descanso.
+        if (t.eventType == 'INICIO_DESCANSO') {
+          for (final o in options) {
+            children.add(breakPair(o));
+          }
+        } else if (orphanOpenBreak) {
+          children.add(button(t.eventType, l10n.eventTypeLabel(t.eventType, t.label), primary: true));
+        }
+        continue;
+      }
+      children.add(button(t.eventType, l10n.eventTypeLabel(t.eventType, t.label)));
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -366,11 +419,61 @@ class _EventButtons extends ConsumerWidget {
             Expanded(child: button('SALIDA', l10n.eventSalida)),
           ],
         ),
-        for (final t in intermediate) ...[
+        for (final child in children) ...[
           const SizedBox(height: NxTokens.spaceGapRelated),
-          button(t.eventType, l10n.eventTypeLabel(t.eventType, t.label)),
+          child,
         ],
       ],
+    );
+  }
+}
+
+/// Dos botones lado a lado si sus etiquetas caben a medio ancho; si no (etiqueta larga, letra
+/// grande), uno debajo del otro para no cortar el nombre del descanso con puntos suspensivos.
+class _Pair extends StatelessWidget {
+  const _Pair({required this.first, required this.second, required this.labels});
+
+  final Widget first;
+  final Widget? second;
+  final List<String> labels;
+
+  /// Lo que ocupa un botón además del texto: relleno horizontal, ícono y su separación.
+  static const double _chrome = NxTokens.space4 * 2 + NxTokens.iconSizeMd + NxTokens.spaceGapInline;
+
+  @override
+  Widget build(BuildContext context) {
+    final second = this.second;
+    if (second == null) return first;
+    final style = Theme.of(context).textTheme.labelLarge;
+    final scaler = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final half = (constraints.maxWidth - NxTokens.spaceGapRelated) / 2;
+        final fits = labels.every((label) {
+          final painter = TextPainter(
+            text: TextSpan(text: label, style: style),
+            textDirection: Directionality.of(context),
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout();
+          final width = painter.width;
+          painter.dispose();
+          return width + _chrome <= half;
+        });
+        if (fits) {
+          return Row(
+            children: [
+              Expanded(child: first),
+              const SizedBox(width: NxTokens.spaceGapRelated),
+              Expanded(child: second),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [first, const SizedBox(height: NxTokens.spaceGapRelated), second],
+        );
+      },
     );
   }
 }

@@ -81,9 +81,11 @@ public class AttendancePersistenceAdapter implements AttendanceRepositoryPort {
 
         StringBuilder sql = new StringBuilder(
                 "SELECT ar.event_type, ar.status, ar.rejection_reason, ar.server_time, ws.name AS work_center, "
-                        + "ar.cancel_reason "
+                        + "ar.cancel_reason, ar.break_type_id, bt.label AS break_type_label "
                         + "FROM attendance_records ar "
                         + "LEFT JOIN work_sites ws ON ws.id = ar.work_site_id "
+                        + "LEFT JOIN attendance_break_types bt "
+                        + "ON bt.id = ar.break_type_id AND bt.tenant_id = ar.tenant_id "
                         + "WHERE ar.tenant_id = :tenant AND ar.user_id = :user");
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("tenant", tenantId)
@@ -105,7 +107,9 @@ public class AttendancePersistenceAdapter implements AttendanceRepositoryPort {
                 rs.getString("rejection_reason"),
                 rs.getTimestamp("server_time").toInstant(),
                 rs.getString("work_center"),
-                rs.getString("cancel_reason")));
+                rs.getString("cancel_reason"),
+                rs.getString("break_type_id"),
+                rs.getString("break_type_label")));
     }
 
     @Override

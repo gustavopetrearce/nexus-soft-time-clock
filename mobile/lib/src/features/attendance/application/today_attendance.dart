@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
 import '../data/attendance_history_service.dart';
+import '../data/break_type_service.dart';
 import '../domain/attendance_record.dart';
+import '../domain/break_type.dart';
 
 /// Marcación que sigue en la cola local («Pendiente de enviar», RN-53): aún no tiene hora del
 /// servidor, así que se muestra con la del dispositivo al registrarla.
@@ -64,15 +66,29 @@ class TodayAttendance {
   /// `false` si no se pudo consultar el historial (sin red): solo se conoce la cola local.
   final bool serverAvailable;
 
-  /// Evento más reciente de hoy, contando la cola local.
-  String? get lastEventType {
+  /// `true` si lo más reciente de hoy es una marcación que sigue en la cola local.
+  bool get _pendingIsLatest {
     final pending = lastPending;
     final record = lastRecord;
-    if (pending != null && (record == null || pending.deviceTime.isAfter(record.serverTime))) {
-      return pending.eventType;
-    }
-    return record?.eventType;
+    return pending != null && (record == null || pending.deviceTime.isAfter(record.serverTime));
   }
+
+  /// Evento más reciente de hoy, contando la cola local.
+  String? get lastEventType => _pendingIsLatest ? lastPending!.eventType : lastRecord?.eventType;
+
+  /// Hay un descanso iniciado sin cerrar.
+  bool get breakOpen => lastEventType == 'INICIO_DESCANSO';
+
+  /// Categoría del descanso abierto (el servidor la hereda al cerrarlo); `null` si no hay descanso
+  /// abierto o no tiene categoría. Sin red sale de la cola local, que guarda la categoría elegida.
+  String? get openBreakTypeId {
+    if (!breakOpen) return null;
+    return _pendingIsLatest ? lastPending!.breakTypeId : lastRecord?.breakTypeId;
+  }
+
+  /// Etiqueta del descanso abierto según el servidor; `null` si se inició sin red (se resuelve con
+  /// las categorías en caché) o no tiene categoría.
+  String? get openBreakLabel => breakOpen && !_pendingIsLatest ? lastRecord?.breakTypeLabel : null;
 
   /// Lo siguiente es la salida si hay una entrada (o un evento intermedio) sin cerrar.
   String get nextEvent {
@@ -98,4 +114,15 @@ final todayAttendanceProvider = FutureProvider<TodayAttendance>((ref) async {
   } catch (_) {
     return TodayAttendance(lastPending: pending.isEmpty ? null : pending.first, serverAvailable: false);
   }
+});
+
+/// Categorías de descanso con su disponibilidad para hoy (V38), una por par de botones
+/// "Inicio de X" / "Fin de X". Se recalcula con cada cambio del día (registro, sincronización).
+/// Vacía si la empresa no define categorías: entonces se muestran los botones genéricos.
+final breakOptionsProvider = FutureProvider.autoDispose<List<BreakOption>>((ref) async {
+  await ref.watch(todayAttendanceProvider.future);
+  final pending = await localPendingRecords(ref.read(appDatabaseProvider));
+  return ref
+      .read(breakTypeServiceProvider)
+      .options(usedOffline: breakTypesUsedOfflineToday(pending, DateTime.now()));
 });

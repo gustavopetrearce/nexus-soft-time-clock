@@ -141,6 +141,16 @@ class BreakLimitIT extends PostgisIntegrationTest {
         assertThat(register(beto, at(17, 0), "INICIO_DESCANSO", almuerzo).rejectionReason())
                 .isEqualTo("BREAK_NOT_ALLOWED_FOR_SHIFT");
         accepted(beto, at(18, 0), "INICIO_DESCANSO", comida);
+
+        // El historial informa la categoría del descanso abierto (la app rotula "Fin de Comida").
+        var ultimo = attendance.history(tenantId, beto, null, null, 10).get(0);
+        assertThat(ultimo.eventType()).isEqualTo("INICIO_DESCANSO");
+        assertThat(ultimo.breakTypeId()).isEqualTo(comida.toString());
+        assertThat(ultimo.breakTypeLabel()).isEqualTo("Comida");
+
+        // El fin hereda la categoría del inicio.
+        accepted(beto, at(18, 30), "FIN_DESCANSO", null);
+        assertThat(attendance.history(tenantId, beto, null, null, 10).get(0).breakTypeLabel()).isEqualTo("Comida");
     }
 
     @Test

@@ -133,7 +133,15 @@ extension AttendanceL10n on AppLocalizations {
     return custom ? label : eventTypeName(code) ?? (label.isEmpty ? prettifyCode(code) : label);
   }
 
-  String recordEventType(AttendanceRecord r) => eventTypeName(r.eventType) ?? prettifyCode(r.eventType);
+  /// Evento de un registro; en los descansos con categoría, con su nombre ("Inicio de Comida").
+  String recordEventType(AttendanceRecord r) {
+    final label = r.breakTypeLabel;
+    if (label != null && label.isNotEmpty) {
+      if (r.eventType == 'INICIO_DESCANSO') return attendanceBreakStart(label);
+      if (r.eventType == 'FIN_DESCANSO') return attendanceBreakEnd(label);
+    }
+    return eventTypeName(r.eventType) ?? prettifyCode(r.eventType);
+  }
 
   String recordStatus(AttendanceRecord r) => switch (r.status) {
         'ACCEPTED' => recordStatusAccepted,
