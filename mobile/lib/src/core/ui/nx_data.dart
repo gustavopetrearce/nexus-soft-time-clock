@@ -344,6 +344,10 @@ class NxCampoFecha extends StatelessWidget {
 
 /// Hoja inferior (DS/09, LOWFI/03 estructura D): encabezado con título y cerrar, cuerpo
 /// desplazable y pie con las acciones. Se abre con [showNxHoja].
+///
+/// Con espacio de sobra el encabezado queda fijo arriba; cuando no alcanza (teclado abierto,
+/// pantalla baja, letra grande del sistema) el encabezado se desplaza junto con el cuerpo, de
+/// modo que nunca se corta el contenido ("BOTTOM OVERFLOWED"). El pie sigue siempre visible.
 class NxHoja extends StatelessWidget {
   const NxHoja({
     super.key,
@@ -360,76 +364,103 @@ class NxHoja extends StatelessWidget {
   final List<Widget> body;
   final Widget? footer;
 
+  /// Alto mínimo que se reserva al cuerpo antes de soltar el encabezado al desplazamiento.
+  static const double _minBodyHeight = 160;
+
   @override
   Widget build(BuildContext context) {
     final c = NxColors.of(context);
     final divider = BorderSide(color: c.borderDefault, width: NxTokens.borderWidthDefault);
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final header = Container(
+      padding: const EdgeInsets.fromLTRB(
+        NxTokens.spaceInsetCard,
+        NxTokens.space4,
+        NxTokens.space2,
+        NxTokens.space4,
+      ),
+      decoration: BoxDecoration(border: Border(bottom: divider)),
+      child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(
-              NxTokens.spaceInsetCard,
-              NxTokens.space4,
-              NxTokens.space2,
-              NxTokens.space4,
-            ),
-            decoration: BoxDecoration(border: Border(bottom: divider)),
-            child: Row(
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Semantics(
-                        header: true,
-                        focused: true,
-                        child: Text(title, style: Theme.of(context).textTheme.titleLarge),
-                      ),
-                      if (subtitle != null) subtitle!,
-                    ],
-                  ),
+                Semantics(
+                  header: true,
+                  focused: true,
+                  child: Text(title, style: Theme.of(context).textTheme.titleLarge),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close, size: NxTokens.iconSizeLg),
-                  tooltip: closeLabel,
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
+                if (subtitle != null) subtitle!,
               ],
             ),
           ),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(NxTokens.spaceInsetCard),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < body.length; i++) ...[
-                    if (i > 0) const SizedBox(height: NxTokens.spaceGapGroup),
-                    body[i],
-                  ],
-                ],
+          IconButton(
+            icon: const Icon(Icons.close, size: NxTokens.iconSizeLg),
+            tooltip: closeLabel,
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ],
+      ),
+    );
+    final content = Padding(
+      padding: const EdgeInsets.all(NxTokens.spaceInsetCard),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < body.length; i++) ...[
+            if (i > 0) const SizedBox(height: NxTokens.spaceGapGroup),
+            body[i],
+          ],
+        ],
+      ),
+    );
+    final footerBox = footer == null
+        ? null
+        : DecoratedBox(
+            decoration: BoxDecoration(border: Border(top: divider)),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: NxTokens.spaceInsetCard,
+                  vertical: NxTokens.space4,
+                ),
+                child: footer,
               ),
             ),
-          ),
-          if (footer != null)
-            DecoratedBox(
-              decoration: BoxDecoration(border: Border(top: divider)),
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: NxTokens.spaceInsetCard,
-                    vertical: NxTokens.space4,
-                  ),
-                  child: footer,
+          );
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Espacio escaso: el encabezado entra al desplazamiento junto con el cuerpo.
+          final compact = constraints.maxHeight.isFinite && constraints.maxHeight < _minBodyHeight * 2.5;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!compact) header,
+              Flexible(
+                child: SingleChildScrollView(
+                  child: compact
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [header, content],
+                        )
+                      : content,
                 ),
               ),
-            ),
-        ],
+              if (footerBox != null)
+                // El pie nunca se come todo el alto: si no cabe, se desplaza por su cuenta.
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: constraints.maxHeight.isFinite ? constraints.maxHeight / 2 : double.infinity,
+                  ),
+                  child: SingleChildScrollView(child: footerBox),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

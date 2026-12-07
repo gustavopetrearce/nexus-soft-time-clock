@@ -223,7 +223,7 @@ class _ResolveSheetState extends State<_ResolveSheet> {
             controller: _note,
             maxLength: _ResolveSheet.noteMaxLength,
             minLines: 3,
-            maxLines: 6,
+            maxLines: null,
             keyboardType: TextInputType.multiline,
             textCapitalization: TextCapitalization.sentences,
           ),
