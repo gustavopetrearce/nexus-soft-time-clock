@@ -14,5 +14,9 @@ public record AttendanceSummary(
         Instant serverTime,
         String workCenter,
         /** Causa de la cancelación; solo si {@code status} es CANCELLED. */
-        String cancelReason) {
+        String cancelReason,
+        /** Categoría del descanso (V30) en INICIO/FIN_DESCANSO; {@code null} si no tiene. */
+        String breakTypeId,
+        /** Etiqueta de esa categoría ("Comida"); {@code null} si no tiene. */
+        String breakTypeLabel) {
 }

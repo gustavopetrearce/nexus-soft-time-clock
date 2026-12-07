@@ -2,7 +2,7 @@
 ///
 /// Refleja el DTO `AttendanceSummaryResponse` del backend (`GET /attendance/me`): no trae
 /// ids ni coordenadas, solo fecha/hora de servidor, tipo de evento, estado (+ motivo de
-/// rechazo) y el nombre del centro de trabajo.
+/// rechazo), el nombre del centro de trabajo y, en los descansos, su categoría.
 class AttendanceRecord {
   const AttendanceRecord({
     required this.eventType,
@@ -11,6 +11,8 @@ class AttendanceRecord {
     required this.workCenter,
     this.rejectionReason,
     this.cancelReason,
+    this.breakTypeId,
+    this.breakTypeLabel,
   });
 
   final String eventType;
@@ -21,6 +23,12 @@ class AttendanceRecord {
 
   /// Causa (texto libre) con la que un supervisor canceló la marca; solo si [isCancelled].
   final String? cancelReason;
+
+  /// Categoría del descanso (V30) en INICIO/FIN_DESCANSO; `null` si no tiene.
+  final String? breakTypeId;
+
+  /// Etiqueta de esa categoría ("Comida"); `null` si no tiene.
+  final String? breakTypeLabel;
 
   bool get isAccepted => status == 'ACCEPTED';
   bool get isRejected => status == 'REJECTED';
@@ -38,6 +46,8 @@ class AttendanceRecord {
         workCenter: (json['workCenter'] as String?) ?? '—',
         rejectionReason: json['rejectionReason'] as String?,
         cancelReason: json['cancelReason'] as String?,
+        breakTypeId: json['breakTypeId'] as String?,
+        breakTypeLabel: json['breakTypeLabel'] as String?,
       );
 }
 
