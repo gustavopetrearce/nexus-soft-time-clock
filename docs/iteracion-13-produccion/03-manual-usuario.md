@@ -33,7 +33,11 @@ En **Mis vacaciones** ves tu saldo y tus solicitudes. Con **Nueva solicitud** el
 **Solicitar cancelación**: si ya enviaste una solicitud (pendiente) o la tienes aprobada y aún no empieza, tócala y pide su cancelación indicando el **motivo** (obligatorio), por ejemplo para reagendar. Verás «Cancelación solicitada, en revisión». Si RR. HH. la acepta, la solicitud queda **cancelada a petición del colaborador** y los días vuelven a tu saldo; si la deniega, sigue como estaba y verás su nota.
 
 ## Descansos
-Al iniciar un descanso eliges su tipo (almuerzo, comida…). Solo puedes elegir los que **tu turno permite** y cada uno **una vez al día**; los demás aparecen deshabilitados con el motivo. Si ya no te queda ninguno, la app te lo indica.
+Si tu empresa definió tipos de descanso (por ejemplo *Desayuno* y *Comida*), en **Registrar asistencia** verás un par de botones por cada uno: **Inicio de Desayuno** / **Fin de Desayuno**, **Inicio de Comida** / **Fin de Comida**. Toca el inicio del descanso que vas a tomar y, al volver, su fin; mientras el descanso está abierto, su botón de fin aparece resaltado. Si tu empresa no definió tipos, verás los botones de siempre: **Inicio de descanso** y **Fin de descanso**.
+
+Solo puedes tomar los descansos que **tu turno permite** y cada uno **una vez al día**. Debajo de cada par se indica si ya lo usaste hoy o si tu turno no lo permite, además de su duración máxima y si es pagado. Si tocas un botón que no aplica en ese momento (el fin de un descanso que no iniciaste, otro inicio con un descanso abierto, uno ya usado o no permitido), la app te explica por qué y no abre la cámara. Sin conexión funciona igual: la app recuerda qué descanso iniciaste.
+
+En **Mi historial** y en el inicio, los descansos aparecen con su nombre: «Inicio de Comida», «Fin de Comida».
 
 ## Mis sanciones
 En **Mis sanciones** ves las amonestaciones, actas administrativas o suspensiones que te registró RR. HH., tu supervisor o el administrador: tipo, motivo, fecha, la descripción de los hechos, el periodo de la suspensión si aplica y si sigue **vigente** o fue **anulada** (con su motivo).
