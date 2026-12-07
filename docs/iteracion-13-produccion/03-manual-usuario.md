@@ -23,9 +23,9 @@ El servidor valida cada registro. Motivos frecuentes:
 Un rechazo genera una **incidencia** que tu supervisor/RR.HH. puede revisar, y recibes una **notificación**.
 
 ## Mis permisos
-En **Mis permisos** ves los permisos que te registró tu supervisor, RR. HH. o el administrador (entrada tarde, salida temprano o falta), su motivo, si son **con o sin goce de sueldo** (o si RR. HH. aún no lo decide) y si siguen vigentes o fueron cancelados.
+En **Mis permisos** ves los permisos que solicitaste (entrada tarde, salida temprano o falta) y las incapacidades que te registró RR. HH., su motivo, su estatus (pendiente, aprobado, rechazado o cancelado) y, una vez aprobados, si son **con o sin goce de sueldo** (o si RR. HH. aún no lo decide).
 
-**Solicitar incapacidad**: si estás incapacitado, pulsa **Solicitar incapacidad**, elige las fechas (puedes elegir hasta 60 días atrás) y escribe en **Observaciones** el motivo exacto (diagnóstico, folio, indicaciones); es obligatorio. La solicitud queda **pendiente** hasta que tu supervisor o RR. HH. la **aprueba** o la **rechaza**; verás la nota de quien la resolvió. Solo una incapacidad aprobada justifica tus faltas.
+**Solicitar permiso**: como las vacaciones, los permisos los pides tú. Pulsa **Solicitar permiso**, elige el **tipo** (entrada tarde, salida temprano o falta) y el **motivo** (personal, cita médica, asunto familiar, trámite u otro). Para entrada tarde o salida temprano elige la **fecha** y la **hora** autorizada; para una falta, **desde** y, si es más de un día, **hasta**. Puedes elegir fechas hasta 30 días atrás. Las **observaciones** son obligatorias. La solicitud queda **pendiente** hasta que tu supervisor, RR. HH. o el administrador la **aprueba** o la **rechaza**; verás la nota de quien la resolvió. Solo un permiso aprobado justifica una falta o un retardo. **Las incapacidades no se solicitan desde la app**: las registra RR. HH.
 
 ## Mis vacaciones
 En **Mis vacaciones** ves tu saldo y tus solicitudes. Con **Nueva solicitud** eliges las fechas; queda **pendiente** hasta que RR. HH. la aprueba o la **rechaza** (decisión de la empresa).

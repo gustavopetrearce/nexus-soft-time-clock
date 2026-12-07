@@ -14,6 +14,7 @@ import com.condor.nexussoft.timeclock.hr.domain.port.out.PermitRepositoryPort;
 import com.condor.nexussoft.timeclock.hr.domain.port.out.VacationPolicyRepositoryPort;
 import com.condor.nexussoft.timeclock.shared.domain.AuthorizationException;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -25,10 +26,11 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Permisos de colaboradores. Reglas:
  * <ul>
- *   <li>Lo registra el personal (admin, RR. HH., supervisor) y nace APROBADO.</li>
- *   <li>Excepción: el colaborador puede SOLICITAR una incapacidad (falta con motivo INCAPACIDAD) con
- *       observaciones obligatorias; nace PENDIENTE y el personal la aprueba o rechaza. Solo lo
- *       APROBADO cuenta en asistencia, traslapes y goce.</li>
+ *   <li>El colaborador SOLICITA sus permisos (entrada tarde, salida temprano, falta) desde la app,
+ *       como las vacaciones, con observaciones obligatorias; nace PENDIENTE y quien tiene
+ *       {@code permit:manage} lo aprueba o rechaza (V40). No puede solicitar incapacidades.</li>
+ *   <li>El personal solo REGISTRA incapacidades (falta con motivo INCAPACIDAD), que nacen APROBADAS.
+ *       Solo lo APROBADO cuenta en asistencia, traslapes y goce.</li>
  *   <li>Entrada tarde / salida temprano: un solo día y con la hora autorizada. Falta: rango de días.</li>
  *   <li>Sin traslape con otro permiso aprobado del mismo tipo.</li>
  *   <li>Los días de una falta se cuentan como en vacaciones (naturales o hábiles según la política).</li>
@@ -75,6 +77,10 @@ public class PermitService implements PermitUseCase {
         if (c.type() == null || c.reason() == null) {
             throw new IllegalArgumentException("El tipo y el motivo del permiso son obligatorios.");
         }
+        if (!isIncapacity(c.type(), c.reason())) {
+            throw new IllegalArgumentException(
+                    "El personal solo registra incapacidades; los demás permisos los solicita el colaborador.");
+        }
         if (c.payStatus() != null && !c.canDecidePay()) {
             throw new AuthorizationException("PERMIT_PAY_FORBIDDEN",
                     "Solo RR. HH. puede decidir el goce de sueldo de un permiso.");
@@ -85,37 +91,17 @@ public class PermitService implements PermitUseCase {
         if (c.userId() == null || !permits.isCollaborator(c.tenantId(), c.userId())) {
             throw new NoSuchElementException("Colaborador no encontrado.");
         }
-        boolean absence = c.type() == PermitType.ABSENCE;
         LocalDate start = c.startDate();
-        LocalDate end = absence ? c.endDate() : start;
-        if (start == null || end == null || end.isBefore(start)) {
-            throw new IllegalArgumentException("El periodo es inválido: la fecha fin no puede ser anterior al inicio.");
-        }
-        if (absence && c.timeAt() != null) {
-            throw new IllegalArgumentException("Un permiso de falta no lleva hora.");
-        }
-        if (!absence && c.timeAt() == null) {
-            throw new IllegalArgumentException(c.type() == PermitType.LATE_ARRIVAL
-                    ? "Indica la hora autorizada de llegada."
-                    : "Indica la hora autorizada de salida.");
-        }
+        LocalDate end = validPeriod(c.type(), start, c.endDate(), c.timeAt());
         if (permits.overlaps(c.tenantId(), c.userId(), c.type(), start, end)) {
             throw new IllegalStateException("El colaborador ya tiene un permiso de este tipo que se traslapa con el periodo.");
         }
-        // Un permiso de un día (entrada/salida) cuenta 1 aunque caiga en fin de semana: es un día concreto.
-        int days = 1;
-        if (absence) {
-            VacationPolicy policy = policies.findByTenant(c.tenantId()).orElseGet(() -> VacationPolicy.defaults(c.tenantId()));
-            days = DayCounter.count(start, end, policy.countBusinessDaysOnly());
-        }
-        if (days <= 0) {
-            throw new IllegalArgumentException("El periodo no contiene días válidos.");
-        }
+        int days = countDays(c.tenantId(), c.type(), start, end);
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         boolean payDecided = c.payStatus() != null;
         Permit permit = new Permit(
                 UUID.randomUUID(), c.tenantId(), c.userId(), c.type(), c.reason(), trimToNull(c.notes()),
-                start, end, days, absence ? null : c.timeAt(),
+                start, end, days, null,
                 PermitStatus.APPROVED, c.grantedBy(), null, null, null,
                 payDecided ? c.payStatus() : PayStatus.PENDING_REVIEW,
                 payDecided ? c.grantedBy() : null, payDecided ? now : null, null,
@@ -125,10 +111,16 @@ public class PermitService implements PermitUseCase {
 
     @Override
     @Transactional
-    public Permit requestIncapacity(RequestIncapacityCommand c) {
+    public Permit request(RequestCommand c) {
+        if (c.type() == null || c.reason() == null) {
+            throw new IllegalArgumentException("El tipo y el motivo del permiso son obligatorios.");
+        }
+        if (c.reason() == PermitReason.INCAPACIDAD) {
+            throw new IllegalArgumentException("Las incapacidades las registra RR. HH.; no se solicitan desde la app.");
+        }
         String notes = trimToNull(c.notes());
         if (notes == null) {
-            throw new IllegalArgumentException("Describe en observaciones el motivo exacto de la incapacidad.");
+            throw new IllegalArgumentException("Describe en observaciones el motivo del permiso.");
         }
         if (notes.length() > 500) {
             throw new IllegalArgumentException("Las observaciones no pueden exceder 500 caracteres.");
@@ -137,24 +129,56 @@ public class PermitService implements PermitUseCase {
             throw new NoSuchElementException("Colaborador no encontrado.");
         }
         LocalDate start = c.startDate();
-        LocalDate end = c.endDate() == null ? start : c.endDate();
-        if (start == null || end.isBefore(start)) {
+        LocalDate end = validPeriod(c.type(), start, c.endDate(), c.timeAt());
+        if (permits.overlapsApprovedOrPending(c.tenantId(), c.userId(), c.type(), start, end)) {
+            throw new IllegalStateException("Ya tienes un permiso o solicitud de este tipo que se traslapa con el periodo.");
+        }
+        int days = countDays(c.tenantId(), c.type(), start, end);
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        return permits.save(new Permit(
+                UUID.randomUUID(), c.tenantId(), c.userId(), c.type(), c.reason(), notes,
+                start, end, days, c.type() == PermitType.ABSENCE ? null : c.timeAt(),
+                PermitStatus.PENDING, null, null, null, null,
+                PayStatus.PENDING_REVIEW, null, null, null,
+                c.userId(), null, null, null, now));
+    }
+
+    private static boolean isIncapacity(PermitType type, PermitReason reason) {
+        return type == PermitType.ABSENCE && reason == PermitReason.INCAPACIDAD;
+    }
+
+    /**
+     * Valida fechas y hora según el tipo y devuelve la fecha fin efectiva. Entrada tarde / salida
+     * temprano: un solo día y con hora. Falta: rango de días, sin hora.
+     */
+    private static LocalDate validPeriod(PermitType type, LocalDate start, LocalDate endDate, LocalTime timeAt) {
+        boolean absence = type == PermitType.ABSENCE;
+        LocalDate end = absence ? (endDate == null ? start : endDate) : start;
+        if (start == null || end == null || end.isBefore(start)) {
             throw new IllegalArgumentException("El periodo es inválido: la fecha fin no puede ser anterior al inicio.");
         }
-        if (permits.overlapsApprovedOrPending(c.tenantId(), c.userId(), PermitType.ABSENCE, start, end)) {
-            throw new IllegalStateException("Ya tienes una falta o solicitud de incapacidad que se traslapa con el periodo.");
+        if (absence && timeAt != null) {
+            throw new IllegalArgumentException("Un permiso de falta no lleva hora.");
         }
-        VacationPolicy policy = policies.findByTenant(c.tenantId()).orElseGet(() -> VacationPolicy.defaults(c.tenantId()));
-        int days = DayCounter.count(start, end, policy.countBusinessDaysOnly());
+        if (!absence && timeAt == null) {
+            throw new IllegalArgumentException(type == PermitType.LATE_ARRIVAL
+                    ? "Indica la hora autorizada de llegada."
+                    : "Indica la hora autorizada de salida.");
+        }
+        return end;
+    }
+
+    /** Un permiso de un día (entrada/salida) cuenta 1 aunque caiga en fin de semana: es un día concreto. */
+    private int countDays(UUID tenantId, PermitType type, LocalDate start, LocalDate end) {
+        int days = 1;
+        if (type == PermitType.ABSENCE) {
+            VacationPolicy policy = policies.findByTenant(tenantId).orElseGet(() -> VacationPolicy.defaults(tenantId));
+            days = DayCounter.count(start, end, policy.countBusinessDaysOnly());
+        }
         if (days <= 0) {
             throw new IllegalArgumentException("El periodo no contiene días válidos.");
         }
-        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        return permits.save(new Permit(
-                UUID.randomUUID(), c.tenantId(), c.userId(), PermitType.ABSENCE, PermitReason.INCAPACIDAD, notes,
-                start, end, days, null, PermitStatus.PENDING, null, null, null, null,
-                PayStatus.PENDING_REVIEW, null, null, null,
-                c.userId(), null, null, null, now));
+        return days;
     }
 
     @Override

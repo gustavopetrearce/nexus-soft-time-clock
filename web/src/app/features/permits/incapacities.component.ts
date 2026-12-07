@@ -9,10 +9,13 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { MatDialog } from '@angular/material/dialog';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { debounceTime, merge } from 'rxjs';
 
+import { AuthStore } from '../../core/auth/auth.store';
 import { AppDatePipe } from '../../core/i18n/app-date.pipe';
+import { openDrawer } from '../../core/ui/drawer';
 import { AppNumberPipe } from '../../core/i18n/app-number.pipe';
 import { PAGE_SIZE_OPTIONS, pageSizePreference } from '../../core/ui/catalog';
 import { EmptyStateComponent } from '../../core/ui/empty-state.component';
@@ -22,6 +25,7 @@ import { ScrollDirective } from '../../core/ui/scroll.directive';
 import { StatusChipComponent } from '../../core/ui/status-chip.component';
 import { exportIncapacitiesToCsv, exportIncapacitiesToExcel, exportIncapacitiesToPdf } from './permit-export.util';
 import { PAY_STATUSES, PERMIT_STATUSES, PayStatus, Permit, PermitPhase, PermitStatus, isoToday, permitPhase } from './permit.models';
+import { PermitDialogComponent } from './permit-dialog.component';
 import { PermitService } from './permit.service';
 
 type ExportKind = 'excel' | 'pdf' | 'csv';
@@ -75,6 +79,9 @@ const PHASE_TONE: Record<PermitPhase, string> = { UPCOMING: 'OPEN', IN_PROGRESS:
     <app-loading-bar [active]="loading()" />
     <app-page-header [title]="'permits.incapacities.title' | transloco">
       <a mat-stroked-button routerLink="/permits"><mat-icon>arrow_back</mat-icon>{{ 'layout.nav.permits' | transloco }}</a>
+      @if (canRegister) {
+        <button mat-flat-button type="button" (click)="openCreate()"><mat-icon>add</mat-icon>{{ 'permits.newIncapacity' | transloco }}</button>
+      }
     </app-page-header>
 
     @if (error()) {
@@ -232,6 +239,11 @@ const PHASE_TONE: Record<PermitPhase, string> = { UPCOMING: 'OPEN', IN_PROGRESS:
 })
 export class IncapacitiesComponent {
   private readonly service = inject(PermitService);
+  private readonly dialog = inject(MatDialog);
+  private readonly transloco = inject(TranslocoService);
+
+  /** Registrar incapacidades (V40: lo único que el personal registra). */
+  protected readonly canRegister = inject(AuthStore).hasPermission('permit:manage');
 
   protected readonly payStatuses = PAY_STATUSES;
   protected readonly statuses = PERMIT_STATUSES;
@@ -305,6 +317,14 @@ export class IncapacitiesComponent {
 
   protected phaseOf(p: Permit): PermitPhase | null {
     return permitPhase(p, this.today);
+  }
+
+  protected openCreate(): void {
+    openDrawer(this.dialog, PermitDialogComponent, { ariaLabel: this.transloco.translate('permits.dialog.title') })
+      .afterClosed()
+      .subscribe((created) => {
+        if (created) this.reload();
+      });
   }
 
   protected reload(): void {

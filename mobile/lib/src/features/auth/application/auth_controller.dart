@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/network/session_events.dart';
 import '../../../core/storage/secure_token_store.dart';
+import '../../admin_permits/application/admin_permits_controller.dart';
 import '../../admin_vacations/application/admin_vacations_controller.dart';
 import '../../attendance/application/attendance_controller.dart';
 import '../../attendance/application/today_attendance.dart';
@@ -133,6 +134,7 @@ class AuthController extends Notifier<AuthState> {
     ref.invalidate(attendanceControllerProvider);
     ref.invalidate(todayAttendanceProvider);
     ref.invalidate(adminVacationsControllerProvider);
+    ref.invalidate(adminPermitsControllerProvider);
   }
 }
 

@@ -1146,7 +1146,7 @@
     }
   },
   "permits": {
-    "newPermit": "New permit",
+    "newIncapacity": "Record sick leave",
     "search": "Search employee or number",
     "collaborator": "Employee",
     "type": "Type",
@@ -1198,13 +1198,13 @@
       "FINISHED": "Finished"
     },
     "dialog": {
-      "title": "New permit",
-      "subtitle": "The permit is approved when recorded.",
+      "title": "Record sick leave",
+      "subtitle": "Sick leave is approved when recorded. Other permits are requested by the employee from the app.",
       "payHint": "HR decides whether it is paid; it will stay pending review.",
       "submit": "Record",
-      "created": "Permit recorded.",
-      "overlap": "The employee already has a permit of this type in that period.",
-      "createError": "The permit could not be recorded."
+      "created": "Sick leave recorded.",
+      "overlap": "The employee already has an absence or sick leave in that period.",
+      "createError": "The sick leave could not be recorded."
     },
     "payDialog": {
       "title": "Pay",

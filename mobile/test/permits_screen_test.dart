@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexus_time_clock/l10n/app_localizations.dart';
 import 'package:nexus_time_clock/src/app/theme.dart';
+import 'package:nexus_time_clock/src/features/auth/data/auth_repository.dart';
+import 'package:nexus_time_clock/src/features/auth/domain/auth_models.dart';
 import 'package:nexus_time_clock/src/features/permits/data/permit_repository.dart';
 import 'package:nexus_time_clock/src/features/permits/domain/permit_models.dart';
 import 'package:nexus_time_clock/src/features/permits/presentation/permits_screen.dart';
@@ -15,14 +17,28 @@ class _FakeRepo implements PermitRepository {
   Future<List<MyPermit>> myPermits() async => const [];
 
   @override
-  Future<MyPermit> requestIncapacity({required String startDate, required String endDate, required String notes}) async {
-    sent.add({'startDate': startDate, 'endDate': endDate, 'notes': notes});
+  Future<MyPermit> requestPermit({
+    required String type,
+    required String reason,
+    required String startDate,
+    String? endDate,
+    String? timeAt,
+    required String notes,
+  }) async {
+    sent.add({
+      'type': type,
+      'reason': reason,
+      'startDate': startDate,
+      if (endDate != null) 'endDate': endDate,
+      if (timeAt != null) 'timeAt': timeAt,
+      'notes': notes,
+    });
     return MyPermit(
       id: 'n1',
-      type: 'ABSENCE',
-      reason: 'INCAPACIDAD',
+      type: type,
+      reason: reason,
       startDate: startDate,
-      endDate: endDate,
+      endDate: endDate ?? startDate,
       days: 1,
       status: 'PENDING',
       payStatus: 'PENDING_REVIEW',
@@ -32,9 +48,14 @@ class _FakeRepo implements PermitRepository {
   }
 }
 
-Widget _app(List<MyPermit> permits, {PermitRepository? repo}) => ProviderScope(
+Me _me(List<String> permissions) =>
+    Me(userId: 'u1', tenantId: 't1', platformAdmin: false, roles: const ['EMPLOYEE'], permissions: permissions);
+
+Widget _app(List<MyPermit> permits, {PermitRepository? repo, List<String> permissions = const ['permit:request']}) =>
+    ProviderScope(
       overrides: [
         myPermitsProvider.overrideWith((ref) async => permits),
+        meProvider.overrideWith((ref) async => _me(permissions)),
         if (repo != null) permitRepositoryProvider.overrideWithValue(repo),
       ],
       child: MaterialApp(
@@ -146,35 +167,69 @@ void main() {
     expect(find.text('Goce pendiente'), findsNothing);
   });
 
-  testWidgets('solicitar incapacidad exige fechas y observaciones', (tester) async {
+  testWidgets('sin permit:request no se ofrece solicitar', (tester) async {
+    await tester.pumpWidget(_app(const [], permissions: const []));
+    await tester.pumpAndSettle();
+    expect(find.text('Solicitar permiso'), findsNothing);
+  });
+
+  testWidgets('solicitar una falta exige motivo, fecha y observaciones; sin "hasta" es de un día', (tester) async {
     final repo = _FakeRepo();
     await tester.pumpWidget(_app(const [], repo: repo));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Solicitar incapacidad').first);
+    await tester.tap(find.text('Solicitar permiso').first);
     await tester.pumpAndSettle();
+    // La incapacidad no se ofrece: la registra RR. HH.
+    expect(find.widgetWithText(ChoiceChip, 'Incapacidad'), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Falta'));
     await tester.tap(find.text('Enviar solicitud'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Escribe el motivo exacto de la incapacidad.'), findsOneWidget);
+    expect(find.text('Escribe el motivo del permiso.'), findsOneWidget);
+    expect(find.text('Este campo es obligatorio.'), findsNWidgets(2)); // motivo y fecha
     expect(repo.sent, isEmpty);
 
-    // Elegir hoy en ambos selectores y escribir el motivo.
-    for (var i = 0; i < 2; i++) {
-      // Tras elegir la primera, solo queda un marcador "Elige una fecha".
-      await tester.tap(find.text('Elige una fecha').first);
-      await tester.pumpAndSettle();
-      final ok = MaterialLocalizations.of(tester.element(find.byType(DatePickerDialog))).okButtonLabel;
-      await tester.tap(find.text(ok));
-      await tester.pumpAndSettle();
-    }
-    await tester.enterText(find.byType(TextField).last, '  Infección, folio 99  ');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Asunto familiar'));
+    await tester.tap(find.text('Elige una fecha').first);
     await tester.pumpAndSettle();
+    final ok = MaterialLocalizations.of(tester.element(find.byType(DatePickerDialog))).okButtonLabel;
+    await tester.tap(find.text(ok));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '  Boda de mi hermana  ');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Enviar solicitud'));
     await tester.tap(find.text('Enviar solicitud'));
     await tester.pumpAndSettle();
 
     expect(repo.sent, hasLength(1));
-    expect(repo.sent.single['notes'], 'Infección, folio 99');
-    expect(find.text('Solicitud de incapacidad enviada.'), findsOneWidget);
+    final sent = repo.sent.single;
+    expect(sent['type'], 'ABSENCE');
+    expect(sent['reason'], 'FAMILIAR');
+    expect(sent['endDate'], sent['startDate']);
+    expect(sent.containsKey('timeAt'), isFalse);
+    expect(sent['notes'], 'Boda de mi hermana');
+    expect(find.text('Solicitud de permiso enviada.'), findsOneWidget);
+  });
+
+  testWidgets('entrada tarde: una fecha y la hora de llegada obligatoria', (tester) async {
+    final repo = _FakeRepo();
+    await tester.pumpWidget(_app(const [], repo: repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Solicitar permiso').first);
+    await tester.pumpAndSettle();
+    // Entrada tarde viene elegida por defecto: no hay "Hasta", sí "Hora de llegada".
+    expect(find.text('Hasta (opcional)'), findsNothing);
+    expect(find.text('Hora de llegada *'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Cita médica'));
+    await tester.enterText(find.byType(TextField).last, 'Cita en el IMSS');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Enviar solicitud'));
+    await tester.tap(find.text('Enviar solicitud'));
+    await tester.pumpAndSettle();
+    expect(find.text('Este campo es obligatorio.'), findsNWidgets(2)); // fecha y hora
+    expect(repo.sent, isEmpty);
   });
 }

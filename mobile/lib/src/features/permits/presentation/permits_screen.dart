@@ -4,27 +4,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/i18n/l10n.dart';
 import '../../../core/ui/nx_ui.dart';
+import '../../auth/data/auth_repository.dart';
 import '../data/permit_repository.dart';
 import '../domain/permit_models.dart';
 
-/// Mis permisos: entradas tarde, salidas temprano y faltas que me registró mi supervisor, RR. HH.
-/// o el administrador, con su goce de sueldo y estatus. La acción fija "Solicitar incapacidad"
-/// abre una hoja con fechas y observaciones obligatorias; la solicitud queda pendiente hasta que
-/// el personal la aprueba o rechaza.
+/// Mis permisos: entradas tarde, salidas temprano y faltas que solicité (pendientes hasta que mi
+/// supervisor, RR. HH. o el administrador las resuelve) e incapacidades que me registró RR. HH.,
+/// con su goce de sueldo y estatus. La acción fija "Solicitar permiso" abre la hoja de solicitud,
+/// como en vacaciones (V40).
 class PermitsScreen extends ConsumerWidget {
   const PermitsScreen({super.key});
 
   Future<void> _openRequest(BuildContext context, WidgetRef ref) async {
-    final sent = await showNxHoja<bool>(context, (_) => const IncapacityRequestSheet());
+    final sent = await showNxHoja<bool>(context, (_) => const PermitRequestSheet());
     if (sent == true && context.mounted) {
       ref.invalidate(myPermitsProvider);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.incapacityRequestSent)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.permitRequestSent)));
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final permits = ref.watch(myPermitsProvider);
+    final canRequest = ref.watch(meProvider).maybeWhen(data: (me) => me.canRequestPermits, orElse: () => false);
     final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.homePermitsTitle)),
@@ -51,14 +53,16 @@ class PermitsScreen extends ConsumerWidget {
           ],
         ),
       ),
-      bottomNavigationBar: NxAccionFija(
-        child: NxBoton(
-          label: l10n.incapacityRequestAction,
-          icon: Icons.personal_injury_outlined,
-          block: true,
-          onPressed: () => _openRequest(context, ref),
-        ),
-      ),
+      bottomNavigationBar: canRequest
+          ? NxAccionFija(
+              child: NxBoton(
+                label: l10n.permitRequestAction,
+                icon: Icons.add,
+                block: true,
+                onPressed: () => _openRequest(context, ref),
+              ),
+            )
+          : null,
     );
   }
 }
@@ -90,11 +94,11 @@ class PermitTile extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(_icon(p.type), color: inactive ? c.textSecondary : c.actionPrimary),
+                Icon(permitTypeIcon(p.type), color: inactive ? c.textSecondary : c.actionPrimary),
                 const SizedBox(width: NxTokens.space2),
                 Expanded(
                   child: Text(
-                    '${_typeLabel(l10n, p.type)} · ${_reasonLabel(l10n, p.reason)}',
+                    '${permitTypeLabel(l10n, p.type)} · ${permitReasonLabel(l10n, p.reason)}',
                     style: text.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                       decoration: inactive ? TextDecoration.lineThrough : null,
@@ -143,27 +147,6 @@ class PermitTile extends StatelessWidget {
     );
   }
 
-  static IconData _icon(String type) => switch (type) {
-        'LATE_ARRIVAL' => Icons.login,
-        'EARLY_DEPARTURE' => Icons.logout,
-        _ => Icons.event_busy_outlined,
-      };
-
-  static String _typeLabel(AppLocalizations l10n, String type) => switch (type) {
-        'LATE_ARRIVAL' => l10n.permitTypeLateArrival,
-        'EARLY_DEPARTURE' => l10n.permitTypeEarlyDeparture,
-        _ => l10n.permitTypeAbsence,
-      };
-
-  static String _reasonLabel(AppLocalizations l10n, String reason) => switch (reason) {
-        'PERSONAL' => l10n.permitReasonPersonal,
-        'INCAPACIDAD' => l10n.permitReasonIncapacidad,
-        'MEDICO' => l10n.permitReasonMedico,
-        'FAMILIAR' => l10n.permitReasonFamiliar,
-        'TRAMITE' => l10n.permitReasonTramite,
-        _ => l10n.permitReasonOtro,
-      };
-
   static String _payLabel(AppLocalizations l10n, String pay) => switch (pay) {
         'WITH_PAY' => l10n.permitPayWith,
         'WITHOUT_PAY' => l10n.permitPayWithout,
@@ -176,6 +159,29 @@ class PermitTile extends StatelessWidget {
         _ => NxTone.warning,
       };
 }
+
+IconData permitTypeIcon(String type) => switch (type) {
+      'LATE_ARRIVAL' => Icons.login,
+      'EARLY_DEPARTURE' => Icons.logout,
+      _ => Icons.event_busy_outlined,
+    };
+
+/// Etiqueta de `permits.type` en el idioma activo.
+String permitTypeLabel(AppLocalizations l10n, String type) => switch (type) {
+      'LATE_ARRIVAL' => l10n.permitTypeLateArrival,
+      'EARLY_DEPARTURE' => l10n.permitTypeEarlyDeparture,
+      _ => l10n.permitTypeAbsence,
+    };
+
+/// Etiqueta de `permits.reason` en el idioma activo.
+String permitReasonLabel(AppLocalizations l10n, String reason) => switch (reason) {
+      'PERSONAL' => l10n.permitReasonPersonal,
+      'INCAPACIDAD' => l10n.permitReasonIncapacidad,
+      'MEDICO' => l10n.permitReasonMedico,
+      'FAMILIAR' => l10n.permitReasonFamiliar,
+      'TRAMITE' => l10n.permitReasonTramite,
+      _ => l10n.permitReasonOtro,
+    };
 
 /// Etiqueta de `permits.status` en el idioma activo.
 String permitStatusLabel(AppLocalizations l10n, String status) => switch (status) {
@@ -192,24 +198,29 @@ NxTone permitStatusTone(String status) => switch (status) {
       _ => NxTone.success,
     };
 
-/// Solicitud de incapacidad, en hoja inferior: fechas y observaciones obligatorias (el motivo
-/// exacto). Devuelve `true` por [Navigator.pop] si se registró.
-class IncapacityRequestSheet extends ConsumerStatefulWidget {
-  const IncapacityRequestSheet({super.key});
+/// Solicitud de permiso (V40), en hoja inferior: tipo, motivo, fecha (o rango si es falta), hora
+/// autorizada si es entrada tarde o salida temprano, y observaciones obligatorias. Nace pendiente.
+/// Devuelve `true` por [Navigator.pop] si se registró.
+class PermitRequestSheet extends ConsumerStatefulWidget {
+  const PermitRequestSheet({super.key});
 
   /// Largo máximo de `permits.notes`.
   static const notesMaxLength = 500;
 
-  /// Una incapacidad suele avisarse después de empezar: se admiten fechas pasadas hasta este límite.
-  static const maxDaysBack = 60;
+  /// Un permiso puede pedirse después del hecho (llegó tarde por una cita): fechas pasadas hasta
+  /// este límite.
+  static const maxDaysBack = 30;
 
   @override
-  ConsumerState<IncapacityRequestSheet> createState() => _IncapacityRequestSheetState();
+  ConsumerState<PermitRequestSheet> createState() => _PermitRequestSheetState();
 }
 
-class _IncapacityRequestSheetState extends ConsumerState<IncapacityRequestSheet> {
+class _PermitRequestSheetState extends ConsumerState<PermitRequestSheet> {
+  String _type = permitRequestTypes.first;
+  String? _reason;
   DateTime? _start;
   DateTime? _end;
+  TimeOfDay? _time;
   final _notes = TextEditingController();
   bool _saving = false;
   bool _attempted = false;
@@ -221,16 +232,18 @@ class _IncapacityRequestSheetState extends ConsumerState<IncapacityRequestSheet>
     super.dispose();
   }
 
-  bool get _invalidPeriod => _start != null && _end != null && _end!.isBefore(_start!);
+  bool get _absence => _type == 'ABSENCE';
+  bool get _invalidPeriod => _absence && _start != null && _end != null && _end!.isBefore(_start!);
   bool get _missingNotes => _notes.text.trim().isEmpty;
+  bool get _missingTime => !_absence && _time == null;
 
-  Future<void> _pick(bool isStart) async {
+  Future<void> _pickDate(bool isStart) async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final picked = await showDatePicker(
       context: context,
       initialDate: (isStart ? _start : _end) ?? _start ?? today,
-      firstDate: today.subtract(const Duration(days: IncapacityRequestSheet.maxDaysBack)),
+      firstDate: today.subtract(const Duration(days: PermitRequestSheet.maxDaysBack)),
       lastDate: DateTime(now.year + 1, 12, 31),
     );
     if (picked != null) {
@@ -245,21 +258,32 @@ class _IncapacityRequestSheetState extends ConsumerState<IncapacityRequestSheet>
     }
   }
 
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(context: context, initialTime: _time ?? const TimeOfDay(hour: 9, minute: 0));
+    if (picked != null) setState(() => _time = picked);
+  }
+
   String _iso(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  String _hhmm(TimeOfDay t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
   Future<void> _submit() async {
     if (_saving) return;
     setState(() => _attempted = true);
-    if (_start == null || _end == null || _invalidPeriod || _missingNotes) return;
+    if (_reason == null || _start == null || _invalidPeriod || _missingTime || _missingNotes) return;
     setState(() {
       _saving = true;
       _serverError = null;
     });
     try {
-      await ref.read(permitRepositoryProvider).requestIncapacity(
+      await ref.read(permitRepositoryProvider).requestPermit(
+            type: _type,
+            reason: _reason!,
             startDate: _iso(_start!),
-            endDate: _iso(_end!),
+            // Falta sin "hasta": un solo día.
+            endDate: _absence ? _iso(_end ?? _start!) : null,
+            timeAt: _absence ? null : _hhmm(_time!),
             notes: _notes.text.trim(),
           );
       if (mounted) Navigator.of(context).pop(true);
@@ -268,12 +292,49 @@ class _IncapacityRequestSheetState extends ConsumerState<IncapacityRequestSheet>
       final l10n = context.l10n;
       setState(() {
         _saving = false;
-        // 409: se traslapa con otra falta o solicitud. Lo escrito se conserva.
-        _serverError = e is DioException && e.response?.statusCode == 409
-            ? l10n.incapacityOverlap
-            : l10n.incapacityRequestError;
+        // 409: se traslapa con otro permiso o solicitud del mismo tipo. Lo escrito se conserva.
+        _serverError = e is DioException && e.response?.statusCode == 409 ? l10n.permitRequestOverlap : l10n.permitRequestError;
       });
     }
+  }
+
+  Widget _choices({
+    required String label,
+    required List<String> values,
+    required String? selected,
+    required String Function(String) labelOf,
+    required ValueChanged<String> onSelected,
+    String? errorText,
+  }) {
+    final theme = Theme.of(context);
+    final c = NxColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text.rich(
+          TextSpan(text: label, children: const [TextSpan(text: ' *')]),
+          style: theme.textTheme.bodyMedium?.copyWith(fontWeight: NxTokens.fontWeightMedium, color: c.textPrimary),
+        ),
+        const SizedBox(height: NxTokens.space1),
+        // Wrap: con etiquetas largas o letra grande las opciones bajan de línea en vez de cortarse.
+        Wrap(
+          spacing: NxTokens.space2,
+          runSpacing: NxTokens.space1,
+          children: [
+            for (final v in values)
+              ChoiceChip(
+                label: Text(labelOf(v)),
+                selected: selected == v,
+                onSelected: (_) => onSelected(v),
+              ),
+          ],
+        ),
+        if (errorText != null) ...[
+          const SizedBox(height: NxTokens.space1),
+          Text(errorText, style: theme.textTheme.bodySmall?.copyWith(color: c.statusErrorFg)),
+        ],
+      ],
+    );
   }
 
   @override
@@ -281,55 +342,100 @@ class _IncapacityRequestSheetState extends ConsumerState<IncapacityRequestSheet>
     final l10n = context.l10n;
     final error = _invalidPeriod ? l10n.vacationsEndBeforeStart : _serverError;
     return NxHoja(
-      title: l10n.incapacityRequestTitle,
+      title: l10n.permitRequestTitle,
       closeLabel: l10n.commonClose,
       body: [
         if (error != null) NxAviso(key: ValueKey(error), tone: NxTone.error, message: error),
-        Text(l10n.incapacityRequestHint, style: Theme.of(context).textTheme.bodyMedium),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: NxCampoFecha(
-                label: l10n.vacationsFrom,
-                required: true,
-                text: _start == null ? null : fullDate(context, _start!),
-                placeholder: l10n.vacationsChooseDate,
-                errorText: _attempted && _start == null ? l10n.commonRequired : null,
-                onTap: () => _pick(true),
-              ),
-            ),
-            const SizedBox(width: NxTokens.spaceGapRelated),
-            Expanded(
-              child: NxCampoFecha(
-                label: l10n.vacationsTo,
-                required: true,
-                text: _end == null ? null : fullDate(context, _end!),
-                placeholder: l10n.vacationsChooseDate,
-                errorText: _attempted && _end == null ? l10n.commonRequired : null,
-                onTap: () => _pick(false),
-              ),
-            ),
-          ],
+        Text(l10n.permitRequestHint, style: Theme.of(context).textTheme.bodyMedium),
+        _choices(
+          label: l10n.permitTypeLabel,
+          values: permitRequestTypes,
+          selected: _type,
+          labelOf: (v) => permitTypeLabel(l10n, v),
+          onSelected: (v) => setState(() {
+            _type = v;
+            _serverError = null;
+          }),
         ),
+        _choices(
+          label: l10n.permitReasonLabel,
+          values: permitRequestReasons,
+          selected: _reason,
+          labelOf: (v) => permitReasonLabel(l10n, v),
+          onSelected: (v) => setState(() => _reason = v),
+          errorText: _attempted && _reason == null ? l10n.commonRequired : null,
+        ),
+        if (_absence)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: NxCampoFecha(
+                  label: l10n.vacationsFrom,
+                  required: true,
+                  text: _start == null ? null : fullDate(context, _start!),
+                  placeholder: l10n.vacationsChooseDate,
+                  errorText: _attempted && _start == null ? l10n.commonRequired : null,
+                  onTap: () => _pickDate(true),
+                ),
+              ),
+              const SizedBox(width: NxTokens.spaceGapRelated),
+              Expanded(
+                child: NxCampoFecha(
+                  label: l10n.permitToOptional,
+                  text: _end == null ? null : fullDate(context, _end!),
+                  placeholder: l10n.vacationsChooseDate,
+                  onTap: () => _pickDate(false),
+                ),
+              ),
+            ],
+          )
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: NxCampoFecha(
+                  label: l10n.permitDateLabel,
+                  required: true,
+                  text: _start == null ? null : fullDate(context, _start!),
+                  placeholder: l10n.vacationsChooseDate,
+                  errorText: _attempted && _start == null ? l10n.commonRequired : null,
+                  onTap: () => _pickDate(true),
+                ),
+              ),
+              const SizedBox(width: NxTokens.spaceGapRelated),
+              Expanded(
+                child: NxCampoFecha(
+                  label: _type == 'LATE_ARRIVAL' ? l10n.permitArrivalTime : l10n.permitDepartureTime,
+                  required: true,
+                  icon: Icons.schedule,
+                  text: _time == null ? null : _hhmm(_time!),
+                  placeholder: l10n.permitChooseTime,
+                  errorText: _attempted && _missingTime ? l10n.commonRequired : null,
+                  onTap: _pickTime,
+                ),
+              ),
+            ],
+          ),
         NxCampo(
-          label: l10n.incapacityNotesLabel,
-          hint: l10n.incapacityNotesHint,
+          label: l10n.permitNotesLabel,
+          hint: l10n.permitNotesHint,
           required: true,
           controller: _notes,
-          errorText: _attempted && _missingNotes ? l10n.incapacityNotesRequired : null,
+          errorText: _attempted && _missingNotes ? l10n.permitNotesRequired : null,
           onChanged: (_) {
             if (_attempted) setState(() {});
           },
-          maxLength: IncapacityRequestSheet.notesMaxLength,
+          maxLength: PermitRequestSheet.notesMaxLength,
           minLines: 3,
-          maxLines: 6,
+          maxLines: null,
           keyboardType: TextInputType.multiline,
           textCapitalization: TextCapitalization.sentences,
         ),
       ],
       footer: NxBoton(
-        label: l10n.incapacitySubmit,
+        label: l10n.vacationsSubmit,
         busy: _saving,
         block: true,
         onPressed: _submit,

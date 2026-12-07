@@ -259,11 +259,15 @@ class NxCampoFecha extends StatelessWidget {
     this.required = false,
     this.placeholder,
     this.errorText,
+    this.icon = Icons.event_outlined,
   });
 
   final String label;
 
-  /// Fecha ya formateada; `null` si no hay.
+  /// Ícono del campo: calendario por defecto; `Icons.schedule` para elegir una hora.
+  final IconData icon;
+
+  /// Fecha (u hora) ya formateada; `null` si no hay.
   final String? text;
   final VoidCallback onTap;
   final bool required;
@@ -325,7 +329,7 @@ class NxCampoFecha extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: NxTokens.spaceGapInline),
-                      Icon(Icons.event_outlined, size: NxTokens.iconSizeMd, color: c.textSecondary),
+                      Icon(icon, size: NxTokens.iconSizeMd, color: c.textSecondary),
                     ],
                   ),
                 ),

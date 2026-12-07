@@ -27,11 +27,13 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Permisos: bandeja (formato reporte), alta por el personal, cancelación, goce de sueldo
- * (solo RR. HH.) y reporte de incapacidades.
+ * Permisos: bandeja (formato reporte), resolución de las solicitudes de los colaboradores, alta
+ * de incapacidades por el personal, cancelación, goce de sueldo (solo RR. HH.) y reporte de
+ * incapacidades. Los demás permisos los solicita el colaborador ({@code POST /me/permits}, V40).
  *
  * <ul>
- *   <li>{@code permit:manage} — admin, RR. HH., supervisor: ver, registrar, cancelar.</li>
+ *   <li>{@code permit:manage} — admin, RR. HH., supervisor: ver, aprobar/rechazar, registrar
+ *       incapacidades, cancelar.</li>
  *   <li>{@code permit:pay} — RR. HH.: decidir con/sin goce de sueldo.</li>
  * </ul>
  */
@@ -107,7 +109,7 @@ public class PermitController {
         return toResponses(List.of(p)).get(0);
     }
 
-    /** Aprobar o rechazar una solicitud de incapacidad del colaborador (PENDING). */
+    /** Aprobar o rechazar una solicitud de permiso del colaborador (PENDING). */
     @PatchMapping("/{id}/resolve")
     @PreAuthorize("hasAuthority('permit:manage')")
     public PermitResponse resolve(@PathVariable UUID id,
@@ -193,7 +195,7 @@ public class PermitController {
         }
     }
 
-    private static <E extends Enum<E>> E parseRequired(Class<E> type, String value, String field) {
+    static <E extends Enum<E>> E parseRequired(Class<E> type, String value, String field) {
         E e = parse(type, value);
         if (e == null) throw new IllegalArgumentException(field + " es obligatorio.");
         return e;

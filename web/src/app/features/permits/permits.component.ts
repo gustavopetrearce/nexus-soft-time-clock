@@ -26,7 +26,6 @@ import { PageHeaderComponent } from '../../core/ui/page-header.component';
 import { ScrollDirective } from '../../core/ui/scroll.directive';
 import { StatusChipComponent } from '../../core/ui/status-chip.component';
 import { PermitDecision, PermitDecisionDialogComponent, PermitDecisionMode } from './permit-decision-dialog.component';
-import { PermitDialogComponent } from './permit-dialog.component';
 import { openDrawer } from '../../core/ui/drawer';
 import {
   PAY_STATUSES,
@@ -55,9 +54,9 @@ const DONE_KEY: Record<PermitDecisionMode, string> = {
 const PAY_TONE: Record<PayStatus, string> = { PENDING_REVIEW: 'PENDING_REVIEW', WITH_PAY: 'APPROVED', WITHOUT_PAY: 'INACTIVE' };
 
 /**
- * Permisos (portal): entradas tarde, salidas temprano y faltas, en formato de reporte. Los registra
- * admin, RR. HH. o supervisor ({@code permit:manage}) y nacen aprobados; las solicitudes de
- * incapacidad que el colaborador envía desde la app llegan pendientes y aquí se aprueban o rechazan. «Goce de sueldo» solo lo
+ * Permisos (portal): entradas tarde, salidas temprano y faltas, en formato de reporte. Los solicita
+ * el colaborador desde la app (V40) y llegan pendientes: aquí los aprueba o rechaza quien tiene
+ * {@code permit:manage}. El personal solo registra incapacidades, desde su reporte. «Goce de sueldo» solo lo
  * ve RR. HH. ({@code permit:pay}), que puede revisar un permiso que aprobó otra persona y decidir
  * con o sin goce. Filtros en el servidor: búsqueda (400 ms), tipo, motivo, goce, estatus y periodo.
  */
@@ -96,9 +95,6 @@ const PAY_TONE: Record<PayStatus, string> = { PENDING_REVIEW: 'PENDING_REVIEW', 
     <app-loading-bar [active]="loading()" />
     <app-page-header [title]="'layout.nav.permits' | transloco">
       <a mat-stroked-button routerLink="/permits/incapacities"><mat-icon>personal_injury</mat-icon>{{ 'layout.nav.incapacities' | transloco }}</a>
-      @if (canManage) {
-        <button mat-flat-button type="button" (click)="openCreate()"><mat-icon>add</mat-icon>{{ 'permits.newPermit' | transloco }}</button>
-      }
     </app-page-header>
 
     @if (error()) {
@@ -311,14 +307,6 @@ export class PermitsComponent {
 
   protected hasFilters(): boolean {
     return Object.values(this.filters.getRawValue()).some((v) => !!String(v).trim());
-  }
-
-  protected openCreate(): void {
-    openDrawer(this.dialog, PermitDialogComponent, { ariaLabel: this.transloco.translate('permits.dialog.title') })
-      .afterClosed()
-      .subscribe((created) => {
-        if (created) this.reload();
-      });
   }
 
   protected reload(): void {
