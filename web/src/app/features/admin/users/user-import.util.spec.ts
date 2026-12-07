@@ -1,7 +1,9 @@
 import * as XLSX from 'xlsx';
 
 import {
+  IMPORT_COLUMNS,
   MAX_IMPORT_ROWS,
+  buildXlsxTemplate,
   detectDelimiter,
   normalizeDate,
   normalizeHeader,
@@ -17,6 +19,8 @@ describe('user-import.util', () => {
     expect(normalizeHeader(' Número Empleado ')).toBe('numero_empleado');
     expect(normalizeHeader('Fecha-Ingreso')).toBe('fecha_ingreso');
     expect(normalizeHeader('EMAIL')).toBe('email');
+    expect(normalizeHeader('email *')).toBe('email');
+    expect(normalizeHeader(' Apellidos* ')).toBe('apellidos');
   });
 
   it('lee roles por código o por nombre, con varios separadores', () => {
@@ -87,5 +91,37 @@ describe('user-import.util', () => {
   it('rechaza otros formatos', async () => {
     const parsed = await readImportFile(new File(['x'], 'usuarios.xls'));
     expect(parsed.problem).toEqual({ code: 'UNSUPPORTED_FILE' });
+  });
+
+  describe('plantilla xlsx', () => {
+    const catalogs = { roles: [], genders: [], shifts: [], workSites: [] };
+    const sheetOf = () => buildXlsxTemplate(catalogs).Sheets[buildXlsxTemplate(catalogs).SheetNames[0]];
+    const headerCell = (header: string) =>
+      sheetOf()[XLSX.utils.encode_cell({ r: 0, c: IMPORT_COLUMNS.findIndex((c) => c.header === header) })] as XLSX.CellObject;
+
+    it('marca con * solo los encabezados obligatorios y deja una nota en cada uno', () => {
+      expect(headerCell('email').v).toBe('email *');
+      expect(headerCell('roles').v).toBe('roles *');
+      expect(headerCell('telefono').v).toBe('telefono');
+      expect(headerCell('email').c?.[0].t).toContain('OBLIGATORIA');
+      expect(headerCell('turno').c?.[0].t).toContain('turno');
+      expect(headerCell('direccion').c?.[0].t).toContain('Opcional');
+    });
+
+    it('deja como texto las columnas de códigos y teléfonos', () => {
+      const col = IMPORT_COLUMNS.findIndex((c) => c.header === 'codigo_centro');
+      const cell = sheetOf()[XLSX.utils.encode_cell({ r: 5, c: col })] as XLSX.CellObject;
+      expect(cell.z).toBe('@');
+    });
+
+    it('la plantilla descargada se vuelve a leer: solo la fila de ejemplo', async () => {
+      const bytes = XLSX.write(buildXlsxTemplate(catalogs), { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+      const parsed = await readImportFile(new File([bytes], 'plantilla-usuarios.xlsx'));
+
+      expect(parsed.problem).toBeNull();
+      expect(parsed.unknownColumns).toEqual([]);
+      expect(parsed.rows.length).toBe(1);
+      expect(parsed.rows[0]).toEqual(jasmine.objectContaining({ email: 'ana.lopez@empresa.com', employeeCode: 'EMP-0001', roles: ['EMPLOYEE'] }));
+    });
   });
 });

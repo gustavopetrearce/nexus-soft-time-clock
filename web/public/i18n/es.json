@@ -420,7 +420,19 @@
       "genderCode": "genero",
       "genderName": "Género",
       "scheduleName": "Horario",
-      "siteName": "Centro de trabajo"
+      "siteName": "Centro de trabajo",
+      "requiredAlways": "Sí",
+      "requiredForShift": "Si asigna turno",
+      "optional": "No",
+      "legendTitle": "Cómo llenar",
+      "legendRequired": "Las columnas con * son obligatorias en todas las filas. «Si asigna turno»: obligatoria cuando la fila llena alguna columna de turno.",
+      "legendHeaders": "No cambie los nombres de los encabezados (el * puede quedarse o quitarse).",
+      "legendExample": "Borre la fila de ejemplo antes de cargar el archivo; si no, se creará ese usuario."
+    },
+    "headerNote": {
+      "required": "OBLIGATORIA.",
+      "requiredForShift": "Obligatoria si asigna turno.",
+      "optional": "Opcional."
     },
     "columnHelp": {
       "email": "Correo del usuario; único en la empresa. Será su usuario de acceso.",
