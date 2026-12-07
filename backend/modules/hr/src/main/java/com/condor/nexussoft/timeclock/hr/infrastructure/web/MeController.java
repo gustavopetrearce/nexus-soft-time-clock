@@ -4,6 +4,7 @@ import com.condor.nexussoft.timeclock.hr.domain.ContractStatus;
 import com.condor.nexussoft.timeclock.hr.domain.ContractView;
 import com.condor.nexussoft.timeclock.hr.domain.EmploymentContract;
 import com.condor.nexussoft.timeclock.hr.domain.EmployeeProfile;
+import com.condor.nexussoft.timeclock.hr.domain.Permit;
 import com.condor.nexussoft.timeclock.hr.domain.VacationPolicy;
 import com.condor.nexussoft.timeclock.hr.domain.VacationRequest;
 import com.condor.nexussoft.timeclock.hr.domain.VacationStatus;
@@ -18,7 +19,9 @@ import com.condor.nexussoft.timeclock.hr.infrastructure.web.dto.MeDtos.MeContrac
 import com.condor.nexussoft.timeclock.hr.infrastructure.web.dto.MeDtos.MeProfileResponse;
 import com.condor.nexussoft.timeclock.hr.infrastructure.web.dto.MeDtos.MeVacationSummaryResponse;
 import com.condor.nexussoft.timeclock.hr.infrastructure.web.dto.PermitDtos.PermitResponse;
-import com.condor.nexussoft.timeclock.hr.infrastructure.web.dto.PermitDtos.RequestIncapacityRequest;
+import com.condor.nexussoft.timeclock.hr.infrastructure.web.dto.PermitDtos.RequestPermitRequest;
+import com.condor.nexussoft.timeclock.hr.domain.PermitReason;
+import com.condor.nexussoft.timeclock.hr.domain.PermitType;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -146,15 +149,20 @@ public class MeController {
     }
 
     /**
-     * Solicitud de incapacidad del propio colaborador: nace PENDING y la resuelve quien tiene
-     * {@code permit:manage}. Las observaciones con el motivo exacto son obligatorias.
+     * Solicitud de permiso del propio colaborador (V40), como las vacaciones: nace PENDING y la
+     * resuelve quien tiene {@code permit:manage}. Las incapacidades no se solicitan: las registra
+     * RR. HH. Quien aprueba permisos también puede solicitar los suyos.
      */
-    @PostMapping("/permits/incapacity")
+    @PostMapping("/permits")
     @ResponseStatus(HttpStatus.CREATED)
-    public PermitResponse requestIncapacity(@Valid @RequestBody RequestIncapacityRequest body, Authentication auth) {
-        UUID tenantId = CurrentUser.tenantId(auth);
-        return PermitController.toResponses(List.of(permits.requestIncapacity(new PermitUseCase.RequestIncapacityCommand(
-                tenantId, CurrentUser.userId(auth), body.startDate(), body.endDate(), body.notes()))), directory).get(0);
+    @PreAuthorize("hasAnyAuthority('permit:request','permit:manage')")
+    public PermitResponse requestPermit(@Valid @RequestBody RequestPermitRequest body, Authentication auth) {
+        Permit p = permits.request(new PermitUseCase.RequestCommand(
+                CurrentUser.tenantId(auth), CurrentUser.userId(auth),
+                PermitController.parseRequired(PermitType.class, body.type(), "type"),
+                PermitController.parseRequired(PermitReason.class, body.reason(), "reason"),
+                body.startDate(), body.endDate(), body.timeAt(), body.notes()));
+        return PermitController.toResponses(List.of(p), directory).get(0);
     }
 
     /**

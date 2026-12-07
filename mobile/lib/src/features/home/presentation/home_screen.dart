@@ -39,6 +39,7 @@ class HomeScreen extends ConsumerWidget {
     // "Aprobar vacaciones" solo con `vacation:approve` (GET /auth/me). Degrada en silencio: si
     // carga, falla o el usuario no tiene el permiso, el acceso no aparece.
     final canApprove = ref.watch(meProvider).maybeWhen(data: (me) => me.canAdminister, orElse: () => false);
+    final canApprovePermits = ref.watch(meProvider).maybeWhen(data: (me) => me.canApprovePermits, orElse: () => false);
     final brightness = Theme.of(context).brightness;
     final loading = profile.isLoading || today.isLoading;
 
@@ -117,7 +118,7 @@ class HomeScreen extends ConsumerWidget {
                         ],
                       ),
                     ],
-                    _Accesos(canApprove: canApprove),
+                    _Accesos(canApprove: canApprove, canApprovePermits: canApprovePermits),
                   ],
                 ),
               ),
@@ -139,9 +140,10 @@ class HomeScreen extends ConsumerWidget {
 
 /// Tarjetas de acceso (R4).
 class _Accesos extends StatelessWidget {
-  const _Accesos({required this.canApprove});
+  const _Accesos({required this.canApprove, required this.canApprovePermits});
 
   final bool canApprove;
+  final bool canApprovePermits;
 
   @override
   Widget build(BuildContext context) {
@@ -189,6 +191,13 @@ class _Accesos extends StatelessWidget {
           title: l10n.homeApproveVacationsTitle,
           subtitle: l10n.homeApproveVacationsSubtitle,
           onTap: () => context.push('/admin/vacations'),
+        ),
+      if (canApprovePermits)
+        NxTarjetaAcceso(
+          icon: Icons.rule_outlined,
+          title: l10n.homeApprovePermitsTitle,
+          subtitle: l10n.homeApprovePermitsSubtitle,
+          onTap: () => context.push('/admin/permits'),
         ),
     ];
     return Column(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/admin_permits/presentation/admin_permits_screen.dart';
 import '../features/admin_vacations/presentation/admin_vacations_screen.dart';
 import '../features/attendance/presentation/attendance_history_screen.dart';
 import '../features/attendance/presentation/attendance_screen.dart';
@@ -70,6 +71,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/vacations', name: 'vacations', builder: (context, state) => const VacationsScreen()),
       GoRoute(path: '/permits', name: 'permits', builder: (context, state) => const PermitsScreen()),
       GoRoute(path: '/sanctions', name: 'sanctions', builder: (context, state) => const SanctionsScreen()),
+      GoRoute(
+        path: '/admin/permits',
+        name: 'adminPermits',
+        builder: (context, state) => const AdminPermitsScreen(),
+      ),
       GoRoute(
         path: '/admin/vacations',
         name: 'adminVacations',

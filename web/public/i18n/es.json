@@ -1146,7 +1146,7 @@
     }
   },
   "permits": {
-    "newPermit": "Registrar permiso",
+    "newIncapacity": "Registrar incapacidad",
     "search": "Buscar colaborador o número",
     "collaborator": "Colaborador",
     "type": "Tipo",
@@ -1198,13 +1198,13 @@
       "FINISHED": "Concluida"
     },
     "dialog": {
-      "title": "Registrar permiso",
-      "subtitle": "El permiso queda aprobado al registrarlo.",
+      "title": "Registrar incapacidad",
+      "subtitle": "La incapacidad queda aprobada al registrarla. Los demás permisos los solicita el colaborador desde la app.",
       "payHint": "El goce de sueldo lo decide RR. HH.; quedará pendiente de revisión.",
       "submit": "Registrar",
-      "created": "Permiso registrado.",
-      "overlap": "El colaborador ya tiene un permiso de este tipo en ese periodo.",
-      "createError": "No se pudo registrar el permiso."
+      "created": "Incapacidad registrada.",
+      "overlap": "El colaborador ya tiene una falta o incapacidad en ese periodo.",
+      "createError": "No se pudo registrar la incapacidad."
     },
     "payDialog": {
       "title": "Goce de sueldo",

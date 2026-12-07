@@ -53,10 +53,16 @@ public final class PermitDtos {
             String payStatus
     ) {}
 
-    /** Solicitud de incapacidad del colaborador; las observaciones (motivo exacto) son obligatorias. */
-    public record RequestIncapacityRequest(
+    /**
+     * Solicitud de permiso del colaborador (V40): entrada tarde / salida temprano (un día, con hora)
+     * o falta (rango, sin hora). No admite el motivo INCAPACIDAD. Observaciones obligatorias.
+     */
+    public record RequestPermitRequest(
+            @NotNull String type,
+            @NotNull String reason,
             @NotNull LocalDate startDate,
             LocalDate endDate,
+            LocalTime timeAt,
             @NotBlank @Size(max = 500) String notes
     ) {}
 

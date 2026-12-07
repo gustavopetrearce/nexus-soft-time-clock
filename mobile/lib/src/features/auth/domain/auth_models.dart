@@ -62,6 +62,13 @@ class Me {
   bool get canAdminister =>
       permissions.contains('vacation:approve') || platformAdmin || isCompanyAdmin || isHrAdmin;
 
+  /// Puede solicitar permisos propios (V40). Quien los aprueba también puede pedir los suyos,
+  /// igual que en el backend (`permit:request` o `permit:manage`).
+  bool get canRequestPermits => permissions.contains('permit:request') || permissions.contains('permit:manage');
+
+  /// Bandeja de aprobación de permisos (`permit:manage`: admin, RR. HH., supervisor).
+  bool get canApprovePermits => permissions.contains('permit:manage');
+
   factory Me.fromJson(Map<String, dynamic> json) => Me(
         userId: json['userId'] as String,
         tenantId: json['tenantId'] as String?,

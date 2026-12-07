@@ -1,6 +1,6 @@
 /// Permiso propio del colaborador (espejo de PermitResponse): entrada tarde, salida temprano o
-/// falta, registrado por admin/RR. HH./supervisor, o incapacidad que el colaborador solicitó desde
-/// la app (nace PENDING). El goce de sueldo lo decide RR. HH.
+/// falta que el colaborador solicitó desde la app (nace PENDING y lo resuelve su supervisor, RR. HH.
+/// o el administrador), o incapacidad que registró RR. HH. El goce de sueldo lo decide RR. HH.
 class MyPermit {
   const MyPermit({
     required this.id,
@@ -42,7 +42,7 @@ class MyPermit {
   final String? notes;
   final String? grantedByName;
 
-  /// Solicitud propia desde la app (incapacidad).
+  /// Solicitud propia desde la app.
   final bool requestedByEmployee;
   final String? resolvedByName;
   final String? resolutionNote;
@@ -71,3 +71,9 @@ class MyPermit {
         cancelNote: j['cancelNote'] as String?,
       );
 }
+
+/// Tipos de permiso que el colaborador puede solicitar.
+const permitRequestTypes = ['LATE_ARRIVAL', 'EARLY_DEPARTURE', 'ABSENCE'];
+
+/// Motivos que el colaborador puede elegir: la incapacidad no se solicita, la registra RR. HH.
+const permitRequestReasons = ['PERSONAL', 'MEDICO', 'FAMILIAR', 'TRAMITE', 'OTRO'];

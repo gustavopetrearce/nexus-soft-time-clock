@@ -11,7 +11,7 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
-/** Permisos: alta por el personal, solicitud de incapacidad del colaborador, resolución, cancelación y goce (RR. HH.). */
+/** Permisos: solicitud del colaborador, alta de incapacidades por el personal, resolución, cancelación y goce (RR. HH.). */
 public interface PermitUseCase {
 
     PagedResult<Permit> search(UUID tenantId, PermitFilter filter, int page, int size);
@@ -22,14 +22,18 @@ public interface PermitUseCase {
     /** Permisos de un colaborador (su vista "mis permisos"). */
     List<Permit> listForUser(UUID tenantId, UUID userId);
 
+    /** El personal registra una incapacidad (falta + INCAPACIDAD): nace APPROVED. Otro tipo → 400. */
     Permit create(CreateCommand command);
 
     Permit cancel(CancelCommand command);
 
     Permit decidePay(DecidePayCommand command);
 
-    /** El colaborador solicita una incapacidad desde la app: nace PENDING; las observaciones son obligatorias. */
-    Permit requestIncapacity(RequestIncapacityCommand command);
+    /**
+     * El colaborador solicita un permiso propio desde la app (no una incapacidad): nace PENDING;
+     * las observaciones son obligatorias.
+     */
+    Permit request(RequestCommand command);
 
     /** El personal aprueba o rechaza una solicitud PENDING. */
     Permit resolve(ResolveCommand command);
@@ -42,8 +46,8 @@ public interface PermitUseCase {
                          LocalDate startDate, LocalDate endDate, LocalTime timeAt, String notes,
                          PayStatus payStatus, boolean canDecidePay) {}
 
-    record RequestIncapacityCommand(UUID tenantId, UUID userId, LocalDate startDate, LocalDate endDate,
-                                    String notes) {}
+    record RequestCommand(UUID tenantId, UUID userId, PermitType type, PermitReason reason,
+                          LocalDate startDate, LocalDate endDate, LocalTime timeAt, String notes) {}
 
     record ResolveCommand(UUID tenantId, UUID permitId, UUID resolvedBy, boolean approve, String note) {}
 

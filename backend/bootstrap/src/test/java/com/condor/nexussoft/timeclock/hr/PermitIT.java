@@ -24,8 +24,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Permisos (V32) con la seguridad y el SQL reales: un supervisor registra, solo RR. HH. decide el
- * goce de sueldo, el reporte de incapacidades filtra lo suyo y el colaborador ve sus permisos.
+ * Permisos con la seguridad y el SQL reales (V32, V36, V40): el personal solo registra
+ * incapacidades, los demás permisos los solicita el colaborador y los resuelve quien aprueba
+ * vacaciones; solo RR. HH. decide el goce de sueldo y el colaborador ve sus permisos.
  */
 @AutoConfigureMockMvc
 class PermitIT extends PostgisIntegrationTest {
@@ -62,12 +63,12 @@ class PermitIT extends PostgisIntegrationTest {
     }
 
     @Test
-    void supervisorRegistra_rrhhDecideGoce_yElReporteDeIncapacidadesLoMuestra() throws Exception {
+    void personalRegistraSoloIncapacidades_rrhhDecideGoce_yElReporteLasMuestra() throws Exception {
         String sup = token("sup");
         String hr = token("hr");
 
-        // El supervisor registra una incapacidad; nace aprobada y pendiente de goce.
-        JsonNode created = json.readTree(mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + sup)
+        // RR. HH. registra una incapacidad; nace aprobada y pendiente de goce.
+        JsonNode created = json.readTree(mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + hr)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of(
                                 "userId", employeeId.toString(), "type", "ABSENCE", "reason", "INCAPACIDAD",
@@ -77,9 +78,20 @@ class PermitIT extends PostgisIntegrationTest {
                 .andExpect(jsonPath("$.payStatus").value("PENDING_REVIEW"))
                 .andExpect(jsonPath("$.days").value(5))
                 .andExpect(jsonPath("$.userName").value("Ada Lovelace"))
-                .andExpect(jsonPath("$.grantedByName").value("Sara Lovelace"))
+                .andExpect(jsonPath("$.grantedByName").value("Hugo Lovelace"))
+                .andExpect(jsonPath("$.requestedByEmployee").value(false))
                 .andReturn().getResponse().getContentAsString());
         String id = created.get("id").asText();
+
+        // V40: el personal ya no registra otros permisos (los solicita el colaborador).
+        for (String token : new String[] {sup, hr}) {
+            mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(Map.of(
+                                    "userId", employeeId.toString(), "type", "LATE_ARRIVAL", "reason", "PERSONAL",
+                                    "startDate", "2026-11-23", "timeAt", "10:00"))))
+                    .andExpect(status().isBadRequest());
+        }
 
         // El supervisor no puede decidir el goce, ni en el alta ni después.
         mvc.perform(patch(URL + "/" + id + "/pay").header(HttpHeaders.AUTHORIZATION, "Bearer " + sup)
@@ -88,34 +100,39 @@ class PermitIT extends PostgisIntegrationTest {
         mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + sup)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of(
-                                "userId", employeeId.toString(), "type", "LATE_ARRIVAL", "reason", "PERSONAL",
-                                "startDate", "2026-11-23", "timeAt", "10:00", "payStatus", "WITH_PAY"))))
+                                "userId", employeeId.toString(), "type", "ABSENCE", "reason", "INCAPACIDAD",
+                                "startDate", "2026-11-30", "payStatus", "WITH_PAY"))))
                 .andExpect(status().isForbidden());
 
-        // Traslape del mismo tipo → 409.
-        mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + sup)
+        // Traslape con otra incapacidad aprobada → 409.
+        mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + hr)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of(
-                                "userId", employeeId.toString(), "type", "ABSENCE", "reason", "PERSONAL",
+                                "userId", employeeId.toString(), "type", "ABSENCE", "reason", "INCAPACIDAD",
                                 "startDate", "2026-11-18", "endDate", "2026-11-18"))))
                 .andExpect(status().isConflict());
 
-        // RR. HH. revisa el permiso que aprobó el supervisor y decide con goce.
         mvc.perform(patch(URL + "/" + id + "/pay").header(HttpHeaders.AUTHORIZATION, "Bearer " + hr)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"payStatus\":\"WITH_PAY\",\"note\":\"IMSS\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.payStatus").value("WITH_PAY"))
-                .andExpect(jsonPath("$.payDecidedByName").value("Hugo Lovelace"))
-                .andExpect(jsonPath("$.grantedByName").value("Sara Lovelace"));
+                .andExpect(jsonPath("$.payDecidedByName").value("Hugo Lovelace"));
 
-        // Un permiso personal no aparece en incapacidades.
-        mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + hr)
+        // Un permiso que solicitó el colaborador y aprobó el supervisor no aparece en incapacidades.
+        String emp = token("emp");
+        String early = json.readTree(mvc.perform(post("/api/v1/me/permits").header(HttpHeaders.AUTHORIZATION, "Bearer " + emp)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of(
-                                "userId", employeeId.toString(), "type", "EARLY_DEPARTURE", "reason", "PERSONAL",
-                                "startDate", "2026-11-24", "timeAt", "15:30", "payStatus", "WITHOUT_PAY"))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.payStatus").value("WITHOUT_PAY"));
+                                "type", "EARLY_DEPARTURE", "reason", "TRAMITE",
+                                "startDate", "2026-11-24", "timeAt", "15:30", "notes", "trámite en el SAT"))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString()).get("id").asText();
+        mvc.perform(patch(URL + "/" + early + "/resolve").header(HttpHeaders.AUTHORIZATION, "Bearer " + sup)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"resolution\":\"APPROVED\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(patch(URL + "/" + early + "/pay").header(HttpHeaders.AUTHORIZATION, "Bearer " + hr)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"payStatus\":\"WITHOUT_PAY\"}"))
+                .andExpect(status().isOk());
 
         mvc.perform(get(URL + "/incapacities").header(HttpHeaders.AUTHORIZATION, "Bearer " + sup))
                 .andExpect(status().isOk())
@@ -139,7 +156,6 @@ class PermitIT extends PostgisIntegrationTest {
                 .andExpect(status().isConflict());
 
         // El colaborador ve los suyos, pero no la bandeja.
-        String emp = token("emp");
         String mine = mvc.perform(get("/api/v1/me/permits").header(HttpHeaders.AUTHORIZATION, "Bearer " + emp))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
@@ -148,37 +164,52 @@ class PermitIT extends PostgisIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
-    /** V36: el colaborador solicita una incapacidad con el motivo exacto; el personal la resuelve. */
+    /** V40: el colaborador solicita sus permisos como las vacaciones; el supervisor los resuelve. */
     @Test
-    void colaboradorSolicitaIncapacidad_supervisorAprueba_yJustificaSoloAlAprobarse() throws Exception {
+    void colaboradorSolicitaPermiso_supervisorAprueba_yLasIncapacidadesNoSeSolicitan() throws Exception {
         String emp = token("emp");
         String sup = token("sup");
+        String me = "/api/v1/me/permits";
 
-        // Sin observaciones → 400; la columna no admite una solicitud sin motivo.
-        mvc.perform(post("/api/v1/me/permits/incapacity").header(HttpHeaders.AUTHORIZATION, "Bearer " + emp)
+        // Sin observaciones → 400; las incapacidades no se solicitan → 400.
+        mvc.perform(post(me).header(HttpHeaders.AUTHORIZATION, "Bearer " + emp)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"startDate\":\"2026-11-16\",\"endDate\":\"2026-11-17\",\"notes\":\"  \"}"))
+                        .content("{\"type\":\"ABSENCE\",\"reason\":\"PERSONAL\",\"startDate\":\"2026-11-16\",\"notes\":\"  \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(me).header(HttpHeaders.AUTHORIZATION, "Bearer " + emp)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("type", "ABSENCE", "reason", "INCAPACIDAD",
+                                "startDate", "2026-11-16", "notes", "gripe"))))
                 .andExpect(status().isBadRequest());
 
-        JsonNode req = json.readTree(mvc.perform(post("/api/v1/me/permits/incapacity")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + emp)
+        JsonNode req = json.readTree(mvc.perform(post(me).header(HttpHeaders.AUTHORIZATION, "Bearer " + emp)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of(
+                                "type", "ABSENCE", "reason", "FAMILIAR",
                                 "startDate", "2026-11-16", "endDate", "2026-11-17",
-                                "notes", "Infección estomacal, incapacidad IMSS folio 123"))))
+                                "notes", "Boda de mi hermana"))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("PENDING"))
-                .andExpect(jsonPath("$.reason").value("INCAPACIDAD"))
+                .andExpect(jsonPath("$.reason").value("FAMILIAR"))
+                .andExpect(jsonPath("$.days").value(2))
                 .andExpect(jsonPath("$.requestedByEmployee").value(true))
                 .andExpect(jsonPath("$.grantedByName").doesNotExist())
                 .andReturn().getResponse().getContentAsString());
         String id = req.get("id").asText();
 
-        // Otra solicitud que se traslapa con la pendiente → 409.
-        mvc.perform(post("/api/v1/me/permits/incapacity").header(HttpHeaders.AUTHORIZATION, "Bearer " + emp)
+        // Otra falta que se traslapa con la pendiente → 409; una entrada tarde ese día sí se admite.
+        mvc.perform(post(me).header(HttpHeaders.AUTHORIZATION, "Bearer " + emp)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("startDate", "2026-11-17", "notes", "otra"))))
+                        .content(json.writeValueAsString(Map.of("type", "ABSENCE", "reason", "PERSONAL",
+                                "startDate", "2026-11-17", "notes", "otra"))))
                 .andExpect(status().isConflict());
+        mvc.perform(post(me).header(HttpHeaders.AUTHORIZATION, "Bearer " + emp)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("type", "LATE_ARRIVAL", "reason", "MEDICO",
+                                "startDate", "2026-11-18", "timeAt", "10:30", "notes", "cita médica"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.timeAt").value("10:30:00"))
+                .andExpect(jsonPath("$.endDate").value("2026-11-18"));
 
         // Pendiente: no se decide goce ni se cancela; el colaborador no puede resolverla.
         mvc.perform(patch(URL + "/" + id + "/pay").header(HttpHeaders.AUTHORIZATION, "Bearer " + token("hr"))
@@ -191,42 +222,41 @@ class PermitIT extends PostgisIntegrationTest {
         // La bandeja filtra por pendientes.
         mvc.perform(get(URL).param("status", "PENDING").header(HttpHeaders.AUTHORIZATION, "Bearer " + sup))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.content[0].notes").value("Infección estomacal, incapacidad IMSS folio 123"));
+                .andExpect(jsonPath("$.totalElements").value(2));
 
         mvc.perform(patch(URL + "/" + id + "/resolve").header(HttpHeaders.AUTHORIZATION, "Bearer " + sup)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"resolution\":\"APPROVED\",\"note\":\"Comprobante recibido\"}"))
+                        .content("{\"resolution\":\"APPROVED\",\"note\":\"Que te vaya bien\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPROVED"))
                 .andExpect(jsonPath("$.grantedByName").value("Sara Lovelace"))
                 .andExpect(jsonPath("$.resolvedByName").value("Sara Lovelace"))
-                .andExpect(jsonPath("$.resolutionNote").value("Comprobante recibido"));
+                .andExpect(jsonPath("$.resolutionNote").value("Que te vaya bien"));
         mvc.perform(patch(URL + "/" + id + "/resolve").header(HttpHeaders.AUTHORIZATION, "Bearer " + sup)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"resolution\":\"REJECTED\"}"))
                 .andExpect(status().isConflict());
 
-        // Una segunda solicitud rechazada queda REJECTED y fuera del traslape.
-        String second = json.readTree(mvc.perform(post("/api/v1/me/permits/incapacity")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + emp)
+        // Una solicitud rechazada queda REJECTED y fuera del traslape.
+        String second = json.readTree(mvc.perform(post(me).header(HttpHeaders.AUTHORIZATION, "Bearer " + emp)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("startDate", "2026-11-25", "notes", "migraña"))))
+                        .content(json.writeValueAsString(Map.of("type", "ABSENCE", "reason", "PERSONAL",
+                                "startDate", "2026-11-25", "notes", "mudanza"))))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString()).get("id").asText();
         mvc.perform(patch(URL + "/" + second + "/resolve").header(HttpHeaders.AUTHORIZATION, "Bearer " + sup)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"resolution\":\"REJECTED\",\"note\":\"sin comprobante\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"resolution\":\"REJECTED\",\"note\":\"cierre de mes\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("REJECTED"));
-        mvc.perform(post("/api/v1/me/permits/incapacity").header(HttpHeaders.AUTHORIZATION, "Bearer " + emp)
+        mvc.perform(post(me).header(HttpHeaders.AUTHORIZATION, "Bearer " + emp)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("startDate", "2026-11-25", "notes", "migraña, con receta"))))
+                        .content(json.writeValueAsString(Map.of("type", "ABSENCE", "reason", "PERSONAL",
+                                "startDate", "2026-11-25", "notes", "mudanza, otra fecha no puedo"))))
                 .andExpect(status().isCreated());
 
-        // El reporte de incapacidades trae el motivo exacto.
-        mvc.perform(get(URL + "/incapacities").param("status", "APPROVED").header(HttpHeaders.AUTHORIZATION, "Bearer " + sup))
+        // Nada de esto es una incapacidad.
+        mvc.perform(get(URL + "/incapacities").header(HttpHeaders.AUTHORIZATION, "Bearer " + sup))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].notes").value("Infección estomacal, incapacidad IMSS folio 123"));
+                .andExpect(jsonPath("$.length()").value(0));
     }
 
     private UUID seedUser(UUID tenant, String alias, String firstName, String code) {

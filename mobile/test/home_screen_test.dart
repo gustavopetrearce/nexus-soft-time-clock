@@ -75,6 +75,7 @@ void main() {
     expect(find.text('Mi perfil'), findsOneWidget);
     expect(find.text('Mis vacaciones'), findsOneWidget);
     expect(find.text('Aprobar vacaciones'), findsNothing);
+    expect(find.text('Aprobar permisos'), findsNothing);
     expect(find.byIcon(Icons.translate), findsOneWidget);
     expect(find.byIcon(Icons.dark_mode_outlined), findsOneWidget);
     expect(find.byIcon(Icons.account_circle_outlined), findsOneWidget);
@@ -95,7 +96,7 @@ void main() {
     );
     await tester.pumpWidget(await _app(
       const Locale('es'),
-      permissions: const ['vacation:approve'],
+      permissions: const ['vacation:approve', 'permit:manage'],
       today: today,
       pending: 2,
     ),);
@@ -105,6 +106,8 @@ void main() {
     expect(find.text('Aún no registras asistencia hoy.'), findsNothing);
     expect(find.text('Sin señal. 2 registros guardados en tu teléfono.'), findsOneWidget);
     expect(find.text('Aprobar vacaciones'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Aprobar permisos'), 200);
+    expect(find.text('Aprobar permisos'), findsOneWidget);
   });
 
   testWidgets('Inicio en inglés', (tester) async {

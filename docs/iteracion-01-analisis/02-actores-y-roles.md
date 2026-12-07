@@ -51,7 +51,8 @@ Formato `recurso:acción`. Acciones: `read`, `create`, `update`, `delete`, `expo
 | `vacation:request` | Solicitar vacaciones propias |
 | `vacation:approve` | Aprobar/rechazar solicitudes de vacaciones |
 | `vacation:manage` | Configurar la política de vacaciones |
-| `permit:manage` | Registrar, ver y cancelar permisos de colaboradores |
+| `permit:manage` | Ver, aprobar/rechazar y cancelar permisos; registrar incapacidades |
+| `permit:request` | Solicitar permisos propios (V40) |
 | `permit:pay` | Decidir el goce de sueldo de un permiso |
 | `contract:manage` | Gestionar contratos (proyecto/turno) de colaboradores |
 
@@ -78,7 +79,10 @@ Formato `recurso:acción`. Acciones: `read`, `create`, `update`, `delete`, `expo
 | `vacation:approve` | — | ✅ | ✅ | ✅ | — | — |
 | `vacation:manage` | — | ✅ | ✅ | — | — | — |
 | `permit:manage` | — | ✅ | ✅ | ✅ | — | — |
+| `permit:request` | — | ✅ | ✅ | ¹ | — | ✅ |
 | `permit:pay` | — | — | ✅ | — | — | — |
+
+¹ El supervisor no tiene `permit:request`, pero `permit:manage` también le permite solicitar los suyos (`POST /api/v1/me/permits` admite cualquiera de los dos).
 | `contract:manage` | — | ✅ | ✅ | — | — | — |
 
 > **RR. HH. y centros de trabajo (V35).** HR_ADMIN recibe `worksite:manage` y `geofence:manage`

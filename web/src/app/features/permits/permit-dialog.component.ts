@@ -15,15 +15,15 @@ import { AlertComponent } from '../../core/ui/alert.component';
 import { ScrollDirective } from '../../core/ui/scroll.directive';
 import { NotificationService } from '../../core/ui/notification.service';
 import { DirectoryOptionsService, EmployeeOption, employeeLabel } from '../../core/directory/directory-options.service';
-import { PERMIT_REASONS, PERMIT_TYPES, PayStatus, PermitReason, PermitType } from './permit.models';
+import { PayStatus } from './permit.models';
 import { PermitService } from './permit.service';
 
 /**
- * Registrar un permiso para un colaborador (admin, RR. HH. o supervisor), en Drawer sobre la
- * bandeja como las altas del catálogo (HIFI/08, reglas comunes; sin maqueta propia). Nace aprobado.
- * Entrada tarde / salida temprano: un día y la hora autorizada. Falta: rango de fechas.
- * El goce de sueldo solo aparece para quien tiene {@code permit:pay} (RR. HH.); si no se elige,
- * queda pendiente de revisión.
+ * Registrar una incapacidad para un colaborador (V40: el personal solo registra incapacidades; los
+ * demás permisos los solicita el colaborador desde la app). Drawer sobre el reporte de
+ * incapacidades, como las altas del catálogo. Nace aprobada; es una falta (rango de fechas) con
+ * motivo INCAPACIDAD. El goce de sueldo solo aparece para quien tiene {@code permit:pay} (RR. HH.);
+ * si no se elige, queda pendiente de revisión.
  */
 @Component({
   selector: 'app-permit-dialog',
@@ -56,36 +56,13 @@ import { PermitService } from './permit.service';
           </mat-select>
         </mat-form-field>
         <mat-form-field appearance="outline">
-          <mat-label>{{ 'permits.type' | transloco }}</mat-label>
-          <mat-select formControlName="type" required>
-            @for (t of types; track t) { <mat-option [value]="t">{{ 'permits.types.' + t | transloco }}</mat-option> }
-          </mat-select>
+          <mat-label>{{ 'period.from' | transloco }}</mat-label>
+          <input matInput type="date" formControlName="startDate" required />
         </mat-form-field>
         <mat-form-field appearance="outline">
-          <mat-label>{{ 'permits.reason' | transloco }}</mat-label>
-          <mat-select formControlName="reason" required>
-            @for (r of reasons; track r) { <mat-option [value]="r">{{ 'permits.reasons.' + r | transloco }}</mat-option> }
-          </mat-select>
+          <mat-label>{{ 'period.to' | transloco }}</mat-label>
+          <input matInput type="date" formControlName="endDate" required />
         </mat-form-field>
-        @if (isAbsence()) {
-          <mat-form-field appearance="outline">
-            <mat-label>{{ 'period.from' | transloco }}</mat-label>
-            <input matInput type="date" formControlName="startDate" required />
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>{{ 'period.to' | transloco }}</mat-label>
-            <input matInput type="date" formControlName="endDate" required />
-          </mat-form-field>
-        } @else {
-          <mat-form-field appearance="outline">
-            <mat-label>{{ 'permits.date' | transloco }}</mat-label>
-            <input matInput type="date" formControlName="startDate" required />
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>{{ (type() === 'LATE_ARRIVAL' ? 'permits.arrivalTime' : 'permits.departureTime') | transloco }}</mat-label>
-            <input matInput type="time" formControlName="timeAt" required />
-          </mat-form-field>
-        }
         @if (rangeInvalid()) {
           <p class="nx-text-caption err nx-campo--ancho" role="alert">{{ 'projects.rangeInvalid' | transloco }}</p>
         }
@@ -134,8 +111,6 @@ export class PermitDialogComponent {
   private readonly dialogRef = inject(MatDialogRef<PermitDialogComponent, boolean>);
   private readonly transloco = inject(TranslocoService);
 
-  protected readonly types = PERMIT_TYPES;
-  protected readonly reasons = PERMIT_REASONS;
   protected readonly canDecidePay = inject(AuthStore).hasPermission('permit:pay');
 
   protected readonly users = signal<EmployeeOption[]>([]);
@@ -146,37 +121,21 @@ export class PermitDialogComponent {
 
   protected readonly form = this.fb.nonNullable.group({
     userId: ['', [Validators.required]],
-    type: ['ABSENCE' as PermitType, [Validators.required]],
-    reason: ['PERSONAL' as PermitReason, [Validators.required]],
     startDate: ['', [Validators.required]],
-    endDate: [''],
-    timeAt: [''],
+    endDate: ['', [Validators.required]],
     payStatus: ['' as '' | Exclude<PayStatus, 'PENDING_REVIEW'>],
     notes: [''],
   });
 
   private readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
-  protected readonly type = computed(() => this.value().type);
-  protected readonly isAbsence = computed(() => this.type() === 'ABSENCE');
 
-  /** Falta con fin anterior al inicio (los obligatorios por tipo van como Validators, ver abajo). */
+  /** Fin anterior al inicio. */
   protected readonly rangeInvalid = computed(() => {
     const v = this.value();
-    return v.type === 'ABSENCE' && !!v.startDate && !!v.endDate && v.endDate < v.startDate;
+    return !!v.startDate && !!v.endDate && v.endDate < v.startDate;
   });
 
   constructor() {
-    // Falta: el fin es obligatorio; entrada tarde / salida temprano: la hora.
-    const applyTypeRules = (type: PermitType) => {
-      const { endDate, timeAt } = this.form.controls;
-      endDate.setValidators(type === 'ABSENCE' ? [Validators.required] : []);
-      timeAt.setValidators(type === 'ABSENCE' ? [] : [Validators.required]);
-      endDate.updateValueAndValidity({ emitEvent: false });
-      timeAt.updateValueAndValidity({ emitEvent: false });
-    };
-    applyTypeRules(this.form.controls.type.value);
-    this.form.controls.type.valueChanges.subscribe(applyTypeRules);
-
     this.directory.employees().subscribe({
       next: (list) => this.users.set(list),
       error: () => this.usersError.set(true),
@@ -195,16 +154,14 @@ export class PermitDialogComponent {
     }
     this.problem.set(null);
     const raw = this.form.getRawValue();
-    const absence = raw.type === 'ABSENCE';
     this.saving.set(true);
     this.service
       .create({
         userId: raw.userId,
-        type: raw.type,
-        reason: raw.reason,
+        type: 'ABSENCE',
+        reason: 'INCAPACIDAD',
         startDate: raw.startDate,
-        endDate: absence ? raw.endDate : undefined,
-        timeAt: absence ? undefined : raw.timeAt,
+        endDate: raw.endDate,
         notes: raw.notes.trim() || undefined,
         payStatus: this.canDecidePay && raw.payStatus ? raw.payStatus : undefined,
       })

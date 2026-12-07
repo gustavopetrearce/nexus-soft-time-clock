@@ -4,8 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/dio_provider.dart';
 import '../domain/permit_models.dart';
 
-/// Permisos propios del colaborador. Los registra el personal desde el portal; el colaborador solo
-/// puede solicitar una incapacidad, que queda pendiente hasta que el personal la resuelve.
+/// Permisos propios del colaborador. Los solicita él mismo, como las vacaciones: quedan pendientes
+/// hasta que su supervisor, RR. HH. o el administrador los resuelve. Las incapacidades no se
+/// solicitan: las registra RR. HH. desde el portal.
 class PermitRepository {
   PermitRepository(this._dio);
   final Dio _dio;
@@ -15,12 +16,27 @@ class PermitRepository {
     return (res.data ?? const []).cast<Map<String, dynamic>>().map(MyPermit.fromJson).toList();
   }
 
-  /// Solicita una incapacidad (`yyyy-MM-dd`). [notes] (motivo exacto) es obligatorio; 409 si se
-  /// traslapa con otra falta o solicitud.
-  Future<MyPermit> requestIncapacity({required String startDate, required String endDate, required String notes}) async {
+  /// Solicita un permiso propio. Fechas `yyyy-MM-dd`; [timeAt] `HH:mm` solo para entrada tarde o
+  /// salida temprano; [endDate] solo para una falta. [notes] es obligatorio; 409 si se traslapa con
+  /// otro permiso o solicitud del mismo tipo.
+  Future<MyPermit> requestPermit({
+    required String type,
+    required String reason,
+    required String startDate,
+    String? endDate,
+    String? timeAt,
+    required String notes,
+  }) async {
     final res = await _dio.post<Map<String, dynamic>>(
-      '/me/permits/incapacity',
-      data: {'startDate': startDate, 'endDate': endDate, 'notes': notes},
+      '/me/permits',
+      data: {
+        'type': type,
+        'reason': reason,
+        'startDate': startDate,
+        if (endDate != null) 'endDate': endDate,
+        if (timeAt != null) 'timeAt': timeAt,
+        'notes': notes,
+      },
     );
     return MyPermit.fromJson(res.data ?? const {});
   }
