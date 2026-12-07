@@ -23,7 +23,11 @@ interface ColumnDef {
   header: string;
   field: Field;
   required: boolean;
+  /** Obligatoria solo cuando la fila asigna turno (llena alguna columna de turno). */
+  requiredForShift?: boolean;
   date?: boolean;
+  /** Celda de texto en la plantilla, para que Excel no quite ceros a la izquierda (`05`, `0001`). */
+  text?: boolean;
   /** Valor de ejemplo para la plantilla. */
   example: string;
 }
@@ -33,19 +37,19 @@ export const IMPORT_COLUMNS: readonly ColumnDef[] = [
   { header: 'email', field: 'email', required: true, example: 'ana.lopez@empresa.com' },
   { header: 'nombre', field: 'firstName', required: true, example: 'Ana' },
   { header: 'apellidos', field: 'lastName', required: true, example: 'López Hernández' },
-  { header: 'numero_empleado', field: 'employeeCode', required: false, example: 'EMP-0001' },
+  { header: 'numero_empleado', field: 'employeeCode', required: false, text: true, example: 'EMP-0001' },
   { header: 'roles', field: 'roles', required: true, example: 'EMPLOYEE' },
-  { header: 'telefono', field: 'phone', required: false, example: '5512345678' },
+  { header: 'telefono', field: 'phone', required: false, text: true, example: '5512345678' },
   { header: 'fecha_nacimiento', field: 'birthDate', required: false, date: true, example: '1990-05-21' },
   { header: 'fecha_ingreso', field: 'hireDate', required: false, date: true, example: '2026-01-15' },
   { header: 'genero', field: 'gender', required: false, example: 'FEMALE' },
   { header: 'direccion', field: 'address', required: false, example: '' },
   { header: 'contacto_emergencia_nombre', field: 'emergencyContactName', required: false, example: '' },
-  { header: 'contacto_emergencia_telefono', field: 'emergencyContactPhone', required: false, example: '' },
-  { header: 'codigo_horario', field: 'scheduleCode', required: false, example: '' },
-  { header: 'turno', field: 'shiftName', required: false, example: '' },
-  { header: 'codigo_centro', field: 'workSiteCode', required: false, example: '' },
-  { header: 'turno_desde', field: 'shiftFrom', required: false, date: true, example: '' },
+  { header: 'contacto_emergencia_telefono', field: 'emergencyContactPhone', required: false, text: true, example: '' },
+  { header: 'codigo_horario', field: 'scheduleCode', required: false, requiredForShift: true, text: true, example: '' },
+  { header: 'turno', field: 'shiftName', required: false, requiredForShift: true, example: '' },
+  { header: 'codigo_centro', field: 'workSiteCode', required: false, text: true, example: '' },
+  { header: 'turno_desde', field: 'shiftFrom', required: false, requiredForShift: true, date: true, example: '' },
   { header: 'turno_hasta', field: 'shiftTo', required: false, date: true, example: '' },
 ];
 
@@ -66,11 +70,18 @@ export interface ParsedImport {
   problem: FileProblem | null;
 }
 
-/** Encabezado comparable: minúsculas, sin acentos, espacios y guiones como `_`. */
+/** Marca que la plantilla añade a los encabezados obligatorios (`email *`). */
+export const REQUIRED_MARK = '*';
+
+/**
+ * Encabezado comparable: minúsculas, sin acentos, espacios y guiones como `_`. Ignora la marca de
+ * obligatoria (`email *`), así que valen tanto la plantilla marcada como encabezados escritos a mano.
+ */
 export function normalizeHeader(raw: unknown): string {
   return String(raw ?? '')
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
+    .replace(/\*+/g, '')
     .trim()
     .toLowerCase()
     .replace(/[\s-]+/g, '_');
@@ -218,23 +229,69 @@ function stamp(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function templateMatrix(): string[][] {
-  return [IMPORT_COLUMNS.map((c) => c.header), IMPORT_COLUMNS.map((c) => c.example)];
+/** Encabezado tal como sale en la plantilla: los obligatorios llevan `*`. */
+export function templateHeader(c: ColumnDef): string {
+  return c.required ? `${c.header} ${REQUIRED_MARK}` : c.header;
 }
 
-/** Plantilla `.xlsx`: hoja de usuarios (encabezados + ejemplo), instrucciones y catálogos del tenant. */
-export function downloadXlsxTemplate(catalogs: TemplateCatalogs): void {
+function templateMatrix(): string[][] {
+  return [IMPORT_COLUMNS.map(templateHeader), IMPORT_COLUMNS.map((c) => c.example)];
+}
+
+/** Filas con formato de texto en las columnas `text` de la plantilla (la de ejemplo incluida). */
+const TEXT_FORMAT_ROWS = MAX_IMPORT_ROWS;
+
+function requirementLabel(c: ColumnDef): string {
+  if (c.required) return t('userImport.sheet.requiredAlways', 'Sí');
+  if (c.requiredForShift) return t('userImport.sheet.requiredForShift', 'Si asigna turno');
+  return t('userImport.sheet.optional', 'No');
+}
+
+function headerNote(c: ColumnDef): string {
+  if (c.required) return t('userImport.headerNote.required', 'OBLIGATORIA.');
+  if (c.requiredForShift) return t('userImport.headerNote.requiredForShift', 'Obligatoria si asigna turno.');
+  return t('userImport.headerNote.optional', 'Opcional.');
+}
+
+/**
+ * Hoja «Usuarios» de la plantilla: encabezados con `*` en los obligatorios, una nota en cada
+ * encabezado con su regla, y las columnas de códigos y teléfonos como texto para que Excel conserve
+ * los ceros a la izquierda. SheetJS (edición comunitaria) no escribe colores, por eso la marca es
+ * el asterisco y la nota.
+ */
+function usersSheet(): XLSX.WorkSheet {
+  const sheet = XLSX.utils.aoa_to_sheet(templateMatrix());
+  IMPORT_COLUMNS.forEach((c, col) => {
+    const head = sheet[XLSX.utils.encode_cell({ r: 0, c: col })] as XLSX.CellObject;
+    const help = t(`userImport.columnHelp.${c.header}`, '');
+    head.c = [{ a: 'Nexus', t: `${headerNote(c)}${help ? ` ${help}` : ''}` }];
+    head.c.hidden = true;
+    if (!c.text) return;
+    for (let r = 1; r <= TEXT_FORMAT_ROWS; r++) {
+      const ref = XLSX.utils.encode_cell({ r, c: col });
+      const cell = (sheet[ref] as XLSX.CellObject | undefined) ?? { t: 's', v: '' };
+      sheet[ref] = { ...cell, t: 's', v: String(cell.v ?? ''), z: '@' };
+    }
+  });
+  sheet['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: TEXT_FORMAT_ROWS, c: IMPORT_COLUMNS.length - 1 } });
+  sheet['!cols'] = IMPORT_COLUMNS.map((c) => ({ wch: Math.max(templateHeader(c).length, c.example.length) + 2 }));
+  return sheet;
+}
+
+/** Libro de la plantilla `.xlsx`; separado de la descarga para poder probarlo. */
+export function buildXlsxTemplate(catalogs: TemplateCatalogs): XLSX.WorkBook {
   const book = XLSX.utils.book_new();
-  const users = XLSX.utils.aoa_to_sheet(templateMatrix());
-  users['!cols'] = IMPORT_COLUMNS.map((c) => ({ wch: Math.max(c.header.length, c.example.length) + 2 }));
-  XLSX.utils.book_append_sheet(book, users, t('userImport.sheet.users', 'Usuarios'));
+  XLSX.utils.book_append_sheet(book, usersSheet(), t('userImport.sheet.users', 'Usuarios'));
 
   const help: string[][] = [[t('userImport.sheet.column', 'Columna'), t('userImport.sheet.required', 'Obligatoria'),
     t('userImport.sheet.description', 'Descripción')]];
   for (const c of IMPORT_COLUMNS) {
-    help.push([c.header, c.required ? t('common.yes', 'Sí') : t('common.no', 'No'),
-      t(`userImport.columnHelp.${c.header}`, '')]);
+    help.push([templateHeader(c), requirementLabel(c), t(`userImport.columnHelp.${c.header}`, '')]);
   }
+  help.push([], [t('userImport.sheet.legendTitle', 'Cómo llenar'), '', t('userImport.sheet.legendRequired',
+    'Las columnas con * son obligatorias en todas las filas. «Si asigna turno»: obligatoria cuando la fila llena alguna columna de turno.')],
+  ['', '', t('userImport.sheet.legendHeaders', 'No cambie los nombres de los encabezados (el * puede quedarse o quitarse).')],
+  ['', '', t('userImport.sheet.legendExample', 'Borre la fila de ejemplo antes de cargar el archivo; si no, se creará ese usuario.')]);
   const helpSheet = XLSX.utils.aoa_to_sheet(help);
   helpSheet['!cols'] = [{ wch: 30 }, { wch: 12 }, { wch: 90 }];
   XLSX.utils.book_append_sheet(book, helpSheet, t('userImport.sheet.instructions', 'Instrucciones'));
@@ -258,8 +315,12 @@ export function downloadXlsxTemplate(catalogs: TemplateCatalogs): void {
   catalogSheet['!cols'] = [{ wch: 16 }, { wch: 26 }, { wch: 2 }, { wch: 14 }, { wch: 20 }, { wch: 2 },
     { wch: 16 }, { wch: 26 }, { wch: 20 }, { wch: 2 }, { wch: 16 }, { wch: 30 }];
   XLSX.utils.book_append_sheet(book, catalogSheet, t('userImport.sheet.catalogs', 'Catálogos'));
+  return book;
+}
 
-  XLSX.writeFile(book, `${t('userImport.templateFile', 'plantilla-usuarios')}.xlsx`);
+/** Plantilla `.xlsx`: hoja de usuarios (encabezados + ejemplo), instrucciones y catálogos del tenant. */
+export function downloadXlsxTemplate(catalogs: TemplateCatalogs): void {
+  XLSX.writeFile(buildXlsxTemplate(catalogs), `${t('userImport.templateFile', 'plantilla-usuarios')}.xlsx`);
 }
 
 /** Plantilla `.csv` (UTF-8 con BOM para que Excel respete los acentos): encabezados + ejemplo. */

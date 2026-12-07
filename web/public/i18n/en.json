@@ -420,7 +420,19 @@
       "genderCode": "genero",
       "genderName": "Gender",
       "scheduleName": "Schedule",
-      "siteName": "Work site"
+      "siteName": "Work site",
+      "requiredAlways": "Yes",
+      "requiredForShift": "If assigning a shift",
+      "optional": "No",
+      "legendTitle": "How to fill it in",
+      "legendRequired": "Columns marked with * are required on every row. \"If assigning a shift\": required when the row fills any shift column.",
+      "legendHeaders": "Do not rename the headers (the * can stay or be removed).",
+      "legendExample": "Delete the example row before uploading the file; otherwise that user will be created."
+    },
+    "headerNote": {
+      "required": "REQUIRED.",
+      "requiredForShift": "Required if assigning a shift.",
+      "optional": "Optional."
     },
     "columnHelp": {
       "email": "User's email; unique within the company. It will be their sign-in user.",
