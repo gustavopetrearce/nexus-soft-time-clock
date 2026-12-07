@@ -154,10 +154,13 @@ class NxChip extends StatelessWidget {
             Icon(icon, size: NxTokens.iconSizeSm, color: tone.fg(c)),
             const SizedBox(width: NxTokens.space1),
           ],
-          Text(
-            label,
-            maxLines: 1,
-            style: NxTokens.textSmallStrong.copyWith(color: tone.fg(c)),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: NxTokens.textSmallStrong.copyWith(color: tone.fg(c)),
+            ),
           ),
         ],
       ),

@@ -73,6 +73,15 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
         builder: (context, constraints) {
           // Marco: 70 % del ancho con tope de space-16 × 4, como la maqueta.
           final frame = math.min(constraints.maxWidth * 0.7, NxTokens.space16 * 4);
+          // Franja del texto: entre el marco y el botón Cancelar (alto de toque + márgenes).
+          final hintBottom = NxTokens.spaceInsetPage +
+              MediaQuery.paddingOf(context).bottom +
+              NxTokens.sizeTargetMinApp +
+              NxTokens.spaceGapRelated;
+          final hintTop = math.min(
+            constraints.maxHeight / 2 + frame / 2 + NxTokens.spaceGapSection,
+            math.max(0.0, constraints.maxHeight - hintBottom),
+          );
           return Stack(
             alignment: Alignment.center,
             children: [
@@ -90,22 +99,27 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
               ),
               Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _ScrimPainter(frame)))),
               // Instrucción y aviso, debajo del marco (centrado en la pantalla).
+              // Acotado por arriba (marco) y por abajo (botón Cancelar): en pantallas bajas o con
+              // letra grande el texto se desplaza en vez de salirse de la pantalla.
               Positioned(
-                top: constraints.maxHeight / 2 + frame / 2 + NxTokens.spaceGapSection,
+                top: hintTop,
                 left: NxTokens.spaceInsetPage,
                 right: NxTokens.spaceInsetPage,
-                child: Column(
-                  children: [
-                    Text(
-                      l10n.qrHint,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: NxTokens.colorWhite),
-                    ),
-                    if (_invalid) ...[
-                      const SizedBox(height: NxTokens.spaceGapRelated),
-                      NxAviso(tone: NxTone.error, message: l10n.attendanceInvalidQr),
+                bottom: hintBottom,
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      Text(
+                        l10n.qrHint,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: NxTokens.colorWhite),
+                      ),
+                      if (_invalid) ...[
+                        const SizedBox(height: NxTokens.spaceGapRelated),
+                        NxAviso(tone: NxTone.error, message: l10n.attendanceInvalidQr),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
               Positioned.fill(

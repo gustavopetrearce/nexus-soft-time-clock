@@ -323,7 +323,7 @@ class _IncapacityRequestSheetState extends ConsumerState<IncapacityRequestSheet>
           },
           maxLength: IncapacityRequestSheet.notesMaxLength,
           minLines: 3,
-          maxLines: 6,
+          maxLines: null,
           keyboardType: TextInputType.multiline,
           textCapitalization: TextCapitalization.sentences,
         ),

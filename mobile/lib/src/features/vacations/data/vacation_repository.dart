@@ -23,12 +23,12 @@ class VacationRepository {
         .toList();
   }
 
-  Future<void> request({required String startDate, required String endDate, String? reason}) async {
-    await _dio.post<Map<String, dynamic>>('/vacations/requests', data: {
-      'startDate': startDate,
-      'endDate': endDate,
-      if (reason != null && reason.isNotEmpty) 'reason': reason,
-    });
+  /// Solicita vacaciones propias. Sin motivo: no se le exige al colaborador (decisión legal).
+  Future<void> request({required String startDate, required String endDate}) async {
+    await _dio.post<Map<String, dynamic>>(
+      '/vacations/requests',
+      data: {'startDate': startDate, 'endDate': endDate},
+    );
   }
 
   /// Pide cancelar una solicitud propia; [reason] es obligatorio. 409 si ya no se puede.

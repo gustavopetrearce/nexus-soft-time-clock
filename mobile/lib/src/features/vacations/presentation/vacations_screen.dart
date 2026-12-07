@@ -272,7 +272,7 @@ class _VacationCancelSheetState extends ConsumerState<VacationCancelSheet> {
           },
           maxLength: VacationCancelSheet.reasonMaxLength,
           minLines: 3,
-          maxLines: 6,
+          maxLines: null,
           keyboardType: TextInputType.multiline,
           textCapitalization: TextCapitalization.sentences,
         ),
@@ -295,13 +295,11 @@ String vacationStatusLabel(AppLocalizations l10n, String status) => switch (stat
       _ => l10n.vacationStatusPending,
     };
 
-/// Nueva solicitud (P09), en hoja inferior: fechas, motivo opcional y envío. Devuelve `true` por
-/// [Navigator.pop] si se registró.
+/// Nueva solicitud (P09), en hoja inferior: fechas y envío. Sin motivo: por motivos legales el
+/// colaborador no tiene que justificar sus vacaciones. Devuelve `true` por [Navigator.pop] si se
+/// registró.
 class VacationRequestSheet extends ConsumerStatefulWidget {
   const VacationRequestSheet({super.key});
-
-  /// Largo máximo del motivo (`vacation_requests.reason`, E1/10).
-  static const reasonMaxLength = 500;
 
   @override
   ConsumerState<VacationRequestSheet> createState() => _VacationRequestSheetState();
@@ -310,16 +308,9 @@ class VacationRequestSheet extends ConsumerStatefulWidget {
 class _VacationRequestSheetState extends ConsumerState<VacationRequestSheet> {
   DateTime? _start;
   DateTime? _end;
-  final _reason = TextEditingController();
   bool _saving = false;
   bool _attempted = false;
   String? _serverError;
-
-  @override
-  void dispose() {
-    _reason.dispose();
-    super.dispose();
-  }
 
   /// Fin ≥ inicio (RN-H1): se valida al elegir cualquiera de las dos y al enviar.
   bool get _invalidPeriod => _start != null && _end != null && _end!.isBefore(_start!);
@@ -360,7 +351,6 @@ class _VacationRequestSheetState extends ConsumerState<VacationRequestSheet> {
       await ref.read(vacationRepositoryProvider).request(
             startDate: _iso(_start!),
             endDate: _iso(_end!),
-            reason: _reason.text.trim(),
           );
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
@@ -410,16 +400,6 @@ class _VacationRequestSheetState extends ConsumerState<VacationRequestSheet> {
               ),
             ),
           ],
-        ),
-        NxCampo(
-          label: l10n.vacationsReasonOptional,
-          hint: l10n.vacationsReasonHint,
-          controller: _reason,
-          maxLength: VacationRequestSheet.reasonMaxLength,
-          minLines: 3,
-          maxLines: 6,
-          keyboardType: TextInputType.multiline,
-          textCapitalization: TextCapitalization.sentences,
         ),
       ],
       footer: NxBoton(

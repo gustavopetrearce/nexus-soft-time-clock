@@ -56,7 +56,49 @@ void main() {
     await tester.pump();
 
     expect(find.text('Este campo es obligatorio.'), findsNWidgets(2));
-    expect(find.text('0/500'), findsOneWidget);
+  });
+
+  testWidgets('P09: la solicitud no pide motivo (no es requerido por ley)', (tester) async {
+    await tester.pumpWidget(_wrap(const VacationRequestSheet()));
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('0/500'), findsNothing);
+  });
+
+  // Pantalla baja + teclado abierto + letra del sistema al doble: la hoja no debe desbordar.
+  Future<void> pumpCramped(WidgetTester tester, Widget sheet) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_wrap(
+      Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(2),
+            viewInsets: const EdgeInsets.only(bottom: 480),
+          ),
+          child: Align(alignment: Alignment.bottomCenter, child: sheet),
+        ),
+      ),
+    ),);
+    await tester.pump();
+  }
+
+  testWidgets('hojas sin desborde con teclado y letra grande', (tester) async {
+    const request = MyVacationRequest(
+      id: 'v1',
+      startDate: '2026-12-21',
+      endDate: '2026-12-24',
+      days: 4,
+      status: 'APPROVED',
+      canRequestCancellation: true,
+    );
+    await pumpCramped(tester, const VacationRequestSheet());
+    expect(tester.takeException(), isNull);
+
+    await pumpCramped(tester, const VacationCancelSheet(request: request));
+    await tester.enterText(find.byType(TextField), List.filled(30, 'Motivo largo de prueba').join(' '));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 
   test('P10: la bandeja pide solo PENDING y un 409 se informa como ya resuelta', () async {
