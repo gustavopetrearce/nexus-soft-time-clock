@@ -33,3 +33,26 @@ flutter analyze
 flutter test
 flutter run
 ```
+
+## Ambientes (flavors de Android)
+
+| Flavor | applicationId | Nombre | API |
+|---|---|---|---|
+| `dev` | `com.condor.nexussoft.timeclock.dev` | Nexus Time DEV | `https://nexustime-dev.i-condor.com/api/v1` |
+| `prod` | `com.condor.nexussoft.timeclock` | Nexus Soft Time Clock | `https://nexustime.i-condor.com/api/v1` |
+
+Son dos apps independientes: se instalan a la vez y cada una tiene su propio almacenamiento
+(sesión, BD local y cola offline). `flutter run` sin `--flavor` usa `dev` (`default-flavor`
+en `pubspec.yaml`).
+
+```bash
+flutter run --flavor dev
+flutter build apk --flavor dev --release
+flutter build appbundle --flavor prod --release   # Play Store: siempre --flavor prod
+```
+
+`--dart-define=API_BASE_URL=http://10.0.2.2:8080/api/v1` sobrescribe la URL del flavor,
+por ejemplo para usar un backend local desde el emulador.
+
+Cuando se habilite Firebase, cada flavor llevará su `google-services.json` en
+`android/app/src/<flavor>/`.

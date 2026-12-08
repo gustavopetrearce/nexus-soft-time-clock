@@ -71,6 +71,10 @@ flutter:
   uses-material-design: true
   generate: true   # habilita gen-l10n (i18n)
 
+  # Ambientes (flavors de Android, ver android/app/build.gradle): `flutter run` sin
+  # --flavor usa dev. Los builds de Play van siempre con `--flavor prod`.
+  default-flavor: dev
+
   # Tipografía del design system: font.family.sans empieza por "Inter Variable" y la app se
   # registra con ese nombre para que coincida sin depender del respaldo. Son los pesos estáticos
   # 400–700 de Inter 4.1 (licencia OFL, assets/fonts/OFL.txt): se empaquetan para no depender de

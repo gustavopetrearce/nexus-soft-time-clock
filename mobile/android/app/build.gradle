@@ -79,6 +79,23 @@ android {
         multiDexEnabled = true
     }
 
+    // Ambientes: dos apps independientes (paquete, nombre y sandbox propios) con el mismo
+    // código. La URL del API la elige Dart según el flavor (lib/src/core/config/app_config.dart).
+    // prod conserva el applicationId publicado en Play; nunca cambiarlo.
+    flavorDimensions = ["env"]
+    productFlavors {
+        dev {
+            dimension = "env"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            resValue "string", "app_name", "Nexus Time DEV"
+        }
+        prod {
+            dimension = "env"
+            resValue "string", "app_name", "Nexus Soft Time Clock"
+        }
+    }
+
     signingConfigs {
         release {
             keyAlias = keystoreProperties['keyAlias']
