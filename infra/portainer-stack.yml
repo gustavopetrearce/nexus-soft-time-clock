@@ -109,6 +109,15 @@ services:
       REDIS_PORT: "6379"
       MAIL_HOST: ${MAIL_HOST:-mailhog}
       MAIL_PORT: ${MAIL_PORT:-1025}
+      # SMTP real para el correo de bienvenida (p. ej. Gmail: smtp.gmail.com, 587, auth y
+      # starttls en true, contraseña de aplicación). Con WELCOME_MAIL_ENABLED=false no se envía nada.
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-Nexus Time <no-reply@localhost>}
+      WELCOME_MAIL_ENABLED: ${WELCOME_MAIL_ENABLED:-false}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       # Sin servidor SMTP en el stack: se desactiva el health de mail para
       # que /actuator/health no salga DOWN (liveness/readiness no lo incluyen).
       MANAGEMENT_HEALTH_MAIL_ENABLED: ${MANAGEMENT_HEALTH_MAIL_ENABLED:-false}
