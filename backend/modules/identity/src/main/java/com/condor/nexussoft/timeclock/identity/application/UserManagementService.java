@@ -1,5 +1,6 @@
 package com.condor.nexussoft.timeclock.identity.application;
 
+import com.condor.nexussoft.timeclock.identity.domain.event.UserCreatedWithPassword;
 import com.condor.nexussoft.timeclock.identity.domain.model.CollaboratorCapacityPolicy;
 import com.condor.nexussoft.timeclock.identity.domain.model.Email;
 import com.condor.nexussoft.timeclock.identity.domain.model.RoleGrantPolicy;
@@ -15,6 +16,7 @@ import com.condor.nexussoft.timeclock.identity.domain.port.out.UserAdminReposito
 import com.condor.nexussoft.timeclock.shared.domain.DomainException;
 import com.condor.nexussoft.timeclock.shared.domain.Paged;
 import com.condor.nexussoft.timeclock.shared.domain.ResourceNotFoundException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,13 +35,17 @@ public class UserManagementService implements UserManagementUseCase {
     private final PasswordHasherPort passwordHasher;
     private final RefreshTokenStorePort refreshTokens;
     private final TenantCapacityPort capacity;
+    /** Eventos en memoria (no outbox): el de bienvenida lleva la contraseña en claro. */
+    private final ApplicationEventPublisher events;
 
     public UserManagementService(UserAdminRepositoryPort users, PasswordHasherPort passwordHasher,
-                                 RefreshTokenStorePort refreshTokens, TenantCapacityPort capacity) {
+                                 RefreshTokenStorePort refreshTokens, TenantCapacityPort capacity,
+                                 ApplicationEventPublisher events) {
         this.users = users;
         this.passwordHasher = passwordHasher;
         this.refreshTokens = refreshTokens;
         this.capacity = capacity;
+        this.events = events;
     }
 
     @Override
@@ -48,7 +54,9 @@ public class UserManagementService implements UserManagementUseCase {
         NewUser user = prepare(tenantId, granter, command);
         // El cupo va antes del hash: si está agotado no se gasta el BCrypt ni se toca nada.
         requireCapacityIfNeeded(tenantId, null, false, ESTADO_INICIAL, user.roles());
-        return insert(tenantId, user, passwordHasher.hash(command.password()));
+        UserView created = insert(tenantId, user, passwordHasher.hash(command.password()));
+        welcome(tenantId, created, command.password());
+        return created;
     }
 
     @Override
@@ -65,9 +73,16 @@ public class UserManagementService implements UserManagementUseCase {
             // Cupo justo antes de cada escritura, no en prepare(): el adaptador vuelca cada alta a la
             // base, así que el conteo ya incluye a los anteriores del mismo lote (RN-37).
             requireCapacityIfNeeded(tenantId, null, false, ESTADO_INICIAL, user.roles());
-            created.add(insert(tenantId, user, hashes.get(i)));
+            UserView view = insert(tenantId, user, hashes.get(i));
+            welcome(tenantId, view, commands.get(i).password());
+            created.add(view);
         }
         return created;
+    }
+
+    /** Correo de bienvenida; lo envía WelcomeMailSender solo si la transacción se confirma. */
+    private void welcome(UUID tenantId, UserView user, String password) {
+        events.publishEvent(new UserCreatedWithPassword(tenantId, user.id(), user.email(), user.firstName(), password));
     }
 
     /** Validaciones del alta, sin escribir: correo, número de empleado y potestad sobre los roles. */

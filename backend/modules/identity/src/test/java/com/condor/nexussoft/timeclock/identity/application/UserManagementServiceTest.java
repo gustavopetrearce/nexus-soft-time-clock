@@ -37,6 +37,7 @@ class UserManagementServiceTest {
     @Mock PasswordHasherPort passwordHasher;
     @Mock RefreshTokenStorePort refreshTokens;
     @Mock TenantCapacityPort capacity;
+    @Mock org.springframework.context.ApplicationEventPublisher events;
 
     UserManagementService service;
     final UUID tenantId = UUID.randomUUID();
@@ -46,7 +47,7 @@ class UserManagementServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UserManagementService(users, passwordHasher, refreshTokens, capacity);
+        service = new UserManagementService(users, passwordHasher, refreshTokens, capacity, events);
     }
 
     private UserCommands.CreateUserCommand command(Set<String> roleCodes) {
