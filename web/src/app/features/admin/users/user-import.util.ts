@@ -1,3 +1,4 @@
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import * as XLSX from 'xlsx';
 
 import { translateOr } from '../../../core/i18n/translate-or';
@@ -23,8 +24,6 @@ interface ColumnDef {
   header: string;
   field: Field;
   required: boolean;
-  /** Obligatoria solo cuando la fila asigna turno (llena alguna columna de turno). */
-  requiredForShift?: boolean;
   date?: boolean;
   /** Celda de texto en la plantilla, para que Excel no quite ceros a la izquierda (`05`, `0001`). */
   text?: boolean;
@@ -46,10 +45,10 @@ export const IMPORT_COLUMNS: readonly ColumnDef[] = [
   { header: 'direccion', field: 'address', required: false, example: '' },
   { header: 'contacto_emergencia_nombre', field: 'emergencyContactName', required: false, example: '' },
   { header: 'contacto_emergencia_telefono', field: 'emergencyContactPhone', required: false, text: true, example: '' },
-  { header: 'codigo_horario', field: 'scheduleCode', required: false, requiredForShift: true, text: true, example: '' },
-  { header: 'turno', field: 'shiftName', required: false, requiredForShift: true, example: '' },
+  { header: 'codigo_horario', field: 'scheduleCode', required: false, text: true, example: '' },
+  { header: 'turno', field: 'shiftName', required: false, example: '' },
   { header: 'codigo_centro', field: 'workSiteCode', required: false, text: true, example: '' },
-  { header: 'turno_desde', field: 'shiftFrom', required: false, requiredForShift: true, date: true, example: '' },
+  { header: 'turno_desde', field: 'shiftFrom', required: false, date: true, example: '' },
   { header: 'turno_hasta', field: 'shiftTo', required: false, date: true, example: '' },
 ];
 
@@ -242,15 +241,30 @@ function templateMatrix(): string[][] {
 const TEXT_FORMAT_ROWS = MAX_IMPORT_ROWS;
 
 function requirementLabel(c: ColumnDef): string {
-  if (c.required) return t('userImport.sheet.requiredAlways', 'Sí');
-  if (c.requiredForShift) return t('userImport.sheet.requiredForShift', 'Si asigna turno');
-  return t('userImport.sheet.optional', 'No');
+  return c.required ? t('userImport.sheet.requiredAlways', 'Sí') : t('userImport.sheet.optional', 'No');
 }
 
 function headerNote(c: ColumnDef): string {
-  if (c.required) return t('userImport.headerNote.required', 'OBLIGATORIA.');
-  if (c.requiredForShift) return t('userImport.headerNote.requiredForShift', 'Obligatoria si asigna turno.');
-  return t('userImport.headerNote.optional', 'Opcional.');
+  return c.required ? t('userImport.headerNote.required', 'OBLIGATORIA.') : t('userImport.headerNote.optional', 'Opcional.');
+}
+
+/** `EMPLOYEE (Colaborador), SUPERVISOR (Supervisor)…` para las notas de las columnas con lista. */
+function valuesText(items: { code: string; label: string }[]): string {
+  return items.map((i) => (i.label && i.label !== i.code ? `${i.code} (${i.label})` : i.code)).join(', ');
+}
+
+/** Columnas de la hoja «Usuarios» con lista desplegable, y de qué columna de «Catálogos» sale. */
+function catalogLists(catalogs: TemplateCatalogs): { header: string; catalogCol: number; items: { code: string; label: string }[] }[] {
+  return [
+    { header: 'roles', catalogCol: 0, items: catalogs.roles },
+    { header: 'genero', catalogCol: 3, items: catalogs.genders },
+  ];
+}
+
+/** Valores válidos de la columna, para su nota; vacío si la columna no tiene lista. */
+function columnValues(c: ColumnDef, catalogs: TemplateCatalogs): string {
+  const list = catalogLists(catalogs).find((l) => l.header === c.header);
+  return list?.items.length ? `${t('userImport.headerNote.values', 'Valores:')} ${valuesText(list.items)}.` : '';
 }
 
 /**
@@ -259,12 +273,13 @@ function headerNote(c: ColumnDef): string {
  * los ceros a la izquierda. SheetJS (edición comunitaria) no escribe colores, por eso la marca es
  * el asterisco y la nota.
  */
-function usersSheet(): XLSX.WorkSheet {
+function usersSheet(catalogs: TemplateCatalogs): XLSX.WorkSheet {
   const sheet = XLSX.utils.aoa_to_sheet(templateMatrix());
   IMPORT_COLUMNS.forEach((c, col) => {
     const head = sheet[XLSX.utils.encode_cell({ r: 0, c: col })] as XLSX.CellObject;
     const help = t(`userImport.columnHelp.${c.header}`, '');
-    head.c = [{ a: 'Nexus', t: `${headerNote(c)}${help ? ` ${help}` : ''}` }];
+    const note = [headerNote(c), help, columnValues(c, catalogs)].filter(Boolean).join(' ');
+    head.c = [{ a: 'Nexus', t: note }];
     head.c.hidden = true;
     if (!c.text) return;
     for (let r = 1; r <= TEXT_FORMAT_ROWS; r++) {
@@ -281,7 +296,7 @@ function usersSheet(): XLSX.WorkSheet {
 /** Libro de la plantilla `.xlsx`; separado de la descarga para poder probarlo. */
 export function buildXlsxTemplate(catalogs: TemplateCatalogs): XLSX.WorkBook {
   const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, usersSheet(), t('userImport.sheet.users', 'Usuarios'));
+  XLSX.utils.book_append_sheet(book, usersSheet(catalogs), t('userImport.sheet.users', 'Usuarios'));
 
   const help: string[][] = [[t('userImport.sheet.column', 'Columna'), t('userImport.sheet.required', 'Obligatoria'),
     t('userImport.sheet.description', 'Descripción')]];
@@ -289,7 +304,8 @@ export function buildXlsxTemplate(catalogs: TemplateCatalogs): XLSX.WorkBook {
     help.push([templateHeader(c), requirementLabel(c), t(`userImport.columnHelp.${c.header}`, '')]);
   }
   help.push([], [t('userImport.sheet.legendTitle', 'Cómo llenar'), '', t('userImport.sheet.legendRequired',
-    'Las columnas con * son obligatorias en todas las filas. «Si asigna turno»: obligatoria cuando la fila llena alguna columna de turno.')],
+    'Las columnas con * son obligatorias; las demás son opcionales y pueden quedar vacías.')],
+  ['', '', t('userImport.sheet.legendLists', 'En roles y genero elija de la lista desplegable (los valores están en la hoja Catálogos). Para varios roles escríbalos separados por |, p. ej. EMPLOYEE|SUPERVISOR.')],
   ['', '', t('userImport.sheet.legendHeaders', 'No cambie los nombres de los encabezados (el * puede quedarse o quitarse).')],
   ['', '', t('userImport.sheet.legendExample', 'Borre la fila de ejemplo antes de cargar el archivo; si no, se creará ese usuario.')]);
   const helpSheet = XLSX.utils.aoa_to_sheet(help);
@@ -318,9 +334,55 @@ export function buildXlsxTemplate(catalogs: TemplateCatalogs): XLSX.WorkBook {
   return book;
 }
 
+const escapeXml = (v: string) =>
+  v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Elementos que en el XML de una hoja van DESPUÉS de `dataValidations` (orden del esquema OOXML). */
+const AFTER_DATA_VALIDATIONS =
+  /<(hyperlinks|printOptions|pageMargins|pageSetup|headerFooter|rowBreaks|colBreaks|customProperties|cellWatches|ignoredErrors|smartTags|drawing|legacyDrawing|legacyDrawingHF|picture|oleObjects|controls|webPublishItems|tableParts|extLst)[\s>/]/;
+
+/**
+ * Listas desplegables de `roles` y `genero` en la hoja «Usuarios», tomadas de la hoja «Catálogos».
+ * SheetJS (edición comunitaria) no escribe validaciones de datos, así que se insertan en el XML del
+ * libro ya generado. Son de tipo aviso: no impiden escribir varios roles (`EMPLOYEE|SUPERVISOR`) ni
+ * los nombres en español, que el servidor también acepta.
+ */
+function withDropdowns(bytes: Uint8Array, catalogs: TemplateCatalogs, catalogSheet: string): Uint8Array {
+  const rules = catalogLists(catalogs)
+    .filter((l) => l.items.length)
+    .map((l) => {
+      const col = XLSX.utils.encode_col(IMPORT_COLUMNS.findIndex((c) => c.header === l.header));
+      const src = XLSX.utils.encode_col(l.catalogCol);
+      const source = `'${catalogSheet.replace(/'/g, "''")}'!$${src}$2:$${src}$${l.items.length + 1}`;
+      const prompt = valuesText(l.items).slice(0, 255);
+      return `<dataValidation type="list" errorStyle="warning" allowBlank="1" showInputMessage="1" showErrorMessage="1"`
+        + ` promptTitle="${escapeXml(l.header)}" prompt="${escapeXml(prompt)}" sqref="${col}2:${col}${MAX_IMPORT_ROWS + 1}">`
+        + `<formula1>${escapeXml(source)}</formula1></dataValidation>`;
+    });
+  if (!rules.length) return bytes;
+  const files = unzipSync(bytes);
+  const path = 'xl/worksheets/sheet1.xml';
+  const xml = strFromU8(files[path]);
+  const block = `<dataValidations count="${rules.length}">${rules.join('')}</dataValidations>`;
+  const at = xml.search(AFTER_DATA_VALIDATIONS);
+  const pos = at >= 0 ? at : xml.lastIndexOf('</worksheet>');
+  files[path] = strToU8(xml.slice(0, pos) + block + xml.slice(pos));
+  return zipSync(files);
+}
+
+/** Bytes de la plantilla `.xlsx`, con las listas desplegables. */
+export function buildXlsxTemplateBytes(catalogs: TemplateCatalogs): Uint8Array {
+  const book = buildXlsxTemplate(catalogs);
+  const bytes = new Uint8Array(XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer);
+  return withDropdowns(bytes, catalogs, book.SheetNames[2]);
+}
+
 /** Plantilla `.xlsx`: hoja de usuarios (encabezados + ejemplo), instrucciones y catálogos del tenant. */
 export function downloadXlsxTemplate(catalogs: TemplateCatalogs): void {
-  XLSX.writeFile(buildXlsxTemplate(catalogs), `${t('userImport.templateFile', 'plantilla-usuarios')}.xlsx`);
+  downloadBlob(
+    new Blob([buildXlsxTemplateBytes(catalogs)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+    `${t('userImport.templateFile', 'plantilla-usuarios')}.xlsx`,
+  );
 }
 
 /** Plantilla `.csv` (UTF-8 con BOM para que Excel respete los acentos): encabezados + ejemplo. */
@@ -347,7 +409,11 @@ export function downloadImportResults(created: ImportedUser[]): void {
 }
 
 function downloadText(content: string, fileName: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type }));
+  downloadBlob(new Blob([content], { type }), fileName);
+}
+
+function downloadBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = fileName;

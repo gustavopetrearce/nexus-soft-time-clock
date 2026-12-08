@@ -1,9 +1,11 @@
+import { strFromU8, unzipSync } from 'fflate';
 import * as XLSX from 'xlsx';
 
 import {
   IMPORT_COLUMNS,
   MAX_IMPORT_ROWS,
   buildXlsxTemplate,
+  buildXlsxTemplateBytes,
   detectDelimiter,
   normalizeDate,
   normalizeHeader,
@@ -104,7 +106,7 @@ describe('user-import.util', () => {
       expect(headerCell('roles').v).toBe('roles *');
       expect(headerCell('telefono').v).toBe('telefono');
       expect(headerCell('email').c?.[0].t).toContain('OBLIGATORIA');
-      expect(headerCell('turno').c?.[0].t).toContain('turno');
+      expect(headerCell('turno').c?.[0].t).toContain('Opcional');
       expect(headerCell('direccion').c?.[0].t).toContain('Opcional');
     });
 
@@ -122,6 +124,47 @@ describe('user-import.util', () => {
       expect(parsed.unknownColumns).toEqual([]);
       expect(parsed.rows.length).toBe(1);
       expect(parsed.rows[0]).toEqual(jasmine.objectContaining({ email: 'ana.lopez@empresa.com', employeeCode: 'EMP-0001', roles: ['EMPLOYEE'] }));
+    });
+
+    it('deja como opcionales las columnas de turno', () => {
+      for (const h of ['contacto_emergencia_nombre', 'codigo_horario', 'turno', 'codigo_centro', 'turno_desde', 'turno_hasta']) {
+        expect(headerCell(h).v).toBe(h);
+        expect(headerCell(h).c?.[0].t).toContain('Opcional');
+      }
+    });
+
+    describe('con catálogos', () => {
+      const full = {
+        roles: [{ code: 'EMPLOYEE', label: 'Colaborador' }, { code: 'SUPERVISOR', label: 'Supervisor' }],
+        genders: [{ code: 'FEMALE', label: 'Femenino' }, { code: 'MALE', label: 'Masculino' }],
+        shifts: [],
+        workSites: [],
+      };
+      const sheetXml = () => strFromU8(unzipSync(buildXlsxTemplateBytes(full))['xl/worksheets/sheet1.xml']);
+
+      it('la nota de roles y genero lista los valores válidos', () => {
+        const book = buildXlsxTemplate(full);
+        const cell = (h: string) =>
+          book.Sheets[book.SheetNames[0]][XLSX.utils.encode_cell({ r: 0, c: IMPORT_COLUMNS.findIndex((c) => c.header === h) })] as XLSX.CellObject;
+        expect(cell('roles').c?.[0].t).toContain('EMPLOYEE (Colaborador), SUPERVISOR (Supervisor)');
+        expect(cell('genero').c?.[0].t).toContain('FEMALE (Femenino), MALE (Masculino)');
+      });
+
+      it('añade listas desplegables de roles y genero tomadas de Catálogos', () => {
+        const xml = sheetXml();
+        expect(xml).toContain(`sqref="E2:E${MAX_IMPORT_ROWS + 1}"`);
+        expect(xml).toContain(`sqref="I2:I${MAX_IMPORT_ROWS + 1}"`);
+        expect(xml).toMatch(/<formula1>'Cat.logos'!\$A\$2:\$A\$3<\/formula1>/);
+        expect(xml).toMatch(/<formula1>'Cat.logos'!\$D\$2:\$D\$3<\/formula1>/);
+        expect(xml.indexOf('<dataValidations')).toBeLessThan(xml.indexOf('<legacyDrawing'));
+      });
+
+      it('el archivo con listas se vuelve a leer igual', async () => {
+        const parsed = await readImportFile(new File([buildXlsxTemplateBytes(full)], 'plantilla-usuarios.xlsx'));
+        expect(parsed.problem).toBeNull();
+        expect(parsed.rows.length).toBe(1);
+        expect(parsed.rows[0].roles).toEqual(['EMPLOYEE']);
+      });
     });
   });
 });
