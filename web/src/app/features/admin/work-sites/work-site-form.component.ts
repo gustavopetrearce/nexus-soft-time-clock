@@ -9,10 +9,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
+import { AddressResult, AddressSearchComponent } from '../../../core/ui/address-search.component';
 import { AlertComponent } from '../../../core/ui/alert.component';
 import { EmptyStateComponent } from '../../../core/ui/empty-state.component';
 import { LoadingBarComponent } from '../../../core/ui/loading-bar.component';
-import { MapInlineComponent } from '../../../core/ui/map-inline.component';
+import { MapInlineComponent, parseLatLng } from '../../../core/ui/map-inline.component';
 import { NotificationService } from '../../../core/ui/notification.service';
 import { localizedProblem } from '../../../core/ui/problem-detail';
 import { StatusChipComponent } from '../../../core/ui/status-chip.component';
@@ -36,6 +37,7 @@ import { WorkSiteService } from './work-site.service';
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    AddressSearchComponent,
     AlertComponent,
     EmptyStateComponent,
     LoadingBarComponent,
@@ -80,10 +82,12 @@ import { WorkSiteService } from './work-site.service';
               <mat-label>{{ 'common.name' | transloco }}</mat-label>
               <input matInput formControlName="name" required autocomplete="off" />
             </mat-form-field>
-            <mat-form-field appearance="outline">
-              <mat-label>{{ 'profile.address' | transloco }}</mat-label>
-              <input matInput formControlName="address" autocomplete="off" />
-            </mat-form-field>
+            <app-address-search
+              [control]="form.controls.address"
+              [label]="'profile.address' | transloco"
+              [near]="map.center"
+              (selected)="setAddress($event)"
+            />
             <mat-form-field appearance="outline">
               <mat-label>{{ 'companies.form.timezone' | transloco }}</mat-label>
               <mat-select formControlName="timezone">
@@ -93,8 +97,10 @@ import { WorkSiteService } from './work-site.service';
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'workSites.form.latLng' | transloco }}</mat-label>
-              <input matInput [value]="latLng()" readonly class="nx-text-numeric" />
-              <mat-hint>{{ 'workSites.form.coordHint' | transloco }}</mat-hint>
+              <input matInput [value]="latLng()" (change)="typeLatLng($any($event.target))" class="nx-text-numeric"
+                     autocomplete="off" placeholder="19.432608, -99.133209" />
+              @if (badLatLng()) { <mat-hint style="color: var(--nx-color-status-error-fg)">{{ 'workSites.form.coordInvalid' | transloco }}</mat-hint> }
+              @else { <mat-hint>{{ 'workSites.form.coordHint' | transloco }}</mat-hint> }
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'workSites.form.maxAccuracy' | transloco }}</mat-label>
@@ -256,6 +262,21 @@ export class WorkSiteFormComponent {
         },
       });
     }
+  }
+
+  protected readonly badLatLng = signal(false);
+
+  /** Coordenadas escritas a mano («lat, lng»): si son válidas mueven el punto y el mapa. */
+  protected typeLatLng(input: HTMLInputElement): void {
+    const pos = parseLatLng(input.value);
+    this.badLatLng.set(!pos && input.value.trim() !== '');
+    if (pos) this.setPosition(pos);
+    else input.value = this.latLng();
+  }
+
+  /** Lugar elegido en el buscador de dirección: marca el punto y el mapa se acerca. */
+  protected setAddress(place: AddressResult): void {
+    this.setPosition(place);
   }
 
   protected setPosition(position: { latitude: number; longitude: number }): void {

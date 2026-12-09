@@ -531,7 +531,7 @@
       "name": "Nombre del centro",
       "nameHint": "Nombre con el que se identifica el centro.",
       "addressHint": "Dirección completa del centro de trabajo (opcional).",
-      "coordHint": "Coordenada en formato decimal.",
+      "coordHint": "Escríbela (latitud, longitud) o haz clic en el mapa.",
       "mapLocation": "Ubicación en el mapa",
       "accuracyRadius": "Radio de precisión: {{m}} m",
       "centerMap": "Centrar mapa",
@@ -563,7 +563,8 @@
       "created": "Centro creado.",
       "saveError": "No se pudo guardar el centro.",
       "latLng": "Latitud, longitud",
-      "markLocation": "Marca la ubicación del centro en el mapa."
+      "markLocation": "Marca la ubicación del centro en el mapa.",
+      "coordInvalid": "Coordenada no válida. Escribe latitud, longitud (p. ej. 19.432608, -99.133209); latitud entre -90 y 90 y longitud entre -180 y 180."
     },
     "search": "Buscar centro",
     "deactivated": "Centro desactivado.",
@@ -1097,7 +1098,14 @@
     "rejection": "Registro rechazado",
     "live": "En vivo",
     "updated": "actualizado",
-    "search": "Buscar centro",
+    "search": {
+      "label": "Buscar dirección o lugar",
+      "placeholder": "Calle, colonia, ciudad…",
+      "hint": "Escribe al menos 3 letras y elige una sugerencia; el mapa se acerca al lugar.",
+      "searching": "Buscando…",
+      "noResults": "Sin resultados; prueba con otra parte de la dirección o marca el punto en el mapa.",
+      "hintEnter": "Escribe la dirección y presiona Enter para buscar."
+    },
     "mapLabel": "Mapa: registros aceptados de la última hora por centro de trabajo",
     "empty": "Aún no hay registros hoy."
   },
