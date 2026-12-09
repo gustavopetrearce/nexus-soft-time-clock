@@ -531,7 +531,7 @@
       "name": "Site name",
       "nameHint": "Name the site is known by.",
       "addressHint": "Full address of the work site (optional).",
-      "coordHint": "Coordinate in decimal format.",
+      "coordHint": "Type it (latitude, longitude) or click the map.",
       "mapLocation": "Location on the map",
       "accuracyRadius": "Accuracy radius: {{m}} m",
       "centerMap": "Center map",
@@ -563,7 +563,8 @@
       "created": "Site created.",
       "saveError": "Could not save the site.",
       "latLng": "Latitude, longitude",
-      "markLocation": "Mark the work site location on the map."
+      "markLocation": "Mark the work site location on the map.",
+      "coordInvalid": "Invalid coordinate. Type latitude, longitude (e.g. 19.432608, -99.133209); latitude between -90 and 90, longitude between -180 and 180."
     },
     "search": "Search work site",
     "deactivated": "Work site deactivated.",
@@ -1097,7 +1098,14 @@
     "rejection": "Rejected record",
     "live": "Live",
     "updated": "updated",
-    "search": "Search work site",
+    "search": {
+      "label": "Search address or place",
+      "placeholder": "Street, neighborhood, city…",
+      "hint": "Type at least 3 letters and pick a suggestion; the map zooms to the place.",
+      "searching": "Searching…",
+      "noResults": "No results; try another part of the address or click the map.",
+      "hintEnter": "Type the address and press Enter to search."
+    },
     "mapLabel": "Map: accepted records in the last hour by work site",
     "empty": "No records yet today."
   },

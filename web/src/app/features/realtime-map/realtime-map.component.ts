@@ -29,10 +29,13 @@ const FEED_SIZE = 30;
  * últimos 30 eventos del canal. Los rechazados no traen ubicación: aparecen solo en la lista, con
  * su motivo. El evento del canal no incluye el nombre del colaborador, así que se busca por centro.
  */
+import { AddressResult, AddressSearchComponent } from '../../core/ui/address-search.component';
+import { DEFAULT_MAP_VIEW, PLACE_ZOOM } from '../../core/ui/map-inline.component';
 @Component({
   selector: 'app-realtime-map',
   standalone: true,
   imports: [
+    AddressSearchComponent,
     ReactiveFormsModule,
     MatButtonModule,
     MatFormFieldModule,
@@ -101,6 +104,7 @@ const FEED_SIZE = 30;
 
       <div class="nx-g-8-4">
         <section class="nx-panel nx-panel--mapa">
+          <app-address-search [near]="mapCenter" (selected)="goToPlace($event)" />
           <div #mapEl class="nx-mapa" role="img" [attr.aria-label]="'map.mapLabel' | transloco"></div>
         </section>
 
@@ -176,8 +180,18 @@ export class RealtimeMapComponent implements AfterViewInit, OnDestroy {
   private readonly hits = new Map<string, number[]>();
   private pruneTimer?: ReturnType<typeof setInterval>;
 
+  /** Lugar elegido en el buscador: solo mueve y acerca el mapa (no cambia datos). */
+  protected goToPlace(place: AddressResult): void {
+    this.map?.setView([place.latitude, place.longitude], PLACE_ZOOM);
+  }
+
+  protected readonly mapCenter = (): { latitude: number; longitude: number } | null => {
+    const c = this.map?.getCenter();
+    return c ? { latitude: c.lat, longitude: c.lng } : null;
+  };
+
   ngAfterViewInit(): void {
-    this.map = L.map(this.mapEl().nativeElement).setView([0, 0], 2);
+    this.map = L.map(this.mapEl().nativeElement).setView(DEFAULT_MAP_VIEW.center, DEFAULT_MAP_VIEW.zoom);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© OpenStreetMap',
       maxZoom: 19,

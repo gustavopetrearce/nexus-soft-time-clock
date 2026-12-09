@@ -21,6 +21,8 @@ import { WorkSiteService } from '../work-site.service';
 import { QrRequest, QrToken } from './geofence.models';
 import { GeofenceService } from './geofence.service';
 import { AppDatePipe } from '../../../../core/i18n/app-date.pipe';
+import { AddressResult, AddressSearchComponent } from '../../../../core/ui/address-search.component';
+import { DEFAULT_MAP_VIEW, PLACE_ZOOM } from '../../../../core/ui/map-inline.component';
 import { cssToken } from '../../../../core/ui/css-token';
 
 type QrDurationMode = 'minutes' | 'date';
@@ -34,6 +36,7 @@ type QrDurationMode = 'minutes' | 'date';
   selector: 'app-geofence',
   standalone: true,
   imports: [
+    AddressSearchComponent,
     ReactiveFormsModule,
     RouterLink,
     MatDialogModule,
@@ -119,6 +122,7 @@ type QrDurationMode = 'minutes' | 'date';
       </div>
 
       <section class="nx-panel" [attr.aria-label]="'geofence.preview' | transloco">
+        <app-address-search [near]="mapCenter" (selected)="goToPlace($event)" />
         <div #mapEl class="nx-mapa nx-mapa--geocerca" role="img" [attr.aria-label]="'geofence.mapLabel' | transloco"></div>
 
         @if (qr(); as q) {
@@ -201,13 +205,14 @@ export class GeofenceComponent implements AfterViewInit, OnDestroy {
   });
 
   ngAfterViewInit(): void {
-    this.map = L.map(this.mapEl.nativeElement).setView([0, 0], 2);
+    this.map = L.map(this.mapEl.nativeElement).setView(DEFAULT_MAP_VIEW.center, DEFAULT_MAP_VIEW.zoom);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© OpenStreetMap',
       maxZoom: 19,
     }).addTo(this.map);
     this.map.on('click', (e: L.LeafletMouseEvent) => {
-      this.form.patchValue({ latitude: e.latlng.lat, longitude: e.latlng.lng });
+      const p = e.latlng.wrap(); // longitudes fuera de ±180 al arrastrar a otra copia del mundo
+      this.form.patchValue({ latitude: p.lat, longitude: p.lng });
       this.syncMap();
     });
     this.load();
@@ -247,6 +252,18 @@ export class GeofenceComponent implements AfterViewInit, OnDestroy {
       },
     });
   }
+
+  /** Lugar elegido en el buscador: pasa a ser el centro de la geocerca y el mapa se acerca. */
+  protected goToPlace(place: AddressResult): void {
+    this.form.patchValue({ latitude: place.latitude, longitude: place.longitude });
+    this.form.markAsDirty();
+    this.syncMap(PLACE_ZOOM);
+  }
+
+  protected readonly mapCenter = (): { latitude: number; longitude: number } | null => {
+    const c = this.map?.getCenter();
+    return c ? { latitude: c.lat, longitude: c.lng } : null;
+  };
 
   /** Refleja los valores del formulario en el mapa (marcador de centro + círculo de radio). */
   protected syncMap(zoom?: number): void {
