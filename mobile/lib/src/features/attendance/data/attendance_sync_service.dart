@@ -159,7 +159,8 @@ class AttendanceSyncService {
     if (body is! Map) {
       return null;
     }
-    final detail = body['detail'] ?? body['code'] ?? body['title'];
+    // El código primero: la app lo traduce al idioma del usuario (el detalle viene en español).
+    final detail = body['code'] ?? body['detail'] ?? body['title'];
     return detail is String && detail.isNotEmpty ? detail : null;
   }
 

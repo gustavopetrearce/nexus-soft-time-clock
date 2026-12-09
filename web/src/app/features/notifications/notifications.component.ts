@@ -22,6 +22,8 @@ const ICON_BY_TYPE: readonly [RegExp, string][] = [
  * P33 · Notificaciones (RF-27): lista del usuario, la más reciente primero y sin acciones. Las no
  * leídas llevan el título en text-small-strong.
  */
+import { translateOr } from '../../core/i18n/translate-or';
+import { rejectionLabel } from '../incidents/incident.labels';
 @Component({
   selector: 'app-notifications',
   standalone: true,
@@ -51,10 +53,10 @@ const ICON_BY_TYPE: readonly [RegExp, string][] = [
               <mat-icon class="nx-lista__lead" aria-hidden="true">{{ icon(n) }}</mat-icon>
               <div class="nx-lista__texto">
                 <span [class.nx-text-small-strong]="n.status !== 'READ'">
-                  {{ n.title }}
+                  {{ title(n) }}
                   @if (n.status !== 'READ') { <span class="nx-sr-only">· {{ 'notifications.unread' | transloco }}</span> }
                 </span>
-                <span class="nx-lista__secundario">{{ n.body }}</span>
+                <span class="nx-lista__secundario">{{ body(n) }}</span>
               </div>
             </li>
           }
@@ -100,6 +102,19 @@ export class NotificationsComponent {
         this.loading.set(false);
       },
     });
+  }
+
+  /** El servidor guarda título y cuerpo en español con el código del motivo; se traducen por tipo. */
+  protected title(n: AppNotification): string {
+    return translateOr(`notifications.types.${n.type}.title`, n.title);
+  }
+
+  protected body(n: AppNotification): string {
+    if (n.type === 'ATTENDANCE_REJECTED') {
+      const code = /:\s*([A-Z][A-Z0-9_]+)\s*$/.exec(n.body ?? '')?.[1];
+      if (code) return translateOr('notifications.types.ATTENDANCE_REJECTED.body', n.body, { reason: rejectionLabel(code) });
+    }
+    return n.body;
   }
 
   protected icon(n: AppNotification): string {
