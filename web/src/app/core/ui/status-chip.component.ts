@@ -53,6 +53,7 @@ const LABEL_BY_STATUS: Record<string, string> = {
  * Píldora de color que representa un estado de dominio (RN de presentación). `label` reemplaza la
  * etiqueta cuando el código no es un estado (p. ej. la prioridad HIGH → «Alta»).
  */
+import { humanizeCode } from '../i18n/humanize-code';
 @Component({
   selector: 'app-status-chip',
   standalone: true,
@@ -70,6 +71,7 @@ export class StatusChipComponent {
     if (custom) return custom;
     const raw = this.status() ?? '';
     const code = raw.toUpperCase();
-    return translateOr(`status.${code}`, LABEL_BY_STATUS[code] ?? raw);
+    // Sin clave ni etiqueta conocida: texto legible, nunca el código en MAYÚSCULAS_CON_GUION.
+    return translateOr(`status.${code}`, LABEL_BY_STATUS[code] ?? humanizeCode(raw));
   });
 }

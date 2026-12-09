@@ -28,6 +28,7 @@ import { AuditService } from './audit.service';
  * origen; la fila abre el detalle P18 en un drawer y queda seleccionada. El backend solo pagina, así
  * que actor, fechas, acción y recurso filtran la página cargada.
  */
+import { auditActionLabel, auditResourceLabel } from './audit.labels';
 @Component({
   selector: 'app-audit',
   standalone: true,
@@ -68,14 +69,14 @@ import { AuditService } from './audit.service';
           <mat-label>{{ 'audit.action' | transloco }}</mat-label>
           <mat-select formControlName="action">
             <mat-option value="">{{ 'audit.allActions' | transloco }}</mat-option>
-            @for (a of actions(); track a) { <mat-option [value]="a">{{ a }}</mat-option> }
+            @for (a of actions(); track a) { <mat-option [value]="a">{{ actionLabel(a) }}</mat-option> }
           </mat-select>
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'audit.resource' | transloco }}</mat-label>
           <mat-select formControlName="resource">
             <mat-option value="">{{ 'common.all' | transloco }}</mat-option>
-            @for (r of resources(); track r) { <mat-option [value]="r">{{ r }}</mat-option> }
+            @for (r of resources(); track r) { <mat-option [value]="r">{{ resourceLabel(r) }}</mat-option> }
           </mat-select>
         </mat-form-field>
       </ng-container>
@@ -129,13 +130,13 @@ import { AuditService } from './audit.service';
                     <tr [class.is-sel]="e.id === selectedId()" (click)="open(e)">
                       <td class="nx-text-code">
                         <button type="button" class="nx-fila-link" (click)="open(e); $event.stopPropagation()"
-                                [attr.aria-label]="'audit.openDetail' | transloco: { action: e.action }">
+                                [attr.aria-label]="'audit.openDetail' | transloco: { action: actionLabel(e.action) }">
                           {{ e.createdAt | appDate: 'dd/MM/yyyy HH:mm:ss' }}
                         </button>
                       </td>
                       <td>{{ actor(e) }}</td>
-                      <td class="nx-text-code">{{ e.action }}</td>
-                      <td>{{ e.resourceType }} · <span class="nx-trunc nx-text-code nx-id">{{ e.resourceId }}</span></td>
+                      <td>{{ actionLabel(e.action) }}</td>
+                      <td>{{ resourceLabel(e.resourceType) }} · <span class="nx-trunc nx-text-code nx-id">{{ e.resourceId }}</span></td>
                       <td class="nx-col-sec nx-text-code">{{ e.ip || '—' }}</td>
                     </tr>
                   }
@@ -157,6 +158,9 @@ import { AuditService } from './audit.service';
   `,
 })
 export class AuditComponent {
+  protected readonly actionLabel = auditActionLabel;
+  protected readonly resourceLabel = auditResourceLabel;
+
   private readonly service = inject(AuditService);
   private readonly dialog = inject(MatDialog);
   private readonly transloco = inject(TranslocoService);

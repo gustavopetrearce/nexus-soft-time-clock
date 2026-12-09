@@ -66,8 +66,22 @@ void main() {
   test('motivos de fallo: permisos, servidor y código desconocido', () {
     expect(en.failurePhrase('HTTP_403'), 'your account is not allowed to record attendance');
     expect(en.failurePhrase('SYNC_ERROR'), 'internal server error');
-    expect(en.rejectionPhrase('SOMETHING_NEW'), 'SOMETHING_NEW');
+    // Un código desconocido nunca se muestra en crudo.
+    expect(en.rejectionPhrase('SOMETHING_NEW'), 'unknown reason');
     expect(en.rejectionPhrase(null), 'unknown reason');
+  });
+
+  test('errores técnicos de sincronización se traducen, sin códigos', () {
+    expect(es.failurePhrase('HTTP_422: QR_EXPIRED'), es.rejectInvalidQr);
+    expect(en.failurePhrase('HTTP_400: WORK_SITE_NOT_FOUND'), en.failureWorkSite);
+    expect(es.failurePhrase('HTTP_409: ALGO_NUEVO'), es.failureRejectedByServer);
+    expect(es.failurePhrase('HTTP_422: El detalle en español'), es.failureRejectedByServer);
+    expect(en.failurePhrase('HTTP_503'), en.failureServer);
+    expect(es.failurePhrase('evidencia: SocketException'), es.failureEvidence);
+    for (final raw in ['HTTP_422: QR_EXPIRED', 'HTTP_500', 'evidencia: x', 'ERROR_INESPERADO: boom']) {
+      expect(en.failurePhrase(raw), isNot(contains('HTTP_')), reason: raw);
+      expect(en.failurePhrase(raw), isNot(contains('_')), reason: raw);
+    }
   });
 
   test('tipos de evento: el nombre sembrado se traduce, uno propio de la empresa se respeta', () {

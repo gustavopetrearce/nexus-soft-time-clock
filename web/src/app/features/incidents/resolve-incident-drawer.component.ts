@@ -17,7 +17,7 @@ import { ScrollDirective } from '../../core/ui/scroll.directive';
 import { StatusChipComponent } from '../../core/ui/status-chip.component';
 import { INCIDENT_RESOLUTIONS, Incident, IncidentResolution } from './incident.models';
 import { IncidentService } from './incident.service';
-import { incidentTypeLabel, priorityLabel } from './incident.labels';
+import { incidentDescription, incidentTypeLabel, priorityLabel, resolutionNote } from './incident.labels';
 
 export interface ResolveIncidentData {
   incident: Incident;
@@ -94,12 +94,8 @@ const NOTE_MAX = 1000;
         @if (i.description) {
           <div class="nx-dato nx-dato--ancho">
             <dt class="nx-text-heading-6">{{ 'incidents.description' | transloco }}</dt>
-            <!-- «Registro rechazado: OUT_OF_GEOFENCE»: el código del motivo va en text-code (HIFI/08). -->
-            @if (descriptionParts(i.description); as d) {
-              <dd>{{ d.text }}<span class="nx-text-code">{{ d.code }}</span></dd>
-            } @else {
-              <dd>{{ i.description }}</dd>
-            }
+            <!-- «Registro rechazado: OUT_OF_GEOFENCE» → «Registro rechazado: Fuera de la geocerca». -->
+            <dd>{{ description(i.description) }}</dd>
           </div>
         }
       </dl>
@@ -137,7 +133,7 @@ const NOTE_MAX = 1000;
           @if (i.resolutionNote) {
             <div class="nx-dato">
               <dt class="nx-text-heading-6">{{ 'incidents.note' | transloco }}</dt>
-              <dd>{{ i.resolutionNote }}</dd>
+              <dd>{{ noteText(i.resolutionNote) }}</dd>
             </div>
           }
         </dl>
@@ -232,10 +228,13 @@ export class ResolveIncidentDrawerComponent {
     );
   }
 
-  /** Separa el código de motivo final (MAYÚSCULAS_CON_GUION) del texto que lo antecede. */
-  protected descriptionParts(description: string): { text: string; code: string } | null {
-    const match = /^(.*:\s*)([A-Z][A-Z0-9_]+)$/.exec(description);
-    return match ? { text: match[1], code: match[2] } : null;
+  /** Descripción traducida: el código del motivo se muestra con su nombre en el idioma activo. */
+  protected description(description: string): string {
+    return incidentDescription(description);
+  }
+
+  protected noteText(note: string): string {
+    return resolutionNote(note);
   }
 
   protected typeLabel(type: string): string {

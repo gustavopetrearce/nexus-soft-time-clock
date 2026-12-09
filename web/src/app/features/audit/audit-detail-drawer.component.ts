@@ -16,6 +16,7 @@ const MASK = '••••••';
  * P18 · Detalle de auditoría (drawer, solo lectura): fecha, actor, acción, recurso, origen (IP,
  * navegador, dispositivo) y los valores antes/después en bloque, con los secretos enmascarados.
  */
+import { auditActionLabel, auditResourceLabel } from './audit.labels';
 @Component({
   selector: 'app-audit-detail-drawer',
   standalone: true,
@@ -46,11 +47,11 @@ const MASK = '••••••';
         </div>
         <div class="nx-dato">
           <dt class="nx-text-heading-6">{{ 'audit.action' | transloco }}</dt>
-          <dd class="nx-text-code">{{ e.action }}</dd>
+          <dd>{{ actionLabel(e.action) }}</dd>
         </div>
         <div class="nx-dato">
           <dt class="nx-text-heading-6">{{ 'audit.resource' | transloco }}</dt>
-          <dd>{{ e.resourceType }}</dd>
+          <dd>{{ resourceLabel(e.resourceType) }}</dd>
         </div>
         <div class="nx-dato">
           <dt class="nx-text-heading-6">{{ 'audit.resourceId' | transloco }}</dt>
@@ -90,6 +91,9 @@ const MASK = '••••••';
   `,
 })
 export class AuditDetailDrawerComponent {
+  protected readonly actionLabel = auditActionLabel;
+  protected readonly resourceLabel = auditResourceLabel;
+
   protected readonly e = inject<AuditEntry>(MAT_DIALOG_DATA);
   private readonly transloco = inject(TranslocoService);
 

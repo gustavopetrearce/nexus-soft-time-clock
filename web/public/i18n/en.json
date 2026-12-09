@@ -132,7 +132,11 @@
     "READ": "Read",
     "SENT": "Sent",
     "CANCELLED": "Cancelled",
-    "ENDED": "Ended"
+    "ENDED": "Ended",
+    "REVOKED": "Revoked",
+    "FAILED": "Failed",
+    "PENDING_REVIEW": "Under review",
+    "VOIDED": "Voided"
   },
   "login": {
     "email": "Email",
@@ -199,7 +203,17 @@
     "CANCEL_REASON_REQUIRED": "The cancellation reason is required.",
     "CANCEL_REASON_TOO_LONG": "The reason cannot exceed 500 characters.",
     "DUPLICATE_EMPLOYEE_CODE": "A user with this employee number already exists.",
-    "INVALID_EMAIL": "The email is not valid."
+    "INVALID_EMAIL": "The email is not valid.",
+    "INVALID_CODE": "The code only allows uppercase letters, numbers and underscore (max. 30).",
+    "INVALID_DATE_RANGE": "The end date cannot be before the start date.",
+    "LABEL_REQUIRED": "The label is required.",
+    "PERMIT_PAY_FORBIDDEN": "Only HR can decide whether a permit is paid.",
+    "VACATION_FOR_OTHER_FORBIDDEN": "You can only request vacation for yourself.",
+    "EVENT_TIME_OUT_OF_RANGE": "The event time is outside the allowed range.",
+    "WORK_SITE_NOT_FOUND": "The work site does not exist or is not active.",
+    "EMPLOYEE_INACTIVE": "The employee is not active.",
+    "EMPLOYEE_NOT_ENABLED": "The user is not enabled to record attendance.",
+    "EMPLOYEE_NOT_FOUND": "There is no employee with that employee number."
   },
   "companies": {
     "title": "Companies",
@@ -1065,7 +1079,15 @@
     "note": "Note",
     "notOpen": "This incident is no longer open. Open the next one.",
     "nextOpened": "Next incident: {{type}} for {{name}}.",
-    "pending": "{{ count }} pending resolution"
+    "pending": "{{ count }} pending resolution",
+    "desc": {
+      "rejected": "Attendance rejected: {{reason}}",
+      "late": "{{minutes}} min late",
+      "outOfWindow": "{{event}} outside the shift window",
+      "noShift": "{{event}} with no active shift assigned",
+      "outOfContract": "{{event}} outside the project contract dates",
+      "attendanceCancelled": "Attendance cancelled: {{reason}}"
+    }
   },
   "audit": {
     "action": "Action",
@@ -1083,11 +1105,66 @@
     "actor": "Actor",
     "allActions": "All",
     "searchActor": "Search actor",
-    "openDetail": "View the details of {{action}}"
+    "openDetail": "View the details of {{action}}",
+    "actions": {
+      "CREATE": "Created",
+      "UPDATE": "Updated",
+      "DELETE": "Deleted",
+      "AttendanceRegistered": "Attendance registered",
+      "AttendanceRejected": "Attendance rejected",
+      "AttendanceCancelled": "Attendance cancelled",
+      "ApiClientCreated": "API client created",
+      "ApiClientRevoked": "API client revoked",
+      "ApiClientSecretRotated": "API client secret rotated",
+      "UserLoggedIn": "Signed in",
+      "UserLockedOut": "User locked out"
+    },
+    "resources": {
+      "ApiClient": "API client",
+      "AttendanceRecord": "Attendance record",
+      "BreakType": "Break type",
+      "Company": "Company",
+      "CompanyCapacity": "Company capacity",
+      "CompanySettings": "Company settings",
+      "Device": "Device",
+      "EmployeeProfile": "Employee profile",
+      "EmploymentContract": "Contract",
+      "EventTypeConfig": "Event type",
+      "Geofence": "Geofence",
+      "Incident": "Incident",
+      "Notification": "Notification",
+      "Permission": "Access permission",
+      "Permit": "Permit",
+      "Project": "Project",
+      "Role": "Role",
+      "Sanction": "Sanction",
+      "Schedule": "Schedule",
+      "Shift": "Shift",
+      "ShiftAssignment": "Shift assignment",
+      "SiteQrToken": "Site QR",
+      "User": "User",
+      "VacationPolicy": "Vacation policy",
+      "VacationRequest": "Vacation request",
+      "WorkSite": "Work site",
+      "AttendanceRegistered": "Attendance record",
+      "AttendanceRejected": "Attendance rejected",
+      "AttendanceCancelled": "Attendance cancelled",
+      "ApiClientCreated": "API client",
+      "ApiClientRevoked": "API client",
+      "ApiClientSecretRotated": "API client",
+      "UserLoggedIn": "Session",
+      "UserLockedOut": "User"
+    }
   },
   "notifications": {
     "empty": "You have no notifications.",
-    "unread": "unread"
+    "unread": "unread",
+    "types": {
+      "ATTENDANCE_REJECTED": {
+        "title": "Attendance rejected",
+        "body": "Your attendance record was rejected: {{reason}}"
+      }
+    }
   },
   "map": {
     "reconnecting": "Reconnecting…",

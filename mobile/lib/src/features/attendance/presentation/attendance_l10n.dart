@@ -86,7 +86,17 @@ extension AttendanceL10n on AppLocalizations {
     if (reason == null) return failureUnknown;
     if (reason.startsWith('HTTP_401') || reason.startsWith('HTTP_403')) return failureForbidden;
     if (reason == 'SYNC_ERROR') return failureServer;
-    if (reason.startsWith('HTTP_') || reason.startsWith('evidencia:')) return reason;
+    // Nunca se muestra el texto técnico ("HTTP_422: …", "evidencia: …"): se traduce a una frase.
+    if (reason.startsWith('evidencia:')) return failureEvidence;
+    final http = RegExp(r'^HTTP_(\d{3})(?::\s*(.*))?$').firstMatch(reason);
+    if (http != null) {
+      final code = http.group(2)?.trim();
+      if (code != null && RegExp(r'^[A-Z][A-Z0-9_]+$').hasMatch(code)) {
+        final phrase = rejectionPhrase(code);
+        if (phrase != failureUnknown) return phrase;
+      }
+      return int.parse(http.group(1)!) >= 500 ? failureServer : failureRejectedByServer;
+    }
     return rejectionPhrase(reason);
   }
 
@@ -110,8 +120,15 @@ extension AttendanceL10n on AppLocalizations {
         'INVALID_BREAK_TYPE' => rejectInvalidBreakType,
         'BREAK_ALREADY_USED' => rejectBreakAlreadyUsed,
         'BREAK_NOT_ALLOWED_FOR_SHIFT' => rejectBreakNotAllowed,
-        null => failureUnknown,
-        _ => reason,
+        // Errores de validación del servidor que llegan por la sincronización.
+        'QR_EXPIRED' => rejectInvalidQr,
+        'SITELESS_ATTENDANCE_DISABLED' => rejectSitelessNotAllowed,
+        'EVIDENCE_TOO_LARGE' => failureEvidenceTooLarge,
+        'EVENT_TIME_OUT_OF_RANGE' => failureEventTime,
+        'WORK_SITE_NOT_FOUND' => failureWorkSite,
+        'RESPUESTA_INVALIDA' => failureServer,
+        // Código desconocido: frase genérica, nunca el código en crudo.
+        _ => failureUnknown,
       };
 
   /// Nombre del tipo de evento; `null` si el código no es uno de los conocidos.
@@ -173,6 +190,7 @@ extension AttendanceL10n on AppLocalizations {
       'INVALID_BREAK_TYPE' => reasonInvalidBreakType,
       'BREAK_ALREADY_USED' => reasonBreakAlreadyUsed,
       'BREAK_NOT_ALLOWED_FOR_SHIFT' => reasonBreakNotAllowed,
+      'SITELESS_NOT_ALLOWED' => reasonSitelessNotAllowed,
       _ => prettifyCode(reason),
     };
   }
