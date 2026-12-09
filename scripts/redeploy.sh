@@ -236,9 +236,12 @@ if [[ "$DO_VERIFY" != true ]]; then
   exit 0
 fi
 
-log "Esperando a que el backend arranque (health UP)… hasta ~120 s"
+# El backend (Spring + Flyway) tarda más de 2 min en arrancar tras reconstruir la imagen;
+# con 120 s el deploy salía "fallido" aunque terminaba UP. Ajustable con HEALTH_WAIT_SECS.
+HEALTH_WAIT_SECS="${HEALTH_WAIT_SECS:-300}"
+log "Esperando a que el backend arranque (health UP)… hasta ~${HEALTH_WAIT_SECS} s"
 UP=false
-for i in $(seq 1 20); do
+for i in $(seq 1 $(( (HEALTH_WAIT_SECS + 5) / 6 ))); do
   # -L por si APP_URL apunta al puerto HTTP de un stack que ya sirve TLS y redirige.
   H=$(curl -sL -m 8 "$APP_URL/actuator/health" 2>/dev/null || true)
   if printf '%s' "$H" | grep -q '"status":"UP"'; then UP=true; ok "Health UP (~$((i*6)) s)."; break; fi
