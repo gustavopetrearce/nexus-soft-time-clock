@@ -63,16 +63,18 @@ import { DashboardService } from './dashboard.service';
       } @else {
         @if (summary(); as s) {
         <div class="nx-kpis">
-          <div class="nx-kpi nx-kpi--success">
+          <a class="nx-kpi nx-kpi--success" [class.nx-kpi--link]="can('report:export')"
+             [routerLink]="can('report:export') ? '/attendance-events' : null" [queryParams]="acceptedToday">
             <span class="nx-kpi__label">{{ 'dashboard.acceptedToday' | transloco }}</span>
             <span class="nx-kpi__concepto nx-kpi__concepto--success"><mat-icon fontSet="material-icons-outlined" aria-hidden="true">verified_user</mat-icon></span>
             <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ s.attendanceTodayAccepted | appNumber }}</span></span>
-          </div>
-          <div class="nx-kpi nx-kpi--error">
+          </a>
+          <a class="nx-kpi nx-kpi--error" [class.nx-kpi--link]="can('report:export')"
+             [routerLink]="can('report:export') ? '/attendance-events' : null" [queryParams]="rejectedToday">
             <span class="nx-kpi__label">{{ 'dashboard.rejectedToday' | transloco }}</span>
             <span class="nx-kpi__concepto nx-kpi__concepto--error"><mat-icon fontSet="material-icons-outlined" aria-hidden="true">cancel</mat-icon></span>
             <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ s.attendanceTodayRejected | appNumber }}</span></span>
-          </div>
+          </a>
           @if (can('incident:approve')) {
             <a class="nx-kpi nx-kpi--warning nx-kpi--link" routerLink="/incidents" [attr.aria-label]="'dashboard.openIncidentsLink' | transloco">
               <span class="nx-kpi__label">{{ 'dashboard.openIncidents' | transloco }}<mat-icon class="nx-kpi__ir" aria-hidden="true">north_east</mat-icon></span>
@@ -89,16 +91,18 @@ import { DashboardService } from './dashboard.service';
               <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ openIncidents(s) | appNumber }}</span></span>
             </div>
           }
-          <div class="nx-kpi nx-kpi--info">
+          <a class="nx-kpi nx-kpi--info" [class.nx-kpi--link]="can('user:manage')"
+             [routerLink]="can('user:manage') ? '/users' : null" [queryParams]="{ status: 'ACTIVE' }">
             <span class="nx-kpi__label">{{ 'dashboard.activeUsers' | transloco }}</span>
             <span class="nx-kpi__concepto nx-kpi__concepto--info"><mat-icon fontSet="material-icons-outlined" aria-hidden="true">group</mat-icon></span>
             <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ s.activeUsers | appNumber }}</span></span>
-          </div>
-          <div class="nx-kpi nx-kpi--brand">
+          </a>
+          <a class="nx-kpi nx-kpi--brand" [class.nx-kpi--link]="can('worksite:manage')"
+             [routerLink]="can('worksite:manage') ? '/work-sites' : null">
             <span class="nx-kpi__label">{{ 'dashboard.activeSites' | transloco }}</span>
             <span class="nx-kpi__concepto nx-kpi__concepto--brand"><mat-icon fontSet="material-icons-outlined" aria-hidden="true">domain</mat-icon></span>
             <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ s.activeWorkSites | appNumber }}</span></span>
-          </div>
+          </a>
         </div>
         }
       }
@@ -116,6 +120,10 @@ export class MetricsDashboardComponent {
 
   /** El admin de plataforma (SUPER_ADMIN, sin tenant) no tiene métricas de empresa: ve un panel global. */
   protected readonly isPlatformAdmin = computed(() => this.store.user()?.platformAdmin ?? false);
+
+  /** Filtro de Eventos de asistencia para «hoy» con el estado del recuadro (lo lee AttendanceEventsComponent). */
+  protected readonly acceptedToday = todayWith('ACCEPTED');
+  protected readonly rejectedToday = todayWith('REJECTED');
 
   private fetched = false;
 
@@ -160,4 +168,10 @@ export class MetricsDashboardComponent {
   protected can(permission: string): boolean {
     return this.store.hasPermission(permission);
   }
+}
+
+function todayWith(status: string): Record<string, string> {
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return { from: today, to: today, status };
 }

@@ -104,6 +104,10 @@ pre.nx-text-code{white-space:pre-wrap;background:var(--nx-color-surface-subtle);
 .nx-kpi{display:flex;flex-direction:column;gap:var(--nx-space-1);padding:var(--nx-space-inset-card);background:var(--nx-color-surface-default);border:var(--nx-border-width-default) solid var(--nx-color-border-default);
   border-radius:var(--nx-radius-lg);box-shadow:var(--nx-shadow-1);text-decoration:none;color:inherit}
 .nx-kpi--link:hover{background:var(--nx-color-surface-hover)}
+/* Recuadro que filtra la tabla de su propia página: botón con aspecto de recuadro; activo = filtro aplicado. */
+button.nx-kpi{font:inherit;text-align:left;width:100%;cursor:pointer}
+.nx-kpi--link{cursor:pointer}
+.nx-kpi--activo{border-color:var(--nx-color-action-primary);box-shadow:inset 0 0 0 var(--nx-border-width-default) var(--nx-color-action-primary),var(--nx-shadow-1)}
 .nx-kpi{position:relative}
 .nx-kpi__label{font-size:var(--nx-text-heading-4-size);font-weight:var(--nx-font-weight-semibold);line-height:var(--nx-font-line-height-140);color:var(--nx-color-text-primary);padding-right:var(--nx-space-8)}
 .nx-kpi__concepto{position:absolute;top:var(--nx-space-inset-card);right:var(--nx-space-inset-card);display:inline-flex;align-items:center;justify-content:center;width:var(--nx-space-10);height:var(--nx-space-10);border-radius:var(--nx-radius-md);color:var(--nx-color-status-neutral-fg);background:var(--nx-color-status-neutral-bg)}
