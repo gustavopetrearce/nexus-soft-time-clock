@@ -73,26 +73,29 @@ const STATUSES = ['ACTIVE', 'INACTIVE', 'LOCKED', 'INVITED'];
       </app-empty-state>
     } @else {
       <div class="nx-kpis nx-kpis--4">
-        <div class="nx-kpi nx-kpi--info">
+        <button type="button" class="nx-kpi nx-kpi--info nx-kpi--link" (click)="clearFilters()">
           <span class="nx-kpi__label">{{ 'people.kpi.people' | transloco }}</span>
           <span class="nx-kpi__concepto nx-kpi__concepto--info"><mat-icon fontSet="material-icons-outlined" aria-hidden="true">group</mat-icon></span>
           <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ people().length | appNumber }}</span></span>
-        </div>
-        <div class="nx-kpi nx-kpi--success">
+        </button>
+        <button type="button" class="nx-kpi nx-kpi--success nx-kpi--link" [class.nx-kpi--activo]="onlyFlag('birthday')"
+                [attr.aria-pressed]="onlyFlag('birthday')" (click)="toggleFlag('birthday')">
           <span class="nx-kpi__label">{{ 'people.kpi.birthdays' | transloco }}</span>
           <span class="nx-kpi__concepto nx-kpi__concepto--success"><mat-icon fontSet="material-icons-outlined" aria-hidden="true">cake</mat-icon></span>
           <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ birthdays() | appNumber }}</span></span>
-        </div>
-        <div class="nx-kpi nx-kpi--warning">
+        </button>
+        <button type="button" class="nx-kpi nx-kpi--warning nx-kpi--link" [class.nx-kpi--activo]="onlyFlag('vacation')"
+                [attr.aria-pressed]="onlyFlag('vacation')" (click)="toggleFlag('vacation')">
           <span class="nx-kpi__label">{{ 'people.col.vacation' | transloco }}</span>
           <span class="nx-kpi__concepto nx-kpi__concepto--warning"><mat-icon fontSet="material-icons-outlined" aria-hidden="true">beach_access</mat-icon></span>
           <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ vacationsPending() | appNumber }}</span></span>
-        </div>
-        <div class="nx-kpi nx-kpi--brand">
+        </button>
+        <button type="button" class="nx-kpi nx-kpi--brand nx-kpi--link" [class.nx-kpi--activo]="onlyFlag('anniversary')"
+                [attr.aria-pressed]="onlyFlag('anniversary')" (click)="toggleFlag('anniversary')">
           <span class="nx-kpi__label">{{ 'people.kpi.anniversaries' | transloco }}</span>
           <span class="nx-kpi__concepto nx-kpi__concepto--brand"><mat-icon fontSet="material-icons-outlined" aria-hidden="true">celebration</mat-icon></span>
           <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ anniversaries() | appNumber }}</span></span>
-        </div>
+        </button>
       </div>
 
       <section class="nx-panel nx-panel--listado">
@@ -305,6 +308,20 @@ export class PeopleComponent {
 
   protected clearFilters(): void {
     this.filters.set({});
+    this.pageIndex.set(0);
+  }
+
+  /** El filtro de la tabla es exactamente el del recuadro (cumpleaños, vacaciones o aniversarios). */
+  protected onlyFlag(key: string): boolean {
+    const f = this.filters();
+    return f[key] === 'yes' && Object.entries(f).every(([k, v]) => k === key || !v);
+  }
+
+  /** Recuadro como filtro: muestra solo esas personas; otro clic lo quita. Asegura la columna visible. */
+  protected toggleFlag(key: string): void {
+    const on = !this.onlyFlag(key);
+    this.filters.set(on ? { [key]: 'yes' } : {});
+    if (on) this.columns.update((cols) => cols.map((c) => (c.key === key ? { ...c, visible: true } : c)));
     this.pageIndex.set(0);
   }
 

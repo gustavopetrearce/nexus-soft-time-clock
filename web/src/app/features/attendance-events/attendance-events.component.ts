@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { ActivatedRoute } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -35,6 +36,7 @@ type Period = 'week' | 'fortnight' | 'month' | 'range';
 type FilterKey = 'date' | 'user' | 'event' | 'site' | 'status';
 
 const PERIODS: readonly Period[] = ['week', 'fortnight', 'month', 'range'];
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const STATUS_CODES = ['ACCEPTED', 'REJECTED', 'PENDING_REVIEW', 'CANCELLED'] as const;
 const DATE_TIME = 'dd/MM/yyyy HH:mm:ss';
 
@@ -266,7 +268,19 @@ export class AttendanceEventsComponent {
 
   constructor() {
     this.range$.pipe(debounceTime(SEARCH_DEBOUNCE_MS), takeUntilDestroyed()).subscribe(() => this.reload());
-    this.setPeriod('fortnight');
+    // Desde los recuadros del Panel llega ?from=&to=&status= (p. ej. «Rechazadas hoy»).
+    const q = inject(ActivatedRoute).snapshot.queryParamMap;
+    const status = q.get('status');
+    if (status && (STATUS_CODES as readonly string[]).includes(status)) this.filters.set({ status });
+    const [from, to] = [q.get('from'), q.get('to')];
+    if (from && to && ISO_DATE.test(from) && ISO_DATE.test(to)) {
+      this.period.set('range');
+      this.from.set(from);
+      this.to.set(to);
+      this.reload();
+    } else {
+      this.setPeriod('fortnight');
+    }
   }
 
   protected setPeriod(p: Period): void {

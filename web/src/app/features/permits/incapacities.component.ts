@@ -148,31 +148,31 @@ const PHASE_TONE: Record<PermitPhase, string> = { UPCOMING: 'OPEN', IN_PROGRESS:
         </div>
 
         <div class="nx-kpis">
-          <div class="nx-kpi nx-kpi--brand">
+          <button type="button" class="nx-kpi nx-kpi--brand nx-kpi--link" (click)="payFilter('')">
             <span class="nx-kpi__label">{{ 'permits.incapacities.kpi.total' | transloco }}</span>
             <span class="nx-kpi__concepto nx-kpi__concepto--brand"><mat-icon fontSet="material-icons-outlined" aria-hidden="true">personal_injury</mat-icon></span>
             <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ totals().count | appNumber }}</span></span>
-          </div>
-          <div class="nx-kpi nx-kpi--info">
+          </button>
+          <button type="button" class="nx-kpi nx-kpi--info nx-kpi--link" (click)="payFilter('')">
             <span class="nx-kpi__label">{{ 'permits.incapacities.kpi.days' | transloco }}</span>
             <span class="nx-kpi__concepto nx-kpi__concepto--info"><mat-icon fontSet="material-icons-outlined" aria-hidden="true">event</mat-icon></span>
             <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ totals().days | appNumber }}</span></span>
-          </div>
-          <div class="nx-kpi nx-kpi--success">
+          </button>
+          <button type="button" class="nx-kpi nx-kpi--success nx-kpi--link" [class.nx-kpi--activo]="payActive('WITH_PAY')" [attr.aria-pressed]="payActive('WITH_PAY')" (click)="payFilter('WITH_PAY')">
             <span class="nx-kpi__label">{{ 'permits.payStatus.WITH_PAY' | transloco }}</span>
             <span class="nx-kpi__concepto nx-kpi__concepto--success"><mat-icon fontSet="material-icons-outlined" aria-hidden="true">paid</mat-icon></span>
             <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ totals().withPay | appNumber }}</span></span>
-          </div>
-          <div class="nx-kpi nx-kpi--error">
+          </button>
+          <button type="button" class="nx-kpi nx-kpi--error nx-kpi--link" [class.nx-kpi--activo]="payActive('WITHOUT_PAY')" [attr.aria-pressed]="payActive('WITHOUT_PAY')" (click)="payFilter('WITHOUT_PAY')">
             <span class="nx-kpi__label">{{ 'permits.payStatus.WITHOUT_PAY' | transloco }}</span>
             <span class="nx-kpi__concepto nx-kpi__concepto--error"><mat-icon fontSet="material-icons-outlined" aria-hidden="true">money_off</mat-icon></span>
             <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ totals().withoutPay | appNumber }}</span></span>
-          </div>
-          <div class="nx-kpi nx-kpi--warning">
+          </button>
+          <button type="button" class="nx-kpi nx-kpi--warning nx-kpi--link" [class.nx-kpi--activo]="payActive('PENDING_REVIEW')" [attr.aria-pressed]="payActive('PENDING_REVIEW')" (click)="payFilter('PENDING_REVIEW')">
             <span class="nx-kpi__label">{{ 'permits.payStatus.PENDING_REVIEW' | transloco }}</span>
             <span class="nx-kpi__concepto nx-kpi__concepto--warning"><mat-icon fontSet="material-icons-outlined" aria-hidden="true">hourglass_empty</mat-icon></span>
             <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ totals().pending | appNumber }}</span></span>
-          </div>
+          </button>
         </div>
 
         @if (!loading() && rows().length === 0) {
@@ -271,17 +271,7 @@ export class IncapacitiesComponent {
   private readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
   private readonly today = isoToday();
 
-  protected readonly filtered = computed(() => {
-    const f = this.value();
-    const q = (f.search ?? '').trim().toLowerCase();
-    return this.rows().filter(
-      (p) =>
-        (!q || (p.userName ?? '').toLowerCase().includes(q) || (p.employeeCode ?? '').toLowerCase().includes(q)) &&
-        (!f.payStatus || p.payStatus === f.payStatus) &&
-        (!f.status || p.status === f.status) &&
-        (!f.phase || permitPhase(p, this.today) === f.phase),
-    );
-  });
+  protected readonly filtered = computed(() => this.matching(this.value()));
 
   protected readonly paged = computed(() => {
     const size = this.pageSize();
@@ -295,12 +285,14 @@ export class IncapacitiesComponent {
   protected readonly totals = computed(() => {
     const rows = this.filtered();
     const active = rows.filter((p) => p.status === 'APPROVED');
+    // Los recuadros de goce cuentan sin el filtro de goce: al pulsar «Con goce» los otros no caen a 0.
+    const byPay = this.matching({ ...this.value(), payStatus: '' }).filter((p) => p.status === 'APPROVED');
     return {
       count: rows.length,
       days: active.reduce((sum, p) => sum + p.days, 0),
-      withPay: active.filter((p) => p.payStatus === 'WITH_PAY').length,
-      withoutPay: active.filter((p) => p.payStatus === 'WITHOUT_PAY').length,
-      pending: active.filter((p) => p.payStatus === 'PENDING_REVIEW').length,
+      withPay: byPay.filter((p) => p.payStatus === 'WITH_PAY').length,
+      withoutPay: byPay.filter((p) => p.payStatus === 'WITHOUT_PAY').length,
+      pending: byPay.filter((p) => p.payStatus === 'PENDING_REVIEW').length,
     };
   });
 
@@ -347,6 +339,28 @@ export class IncapacitiesComponent {
   protected onPage(event: PageEvent): void {
     this.pageIndex.set(event.pageIndex);
     this.pageSize.set(event.pageSize);
+  }
+
+  /** Recuadro de goce como filtro: muestra las aprobadas con ese goce; otro clic (o «Total») lo quita. */
+  protected payFilter(pay: PayStatus | ''): void {
+    const off = pay === '' || this.payActive(pay);
+    this.form.patchValue(off ? { payStatus: '', status: '' } : { payStatus: pay, status: 'APPROVED' });
+  }
+
+  protected payActive(pay: PayStatus): boolean {
+    const f = this.value();
+    return f.payStatus === pay && f.status === 'APPROVED';
+  }
+
+  private matching(f: Partial<ReturnType<typeof this.form.getRawValue>>): Permit[] {
+    const q = (f.search ?? '').trim().toLowerCase();
+    return this.rows().filter(
+      (p) =>
+        (!q || (p.userName ?? '').toLowerCase().includes(q) || (p.employeeCode ?? '').toLowerCase().includes(q)) &&
+        (!f.payStatus || p.payStatus === f.payStatus) &&
+        (!f.status || p.status === f.status) &&
+        (!f.phase || permitPhase(p, this.today) === f.phase),
+    );
   }
 
   protected clearFilters(): void {

@@ -30,6 +30,7 @@ import { UserEditData, UserEditDialogComponent } from './user-edit-dialog.compon
 import { UserFormData, UserFormDialogComponent } from './user-form-dialog.component';
 import { UserImportData, UserImportDialogComponent } from './user-import-dialog.component';
 import { USER_STATUSES, User, UserStatus } from './user.models';
+import { ActivatedRoute } from '@angular/router';
 import { UserService } from './user.service';
 
 /**
@@ -208,6 +209,9 @@ export class UsersComponent {
 
   constructor() {
     const { search, employeeCode, role, status } = this.filters.controls;
+    // Desde el recuadro «Usuarios activos» del Panel llega ?status=ACTIVE.
+    const initial = inject(ActivatedRoute).snapshot.queryParamMap.get('status') as UserStatus | null;
+    if (initial && USER_STATUSES.includes(initial)) status.setValue(initial, { emitEvent: false });
     // Texto con espera; los selectores recargan al momento. Todo vuelve a la página 1.
     merge(debouncedSearch(search.valueChanges), debouncedSearch(employeeCode.valueChanges), role.valueChanges, status.valueChanges)
       .pipe(takeUntilDestroyed())
