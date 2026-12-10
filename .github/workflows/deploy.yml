@@ -104,6 +104,17 @@ jobs:
           # Origen público con el que se firman las URLs de subida. Por defecto el script toma
           # APP_URL; definirlo aquí solo hace falta si el stack se publica en otro dominio.
           PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
+          # Correo de bienvenida. Como todo lo demás, el redeploy REEMPLAZA la env del stack:
+          # si no viajan aquí, el correo deja de salir tras cada merge. La contraseña es secret;
+          # lo demás, variables. Sin WELCOME_MAIL_ENABLED=true no se envía nada.
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          MAIL_HOST: ${{ vars.MAIL_HOST }}
+          MAIL_PORT: ${{ vars.MAIL_PORT }}
+          MAIL_USERNAME: ${{ vars.MAIL_USERNAME }}
+          MAIL_SMTP_AUTH: ${{ vars.MAIL_SMTP_AUTH }}
+          MAIL_SMTP_STARTTLS: ${{ vars.MAIL_SMTP_STARTTLS }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          WELCOME_MAIL_ENABLED: ${{ vars.WELCOME_MAIL_ENABLED }}
         run: |
           set -euo pipefail
           # En push automático no hay "inputs" (solo existen en workflow_dispatch): por
