@@ -85,6 +85,17 @@ VERIFY_EMAIL="${VERIFY_EMAIL:-admin@demo.com}"
 VERIFY_PASSWORD="${VERIFY_PASSWORD:-Admin123!}"
 MINIO_USER="${MINIO_USER:-minioadmin}"
 STORAGE_MINIO_BUCKET="${STORAGE_MINIO_BUCKET:-evidence}"
+# Correo de bienvenida (SMTP). Viajan en cada redeploy porque Portainer reemplaza la env del
+# stack: fijadas a mano en la UI se borran en el siguiente despliegue. Vacías = defaults del
+# stack (sin envío: WELCOME_MAIL_ENABLED=false).
+MAIL_HOST="${MAIL_HOST:-}"
+MAIL_PORT="${MAIL_PORT:-}"
+MAIL_USERNAME="${MAIL_USERNAME:-}"
+MAIL_PASSWORD="${MAIL_PASSWORD:-}"
+MAIL_SMTP_AUTH="${MAIL_SMTP_AUTH:-}"
+MAIL_SMTP_STARTTLS="${MAIL_SMTP_STARTTLS:-}"
+MAIL_FROM="${MAIL_FROM:-}"
+WELCOME_MAIL_ENABLED="${WELCOME_MAIL_ENABLED:-}"
 MINIO_KMS_SECRET_KEY="${MINIO_KMS_SECRET_KEY:-}"
 # Origen público del stack: con él se firman las URLs de subida de evidencias. Por defecto,
 # el mismo que APP_URL, que es justo por donde entran el portal y la app.
@@ -214,7 +225,15 @@ PAYLOAD=$(cat <<JSON
     {"name":"MINIO_KMS_SECRET_KEY","value":"$(json_escape "$MINIO_KMS_SECRET_KEY")"},
     {"name":"PUBLIC_BASE_URL","value":"$(json_escape "$PUBLIC_BASE_URL")"},
     {"name":"STORAGE_MINIO_BUCKET","value":"$(json_escape "$STORAGE_MINIO_BUCKET")"},
-    {"name":"LOG_LEVEL_APP","value":"$(json_escape "$LOG_LEVEL_APP")"}
+    {"name":"LOG_LEVEL_APP","value":"$(json_escape "$LOG_LEVEL_APP")"},
+    {"name":"MAIL_HOST","value":"$(json_escape "$MAIL_HOST")"},
+    {"name":"MAIL_PORT","value":"$(json_escape "$MAIL_PORT")"},
+    {"name":"MAIL_USERNAME","value":"$(json_escape "$MAIL_USERNAME")"},
+    {"name":"MAIL_PASSWORD","value":"$(json_escape "$MAIL_PASSWORD")"},
+    {"name":"MAIL_SMTP_AUTH","value":"$(json_escape "$MAIL_SMTP_AUTH")"},
+    {"name":"MAIL_SMTP_STARTTLS","value":"$(json_escape "$MAIL_SMTP_STARTTLS")"},
+    {"name":"MAIL_FROM","value":"$(json_escape "$MAIL_FROM")"},
+    {"name":"WELCOME_MAIL_ENABLED","value":"$(json_escape "$WELCOME_MAIL_ENABLED")"}
   ]
 }
 JSON
