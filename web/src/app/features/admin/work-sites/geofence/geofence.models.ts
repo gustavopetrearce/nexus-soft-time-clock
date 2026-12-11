@@ -42,3 +42,24 @@ export interface LiveQr {
   workSiteName: string | null;
   serverTime: string;
 }
+
+/** Beacon Bluetooth Eddystone-UID del centro (V42). */
+export interface SiteBeacon {
+  id: string;
+  namespaceId: string;
+  instanceId: string;
+  label: string | null;
+}
+
+/** Beacons del centro y si los exige al registrar. Por defecto no se exigen. */
+export interface BeaconSettings {
+  workSiteId: string;
+  required: boolean;
+  beacons: SiteBeacon[];
+}
+
+export interface BeaconRequest {
+  namespaceId: string;
+  instanceId: string;
+  label?: string;
+}

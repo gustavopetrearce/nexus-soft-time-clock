@@ -12,6 +12,14 @@
     <!-- Cámara (Mobile Scanner / QR) -->
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- Bluetooth: beacons Eddystone-UID por centro (V42, flutter_blue_plus). Sin
+         neverForLocation a propósito: con esa marca Android filtra los anuncios de beacons. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+
     <!-- Biometría (Local Authentication) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />

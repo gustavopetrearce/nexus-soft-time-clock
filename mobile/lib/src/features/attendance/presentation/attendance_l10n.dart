@@ -120,6 +120,7 @@ extension AttendanceL10n on AppLocalizations {
         'INVALID_BREAK_TYPE' => rejectInvalidBreakType,
         'BREAK_ALREADY_USED' => rejectBreakAlreadyUsed,
         'BREAK_NOT_ALLOWED_FOR_SHIFT' => rejectBreakNotAllowed,
+        'BEACON_NOT_DETECTED' => rejectBeaconNotDetected,
         // Errores de validación del servidor que llegan por la sincronización.
         'QR_EXPIRED' => rejectInvalidQr,
         'SITELESS_ATTENDANCE_DISABLED' => rejectSitelessNotAllowed,

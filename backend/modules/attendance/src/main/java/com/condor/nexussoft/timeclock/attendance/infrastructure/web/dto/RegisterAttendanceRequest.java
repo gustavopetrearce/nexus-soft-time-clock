@@ -1,8 +1,11 @@
 package com.condor.nexussoft.timeclock.attendance.infrastructure.web.dto;
 
 import com.condor.nexussoft.timeclock.attendance.domain.port.in.RegisterAttendanceCommand;
+import com.condor.nexussoft.timeclock.attendance.domain.BeaconSighting;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
+import java.util.List;
 import java.util.UUID;
 
 /** Solicitud de registro de asistencia (CU-02). */
@@ -32,7 +35,14 @@ public record RegisterAttendanceRequest(
         String deviceModel,
         String deviceOsVersion,
         // Categoría del descanso (V30): solo se lee en INICIO_DESCANSO.
-        UUID breakTypeId) {
+        UUID breakTypeId,
+        // Beacons Bluetooth vistos al registrar (V42). Las apps anteriores no lo envían.
+        @Size(max = 20) List<@Valid BeaconSightingDto> beacons) {
+
+    public record BeaconSightingDto(@NotBlank @Size(max = 40) String namespaceId,
+                                    @NotBlank @Size(max = 30) String instanceId,
+                                    Integer rssi) {
+    }
 
     public RegisterAttendanceCommand toCommand() {
         return new RegisterAttendanceCommand(
@@ -45,6 +55,9 @@ public record RegisterAttendanceRequest(
                 deviceTrusted == null || deviceTrusted,          // señal antifraude declarada por el cliente
                 Boolean.TRUE.equals(biometricVerified),
                 evidenceBucket, evidenceKey, evidenceHash,
-                devicePlatform, deviceModel, deviceOsVersion, breakTypeId);
+                devicePlatform, deviceModel, deviceOsVersion, breakTypeId,
+                beacons == null ? List.of() : beacons.stream()
+                        .map(b -> new BeaconSighting(b.namespaceId(), b.instanceId(), b.rssi()))
+                        .toList());
     }
 }

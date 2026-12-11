@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/i18n/l10n.dart';
+import '../../../core/services/beacon_scanner.dart';
 import '../../../core/services/biometric_service.dart';
 import '../../../core/services/location_service.dart';
 import '../../../core/ui/nx_ui.dart';
@@ -13,6 +14,7 @@ import '../application/today_attendance.dart';
 import '../data/evidence_capture_service.dart';
 import '../data/event_type_service.dart';
 import '../data/site_policy_service.dart';
+import '../domain/beacon_sighting.dart';
 import '../domain/break_type.dart';
 import '../domain/qr_token.dart';
 import 'attendance_l10n.dart';
@@ -104,11 +106,32 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       //    cacheada para poder exigirla también sin conexión. Sin centro se exige siempre: es la
       //    evidencia que sustituye a la geocerca, y el servidor la reclamará igualmente.
       bool requirePhoto = true;
+      SitePolicy? policy;
       if (workSiteId != null) {
-        final policy = await ref.read(sitePolicyServiceProvider).forSite(workSiteId);
+        policy = await ref.read(sitePolicyServiceProvider).forSite(workSiteId);
         if (!mounted) return;
         requirePhoto = policy.requirePhoto;
         _accuracyMaxM = policy.gpsAccuracyMaxM;
+      }
+
+      // 3.5) Beacon Bluetooth (V42). Solo si el centro lo exige: se busca antes de la foto para no
+      //      gastarle al colaborador un intento que el servidor rechazaría con BEACON_NOT_DETECTED.
+      var beacons = const <BeaconSighting>[];
+      if (policy != null && policy.requireBeacon) {
+        final scan = await ref.read(beaconScannerProvider).scan(
+              wanted: {for (final b in policy.beacons) b.key},
+            );
+        if (!mounted) return;
+        if (scan.status != BeaconScanStatus.found) {
+          final text = switch (scan.status) {
+            BeaconScanStatus.bluetoothOff => l10n.attendanceBluetoothOff,
+            BeaconScanStatus.unsupported => l10n.attendanceBeaconUnsupported,
+            _ => l10n.attendanceBeaconNotFound,
+          };
+          setState(() => _notice = _Notice(NxTone.info, text, icon: Icons.bluetooth_searching, retry: retry));
+          return;
+        }
+        beacons = scan.sightings;
       }
 
       // 4) Evidencia fotográfica. Si se exige, sin foto no hay registro: enviarlo sería gastarle al
@@ -144,6 +167,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             evidencePath: evidence?.file.path,
             evidenceSha256: evidence?.sha256,
             breakTypeId: breakTypeId,
+            beacons: beacons,
           );
       final result = ref.read(attendanceControllerProvider).message;
       if (!mounted || result == null) return;

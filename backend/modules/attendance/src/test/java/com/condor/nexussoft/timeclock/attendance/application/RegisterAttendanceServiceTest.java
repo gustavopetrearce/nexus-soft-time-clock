@@ -2,6 +2,7 @@ package com.condor.nexussoft.timeclock.attendance.application;
 
 import com.condor.nexussoft.timeclock.attendance.domain.AttendanceEventType;
 import com.condor.nexussoft.timeclock.attendance.domain.AttendanceSequenceValidator.LastEvent;
+import com.condor.nexussoft.timeclock.attendance.domain.BeaconSighting;
 import com.condor.nexussoft.timeclock.attendance.domain.BreakAllowancePolicy;
 import com.condor.nexussoft.timeclock.attendance.domain.BreakType;
 import com.condor.nexussoft.timeclock.attendance.domain.port.in.AttendanceResult;
@@ -43,6 +44,7 @@ class RegisterAttendanceServiceTest {
     @Mock CompanyPolicyPort companyPolicy;
     @Mock ContractPolicyPort contractPolicy;
     @Mock AttendanceEventPublisherPort events;
+    @Mock BeaconCheckPort beaconCheck;
 
     RegisterAttendanceService service;
 
@@ -60,7 +62,8 @@ class RegisterAttendanceServiceTest {
     void setUp() {
         service = new RegisterAttendanceService(attendance, idempotency, qrValidation,
                 geofenceCheck, fraudCheck, deviceRecognition, sitePolicy, schedulePolicy,
-                eventTypeConfig, breakTypes, breakAllowance, evidenceStorage, companyPolicy, contractPolicy, events, clock,
+                eventTypeConfig, breakTypes, breakAllowance, evidenceStorage, companyPolicy, contractPolicy, events,
+                beaconCheck, clock,
                 OFFLINE_MAX_AGE_HOURS,
                 DEFAULT_GPS_ACCURACY_MAX_M);
         lenient().when(contractPolicy.check(any(), any(), any(), any()))
@@ -1190,5 +1193,49 @@ class RegisterAttendanceServiceTest {
 
         assertThat(result.status()).isEqualTo("ACCEPTED");
         assertThat(result.flags()).doesNotContain("STATIC_QR_NOT_ALLOWED");
+    }
+
+    // --- Beacon Bluetooth (V42) ---
+
+    private RegisterAttendanceCommand cmdWithBeacons(List<BeaconSighting> beacons) {
+        return new RegisterAttendanceCommand(UUID.randomUUID(), siteId, "qr", 19.4326, -99.1332, 10.0,
+                "ENTRADA", "dev-1", null, "ONLINE", false, false, false, false, true, false,
+                null, null, null, "ANDROID", "Pixel 7", "14", null, beacons);
+    }
+
+    /** Centro que exige beacon y el celular no vio ninguno de los suyos: se rechaza. */
+    @Test
+    void centroQueExigeBeacon_sinBeaconDetectado_esRechazado() {
+        happyPathStubs();
+        when(beaconCheck.check(eq(tenantId), eq(siteId), any())).thenReturn(BeaconCheckPort.Result.NOT_DETECTED);
+
+        AttendanceResult result = service.register(tenantId, userId, cmdWithBeacons(List.of()));
+
+        assertThat(result.rejectionReason()).isEqualTo("BEACON_NOT_DETECTED");
+    }
+
+    /** Con un beacon del centro a la vista se acepta y queda la bandera. */
+    @Test
+    void centroQueExigeBeacon_conBeaconDetectado_esAceptado() {
+        happyPathStubs();
+        List<BeaconSighting> seen = List.of(new BeaconSighting("edd1ebeac04e5defa017", "0123456789ab", -60));
+        when(beaconCheck.check(tenantId, siteId, seen)).thenReturn(BeaconCheckPort.Result.DETECTED);
+
+        AttendanceResult result = service.register(tenantId, userId, cmdWithBeacons(seen));
+
+        assertThat(result.status()).isEqualTo("ACCEPTED");
+        assertThat(result.flags()).contains("BEACON_DETECTED");
+    }
+
+    /** Un centro sin exigencia de beacon registra como siempre, aunque la app no envíe nada. */
+    @Test
+    void centroSinBeacon_registraComoSiempre() {
+        happyPathStubs();
+        when(beaconCheck.check(eq(tenantId), eq(siteId), any())).thenReturn(BeaconCheckPort.Result.NOT_REQUIRED);
+
+        AttendanceResult result = service.register(tenantId, userId, cmd());
+
+        assertThat(result.status()).isEqualTo("ACCEPTED");
+        assertThat(result.flags()).doesNotContain("BEACON_DETECTED");
     }
 }

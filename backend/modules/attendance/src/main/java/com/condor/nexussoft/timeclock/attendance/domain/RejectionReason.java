@@ -23,5 +23,7 @@ public enum RejectionReason {
     /** Esa categoría de descanso ya se usó en el día de la jornada (V38). */
     BREAK_ALREADY_USED,
     /** El turno de la jornada no admite esa categoría de descanso (V38). */
-    BREAK_NOT_ALLOWED_FOR_SHIFT
+    BREAK_NOT_ALLOWED_FOR_SHIFT,
+    /** El centro exige beacon Bluetooth y el celular no vio ninguno de los suyos (V42). */
+    BEACON_NOT_DETECTED
 }

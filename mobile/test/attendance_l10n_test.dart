@@ -49,7 +49,7 @@ void main() {
       'INVALID_SEQUENCE', 'UNTRUSTED_DEVICE', 'FRAUD_MOCK_LOCATION', 'FRAUD_GPS_SPOOF_APP',
       'FRAUD_ROOTED_DEVICE', 'REPLAY_DETECTED', 'PHOTO_REQUIRED', 'BIOMETRIC_REQUIRED',
       'EVENT_TYPE_DISABLED', 'SITELESS_NOT_ALLOWED', 'INVALID_BREAK_TYPE', 'BREAK_ALREADY_USED',
-      'BREAK_NOT_ALLOWED_FOR_SHIFT',
+      'BREAK_NOT_ALLOWED_FOR_SHIFT', 'BEACON_NOT_DETECTED',
     ];
     for (final reason in reasons) {
       expect(es.rejectionMessage(reason), isNot(contains(reason)), reason: reason);
