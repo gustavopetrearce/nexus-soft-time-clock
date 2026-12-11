@@ -45,20 +45,23 @@ public class OvertimePolicyController {
             boolean dailyMinimumEnabled,
             int dailyMinimumMin,
             @NotNull String eligibility,
-            @Size(max = 500) List<@Valid EligibleDto> eligible) {
+            @Size(max = 500) List<@Valid EligibleDto> eligible,
+            boolean requiresApproval) {
 
         OvertimePolicy toPolicy() {
             return new OvertimePolicy(exitToleranceEnabled, exitToleranceMin, roundingEnabled, roundingBlockMin,
                     ignoreEarlyArrival, dailyMinimumEnabled, dailyMinimumMin, eligibility,
                     eligible == null ? List.of()
-                            : eligible.stream().map(e -> new OvertimePolicy.Eligible(e.kind(), e.refId(), null)).toList());
+                            : eligible.stream().map(e -> new OvertimePolicy.Eligible(e.kind(), e.refId(), null)).toList(),
+                    requiresApproval);
         }
 
         static OvertimePolicyDto from(OvertimePolicy p) {
             return new OvertimePolicyDto(p.exitToleranceEnabled(), p.exitToleranceMin(), p.roundingEnabled(),
                     p.roundingBlockMin(), p.ignoreEarlyArrival(), p.dailyMinimumEnabled(), p.dailyMinimumMin(),
                     p.eligibility(),
-                    p.eligible().stream().map(e -> new EligibleDto(e.kind(), e.refId(), e.label())).toList());
+                    p.eligible().stream().map(e -> new EligibleDto(e.kind(), e.refId(), e.label())).toList(),
+                    p.requiresApproval());
         }
     }
 

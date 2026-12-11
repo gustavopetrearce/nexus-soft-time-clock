@@ -98,7 +98,8 @@
       "permits": "Permits",
       "incapacities": "Sick leave",
       "contracts": "Contracts",
-      "sanctions": "Sanctions"
+      "sanctions": "Sanctions",
+      "overtimeApprovals": "Overtime"
     },
     "closeMenu": "Close menu",
     "home": "Nexus Soft Time Clock: go to Dashboard",
@@ -223,7 +224,12 @@
     "INVALID_OVERTIME_POLICY": "Check the overtime rule values.",
     "OVERTIME_ELIGIBLE_EMPTY": "Add at least one person, site, shift or project, or choose \"No one\".",
     "OVERTIME_ELIGIBLE_INVALID": "One of the items on the list no longer exists.",
-    "OVERTIME_ELIGIBLE_LIMIT": "The list allows at most 500 items."
+    "OVERTIME_ELIGIBLE_LIMIT": "The list allows at most 500 items.",
+    "OVERTIME_SELF_APPROVAL": "You cannot approve or reject your own overtime.",
+    "OVERTIME_NOT_FOUND": "That overtime is no longer in the inbox. Refresh the list.",
+    "INVALID_OVERTIME_MINUTES": "The minutes to approve cannot exceed the calculated overtime.",
+    "INVALID_OVERTIME_DECISION": "Check the selection and try again.",
+    "OVERTIME_RANGE_TOO_LONG": "Choose a period of at most 62 days."
   },
   "companies": {
     "title": "Companies",
@@ -989,7 +995,8 @@
       "totalHours": "Total hours",
       "compliancePercentage": "% Compliance",
       "employeeNumber": "Employee no.",
-      "outsideScheduleHours": "Hours outside schedule"
+      "outsideScheduleHours": "Hours outside schedule",
+      "pendingOvertimeHours": "Overtime pending approval"
     },
     "col": {
       "employeeNumber": "Employee no.",
@@ -1005,7 +1012,8 @@
       "totalHours": "Total hrs",
       "active": "Status",
       "compliancePercentage": "% Compl.",
-      "outsideScheduleHours": "Outside sched."
+      "outsideScheduleHours": "Outside sched.",
+      "pendingOvertimeHours": "OT pending"
     },
     "hint": {
       "employeeNumber": "Employee code",
@@ -1017,7 +1025,8 @@
       "overtimeHours": "Overtime hours worked",
       "totalHours": "Worked + overtime",
       "compliancePercentage": "Compliance vs. expected days",
-      "outsideScheduleHours": "Time worked beyond the shift, before applying the overtime rules"
+      "outsideScheduleHours": "Time worked beyond the shift, before applying the overtime rules",
+      "pendingOvertimeHours": "Overtime awaiting supervisor approval; not paid yet"
     },
     "tip": {
       "noJustified": "No excused absences",
@@ -1572,6 +1581,43 @@
     "remove": "Remove from the list",
     "saved": "Overtime rules saved",
     "saveError": "The overtime rules could not be saved",
-    "loadError": "The overtime rules could not be loaded"
+    "loadError": "The overtime rules could not be loaded",
+    "requiresApproval": "Requires supervisor approval",
+    "requiresApprovalText": "Each overtime entry stays pending until a supervisor approves it in the \"Overtime\" inbox. Pending or rejected overtime is not paid."
+  },
+  "overtimeApprovals": {
+    "text": "Overtime from the sites that require approval. Only approved overtime counts as payable in reports.",
+    "from": "From",
+    "to": "To",
+    "status": {
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "ALL": "All"
+    },
+    "note": "Note (optional)",
+    "approveSelected": "Approve ({{n}})",
+    "rejectSelected": "Reject ({{n}})",
+    "selectAll": "Select all pending",
+    "site": "Site",
+    "day": "Day",
+    "outside": "Outside schedule",
+    "payable": "Calculated overtime",
+    "approved": "Approved",
+    "minutesToApprove": "Minutes to approve",
+    "approve": "Approve",
+    "reject": "Reject",
+    "approvedOk": "Overtime approved ({{n}})",
+    "rejectedOk": "Overtime rejected ({{n}})",
+    "empty": {
+      "PENDING": "No overtime awaiting approval",
+      "APPROVED": "No approved overtime in the period",
+      "REJECTED": "No rejected overtime in the period",
+      "ALL": "No overtime in the period"
+    },
+    "emptyHint": "Only sites with the \"Requires supervisor approval\" rule turned on appear here.",
+    "pendingBadge": "{{ count }} awaiting approval",
+    "loadError": "The overtime inbox could not be loaded",
+    "saveError": "The decision could not be saved"
   }
 }

@@ -22,6 +22,7 @@ import { LogoComponent } from '../core/ui/logo.component';
 import { ScrollDirective } from '../core/ui/scroll.directive';
 import { roleLabel } from '../features/admin/roles/role.models';
 import { OpenIncidentsStore } from '../features/incidents/open-incidents.store';
+import { PendingOvertimeStore } from '../features/overtime-approvals/pending-overtime.store';
 import { ConnectionErrorComponent } from '../features/support/connection-error.component';
 
 interface NavItem {
@@ -46,6 +47,7 @@ const NAV: readonly NavGroup[] = [
       { route: '/dashboard', icon: 'dashboard', key: 'dashboard' },
       { route: '/map', icon: 'public', key: 'map', permission: 'dashboard:read' },
       { route: '/incidents', icon: 'report_problem', key: 'incidents', permission: 'incident:approve' },
+      { route: '/overtime-approvals', icon: 'more_time', key: 'overtimeApprovals', permission: 'overtime:approve' },
     ],
   },
   {
@@ -197,7 +199,7 @@ const NAV: readonly NavGroup[] = [
                 [routerLinkActiveOptions]="{ exact: item.route === '/reports' || item.route === '/permits' }"
                 ariaCurrentWhenActive="page"
                 #rla="routerLinkActive"
-                [attr.aria-label]="badge(item) !== null ? ('layout.nav.' + item.key | transloco) + ', ' + ('incidents.pending' | transloco: { count: (badge(item) | appNumber) }) : null"
+                [attr.aria-label]="badge(item) !== null ? ('layout.nav.' + item.key | transloco) + ', ' + ((item.key === 'overtimeApprovals' ? 'overtimeApprovals.pendingBadge' : 'incidents.pending') | transloco: { count: (badge(item) | appNumber) }) : null"
               >
                 <mat-icon [fontSet]="rla.isActive ? 'material-icons' : 'material-icons-outlined'">{{ item.icon }}</mat-icon>
                 <span class="nx-nav__label">{{ 'layout.nav.' + item.key | transloco }}</span>
@@ -282,6 +284,7 @@ export class MainLayoutComponent {
   protected readonly theme = inject(ThemeService);
   protected readonly connection = inject(ConnectionStore);
   private readonly openIncidents = inject(OpenIncidentsStore);
+  private readonly pendingOvertime = inject(PendingOvertimeStore);
 
   private readonly drawer = viewChild.required<MatSidenav>('drawer');
   private readonly menuButton = viewChild.required('menuButton', { read: ElementRef<HTMLElement> });
@@ -305,6 +308,9 @@ export class MainLayoutComponent {
       () => {
         if (this.store.user() && this.store.hasPermission('incident:approve')) this.openIncidents.refresh();
         else this.openIncidents.clear();
+        // Tiempo extra por aprobar (V44), con el mismo criterio: solo con permiso para decidirlo.
+        if (this.store.user() && this.store.hasPermission('overtime:approve')) this.pendingOvertime.refresh();
+        else this.pendingOvertime.clear();
       },
       { allowSignalWrites: true },
     );
@@ -328,10 +334,12 @@ export class MainLayoutComponent {
       });
   }
 
-  /** Cifra del ítem del menú: solo «Incidencias», con las abiertas; 0 no se pinta. */
+  /** Cifra del ítem del menú: incidencias abiertas y tiempo extra por aprobar; 0 no se pinta. */
   protected badge(item: NavItem): number | null {
-    if (item.key !== 'incidents') return null;
-    const n = this.openIncidents.count();
+    const n =
+      item.key === 'incidents' ? this.openIncidents.count()
+      : item.key === 'overtimeApprovals' ? this.pendingOvertime.count()
+      : null;
     return n ? n : null;
   }
 

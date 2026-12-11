@@ -44,6 +44,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/incidents/incidents.component').then((m) => m.IncidentsComponent),
       },
       {
+        path: 'overtime-approvals',
+        canActivate: [requirePermission('overtime:approve')],
+        loadComponent: () =>
+          import('./features/overtime-approvals/overtime-approvals.component').then((m) => m.OvertimeApprovalsComponent),
+      },
+      {
         path: 'reports',
         canActivate: [requirePermission('report:export')],
         loadComponent: () => import('./features/reports/reports.component').then((m) => m.ReportsComponent),

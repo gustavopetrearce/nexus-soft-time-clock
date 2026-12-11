@@ -98,7 +98,8 @@
       "permits": "Permisos",
       "incapacities": "Incapacidades",
       "contracts": "Contratos",
-      "sanctions": "Sanciones"
+      "sanctions": "Sanciones",
+      "overtimeApprovals": "Tiempo extra"
     },
     "closeMenu": "Cerrar menú",
     "home": "Nexus Soft Time Clock: ir al Panel",
@@ -223,7 +224,12 @@
     "INVALID_OVERTIME_POLICY": "Revisa los valores de las reglas de tiempo extra.",
     "OVERTIME_ELIGIBLE_EMPTY": "Agrega al menos una persona, centro, turno o proyecto, o elige «Nadie».",
     "OVERTIME_ELIGIBLE_INVALID": "Uno de los elementos de la lista ya no existe.",
-    "OVERTIME_ELIGIBLE_LIMIT": "La lista admite como máximo 500 elementos."
+    "OVERTIME_ELIGIBLE_LIMIT": "La lista admite como máximo 500 elementos.",
+    "OVERTIME_SELF_APPROVAL": "No puedes aprobar ni rechazar tu propio tiempo extra.",
+    "OVERTIME_NOT_FOUND": "Ese tiempo extra ya no está en la bandeja. Actualiza la lista.",
+    "INVALID_OVERTIME_MINUTES": "Los minutos a aprobar no pueden ser más que el extra calculado.",
+    "INVALID_OVERTIME_DECISION": "Revisa la selección e inténtalo de nuevo.",
+    "OVERTIME_RANGE_TOO_LONG": "Elige un periodo de máximo 62 días."
   },
   "companies": {
     "title": "Empresas",
@@ -989,7 +995,8 @@
       "totalHours": "Horas totales",
       "compliancePercentage": "% Cumplimiento",
       "employeeNumber": "N.º empleado",
-      "outsideScheduleHours": "Horas fuera de horario"
+      "outsideScheduleHours": "Horas fuera de horario",
+      "pendingOvertimeHours": "Horas extra por aprobar"
     },
     "col": {
       "employeeNumber": "N.º empleado",
@@ -1005,7 +1012,8 @@
       "totalHours": "H. totales",
       "active": "Estado",
       "compliancePercentage": "% Cumpl.",
-      "outsideScheduleHours": "H. fuera de horario"
+      "outsideScheduleHours": "H. fuera de horario",
+      "pendingOvertimeHours": "H. extra por aprobar"
     },
     "hint": {
       "employeeNumber": "Código de empleado",
@@ -1017,7 +1025,8 @@
       "overtimeHours": "Horas extra laboradas",
       "totalHours": "Trabajadas + extra",
       "compliancePercentage": "Cumplimiento vs. días esperados",
-      "outsideScheduleHours": "Tiempo trabajado de más sobre el turno, antes de aplicar las reglas de tiempo extra"
+      "outsideScheduleHours": "Tiempo trabajado de más sobre el turno, antes de aplicar las reglas de tiempo extra",
+      "pendingOvertimeHours": "Tiempo extra que espera la aprobación del supervisor; aún no se paga"
     },
     "tip": {
       "noJustified": "Sin faltas justificadas",
@@ -1572,6 +1581,43 @@
     "remove": "Quitar de la lista",
     "saved": "Reglas de tiempo extra guardadas",
     "saveError": "No se pudieron guardar las reglas de tiempo extra",
-    "loadError": "No se pudieron cargar las reglas de tiempo extra"
+    "loadError": "No se pudieron cargar las reglas de tiempo extra",
+    "requiresApproval": "Requiere aprobación del supervisor",
+    "requiresApprovalText": "Cada tiempo extra queda pendiente hasta que un supervisor lo apruebe en la bandeja «Tiempo extra». Lo pendiente o rechazado no se paga."
+  },
+  "overtimeApprovals": {
+    "text": "Tiempo extra de los centros que exigen aprobarlo. Solo lo aprobado cuenta como extra pagable en los reportes.",
+    "from": "Desde",
+    "to": "Hasta",
+    "status": {
+      "PENDING": "Pendientes",
+      "APPROVED": "Aprobados",
+      "REJECTED": "Rechazados",
+      "ALL": "Todos"
+    },
+    "note": "Nota (opcional)",
+    "approveSelected": "Aprobar ({{n}})",
+    "rejectSelected": "Rechazar ({{n}})",
+    "selectAll": "Seleccionar todos los pendientes",
+    "site": "Centro",
+    "day": "Día",
+    "outside": "Fuera de horario",
+    "payable": "Extra calculado",
+    "approved": "Aprobado",
+    "minutesToApprove": "Minutos a aprobar",
+    "approve": "Aprobar",
+    "reject": "Rechazar",
+    "approvedOk": "Tiempo extra aprobado ({{n}})",
+    "rejectedOk": "Tiempo extra rechazado ({{n}})",
+    "empty": {
+      "PENDING": "No hay tiempo extra por aprobar",
+      "APPROVED": "No hay tiempo extra aprobado en el periodo",
+      "REJECTED": "No hay tiempo extra rechazado en el periodo",
+      "ALL": "No hay tiempo extra en el periodo"
+    },
+    "emptyHint": "Solo aparecen los centros con la regla «Requiere aprobación del supervisor» activada.",
+    "pendingBadge": "{{ count }} por aprobar",
+    "loadError": "No se pudo cargar la bandeja de tiempo extra",
+    "saveError": "No se pudo guardar la decisión"
   }
 }

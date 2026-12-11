@@ -120,6 +120,11 @@ import { OvertimeService } from './overtime.service';
               </div>
             </div>
 
+            <div class="rule">
+              <mat-slide-toggle formControlName="requiresApproval" data-testid="overtime-approval">{{ 'overtime.requiresApproval' | transloco }}</mat-slide-toggle>
+              <span class="nx-text-small nx-sec">{{ 'overtime.requiresApprovalText' | transloco }}</span>
+            </div>
+
             <h3 class="nx-text-small"><strong>{{ 'overtime.who' | transloco }}</strong></h3>
             <mat-button-toggle-group formControlName="eligibility" [attr.aria-label]="'overtime.who' | transloco">
               <mat-button-toggle value="ALL">{{ 'overtime.eligibility.ALL' | transloco }}</mat-button-toggle>
@@ -220,6 +225,7 @@ export class OvertimePolicyCardComponent implements OnInit {
     dailyMinimumEnabled: false,
     dailyMinimumMin: this.fb.nonNullable.control(30, [Validators.required, Validators.min(1), Validators.max(480)]),
     eligibility: this.fb.nonNullable.control<OvertimeEligibility>('ALL'),
+    requiresApproval: false,
   });
 
   protected readonly kind = new FormControl<EligibleKind>('USER', { nonNullable: true });
@@ -329,6 +335,7 @@ export class OvertimePolicyCardComponent implements OnInit {
       dailyMinimumEnabled: p.dailyMinimumEnabled,
       dailyMinimumMin: p.dailyMinimumMin,
       eligibility: p.eligibility,
+      requiresApproval: p.requiresApproval ?? false,
     });
     this.eligible.set(p.eligible ?? []);
     this.loaded.set(true);

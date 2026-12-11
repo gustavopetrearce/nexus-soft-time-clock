@@ -85,7 +85,8 @@ final class JourneySegmentsSql {
             -- hasta la antigüedad máxima offline (72 h) para alcanzar esas marcas tardías y
             -- conservar la poda de particiones.
             punch AS (
-                SELECT ar.user_id,
+                SELECT ar.id AS record_id,
+                       ar.user_id,
                        ar.work_site_id,
                        ar.project_id,
                        ar.shift_id,
@@ -117,7 +118,11 @@ final class JourneySegmentsSql {
                        (array_agg(p.work_site_id ORDER BY p.server_time)
                            FILTER (WHERE p.event_type = 'ENTRADA'))[1] AS entry_site_id,
                        (array_agg(p.project_id ORDER BY p.server_time)
-                           FILTER (WHERE p.event_type = 'ENTRADA'))[1] AS entry_project_id
+                           FILTER (WHERE p.event_type = 'ENTRADA'))[1] AS entry_project_id,
+                       -- La ENTRADA identifica la jornada: contra ella se guarda la aprobación del
+                       -- extra (V44).
+                       (array_agg(p.record_id ORDER BY p.server_time)
+                           FILTER (WHERE p.event_type = 'ENTRADA'))[1] AS entry_record_id
                 FROM punch p
                 WHERE p.journey_no > 0
                 GROUP BY p.user_id, p.journey_no
@@ -131,7 +136,7 @@ final class JourneySegmentsSql {
             -- entran las jornadas que empiezan dentro de él, completas.
             journey AS (
                 SELECT j.user_id, j.journey_no, j.entry_at, j.exit_at, j.shift_id, z.d,
-                       j.entry_site_id, j.entry_project_id,
+                       j.entry_site_id, j.entry_project_id, j.entry_record_id,
                        -- Inicio programado del turno ese día local, para no contar la llegada
                        -- anticipada como extra (V43). Nulo sin turno.
                        ((z.d + sh.start_time) AT TIME ZONE z.tz) AS shift_start_at
@@ -217,11 +222,19 @@ final class JourneySegmentsSql {
             journey_overtime AS (
                 SELECT jw.user_id,
                        jw.journey_no,
+                       j.entry_record_id,
                        COALESCE(GREATEST(0, jw.worked_min - jw.net_min), 0) AS outside_min,
-                       CASE WHEN jw.net_min IS NULL OR NOT el.eligible THEN 0
-                            WHEN pol.rounding_enabled
-                                 THEN floor(r3.v / pol.rounding_block_min) * pol.rounding_block_min
-                            ELSE r3.v END AS overtime_min
+                       pay.payable_min,
+                       COALESCE(pol.requires_approval, false) AS requires_approval,
+                       oa.status AS approval_status,
+                       -- Con aprobación (V44) solo cuenta lo aprobado, nunca más de lo calculado;
+                       -- lo pendiente o rechazado no se paga.
+                       CASE WHEN NOT COALESCE(pol.requires_approval, false) THEN pay.payable_min
+                            WHEN oa.status = 'APPROVED'
+                                 THEN LEAST(pay.payable_min, COALESCE(oa.approved_minutes, pay.payable_min))
+                            ELSE 0 END AS overtime_min,
+                       CASE WHEN COALESCE(pol.requires_approval, false) AND oa.status IS NULL
+                            THEN pay.payable_min ELSE 0 END AS pending_min
                 FROM journey_worked jw
                 JOIN journey j ON j.user_id = jw.user_id AND j.journey_no = jw.journey_no
                 LEFT JOIN LATERAL (
@@ -265,6 +278,14 @@ final class JourneySegmentsSql {
                                        OR (oe.kind = 'PROJECT' AND oe.ref_id = j.entry_project_id)))
                            END AS eligible
                 ) el
+                CROSS JOIN LATERAL (
+                    SELECT CASE WHEN jw.net_min IS NULL OR NOT el.eligible THEN 0
+                                WHEN pol.rounding_enabled
+                                     THEN floor(r3.v / pol.rounding_block_min) * pol.rounding_block_min
+                                ELSE r3.v END AS payable_min
+                ) pay
+                LEFT JOIN overtime_approvals oa
+                       ON oa.tenant_id = :tenant AND oa.entry_record_id = j.entry_record_id
             ),
             -- Minutos trabajados acumulados desde el FINAL de la jornada: sirve para saber qué parte
             -- de cada tramo cae dentro de los últimos minutos, que son los que son extra.

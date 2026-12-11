@@ -21,7 +21,9 @@ public record OvertimePolicy(
         boolean dailyMinimumEnabled,
         int dailyMinimumMin,
         String eligibility,
-        List<Eligible> eligible) {
+        List<Eligible> eligible,
+        /** Cada extra debe aprobarlo un supervisor antes de pagarse (V44). */
+        boolean requiresApproval) {
 
     public static final Set<String> ELIGIBILITIES = Set.of("ALL", "NONE", "LISTED");
     public static final Set<String> KINDS = Set.of("USER", "WORK_SITE", "SHIFT", "PROJECT");
@@ -29,10 +31,18 @@ public record OvertimePolicy(
 
     /** Sin política guardada: todo apagado y todos elegibles. */
     public static final OvertimePolicy DEFAULT =
-            new OvertimePolicy(false, 30, false, 30, false, false, 30, "ALL", List.of());
+            new OvertimePolicy(false, 30, false, 30, false, false, 30, "ALL", List.of(), false);
 
     public OvertimePolicy {
         eligible = eligible == null ? List.of() : List.copyOf(eligible);
+    }
+
+    /** Sin aprobación del supervisor. */
+    public OvertimePolicy(boolean exitToleranceEnabled, int exitToleranceMin, boolean roundingEnabled,
+                          int roundingBlockMin, boolean ignoreEarlyArrival, boolean dailyMinimumEnabled,
+                          int dailyMinimumMin, String eligibility, List<Eligible> eligible) {
+        this(exitToleranceEnabled, exitToleranceMin, roundingEnabled, roundingBlockMin, ignoreEarlyArrival,
+                dailyMinimumEnabled, dailyMinimumMin, eligibility, eligible, false);
     }
 
     /** Persona, centro, turno o proyecto que genera extra. {@code label} solo viaja en la respuesta. */

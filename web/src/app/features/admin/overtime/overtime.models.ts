@@ -23,6 +23,8 @@ export interface OvertimePolicy {
   dailyMinimumMin: number;
   eligibility: OvertimeEligibility;
   eligible: OvertimeEligible[];
+  /** Cada extra debe aprobarlo un supervisor antes de pagarse (V44). */
+  requiresApproval: boolean;
 }
 
 /** Política de un centro: {@code inherited} = usa la de la empresa. */
