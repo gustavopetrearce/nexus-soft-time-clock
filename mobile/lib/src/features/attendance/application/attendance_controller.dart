@@ -8,6 +8,7 @@ import '../../../core/services/location_service.dart';
 import '../../../core/storage/device_identity_store.dart';
 import '../data/attendance_sync_service.dart';
 import '../domain/attendance_operation.dart';
+import '../domain/beacon_sighting.dart';
 import 'attendance_message.dart';
 import 'today_attendance.dart';
 
@@ -66,6 +67,7 @@ class AttendanceController extends Notifier<AttendanceUiState> {
   ///
   /// [workSiteId] nulo = marcación con QR de empresa: sin centro y sin validación de geocerca.
   /// [breakTypeId] es la categoría elegida al iniciar un descanso, si la empresa las usa.
+  /// [beacons] son los beacons Bluetooth vistos antes de registrar (V42), si el centro los exige.
   Future<void> register({
     required String eventType,
     required String qrToken,
@@ -74,6 +76,7 @@ class AttendanceController extends Notifier<AttendanceUiState> {
     String? evidencePath,
     String? evidenceSha256,
     String? breakTypeId,
+    List<BeaconSighting> beacons = const [],
   }) async {
     state = state.copyWith(busy: true, message: null);
 
@@ -105,6 +108,7 @@ class AttendanceController extends Notifier<AttendanceUiState> {
       gpsDisabled: !gpsEnabled,
       biometricVerified: biometricVerified,
       breakTypeId: breakTypeId,
+      beacons: beacons,
     );
 
     final db = ref.read(appDatabaseProvider);

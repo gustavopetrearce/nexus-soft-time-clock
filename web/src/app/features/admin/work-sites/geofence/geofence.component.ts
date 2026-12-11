@@ -21,6 +21,7 @@ import { WorkSiteService } from '../work-site.service';
 import { QrRequest, QrToken } from './geofence.models';
 import { GeofenceService } from './geofence.service';
 import { QrRotationCardComponent } from './qr-rotation-card.component';
+import { BeaconsCardComponent } from './beacons-card.component';
 import { AppDatePipe } from '../../../../core/i18n/app-date.pipe';
 import { AddressResult, AddressSearchComponent } from '../../../../core/ui/address-search.component';
 import { DEFAULT_MAP_VIEW, PLACE_ZOOM } from '../../../../core/ui/map-inline.component';
@@ -53,6 +54,7 @@ type QrDurationMode = 'minutes' | 'date';
     TranslocoPipe,
     AppDatePipe,
     QrRotationCardComponent,
+    BeaconsCardComponent,
   ],
   styles: [
     `
@@ -124,6 +126,7 @@ type QrDurationMode = 'minutes' | 'date';
 
         @if (workSiteId) {
           <app-qr-rotation-card [workSiteId]="workSiteId" [siteLabel]="siteLabel()" />
+          <app-beacons-card [workSiteId]="workSiteId" [siteLabel]="siteLabel()" />
         }
       </div>
 

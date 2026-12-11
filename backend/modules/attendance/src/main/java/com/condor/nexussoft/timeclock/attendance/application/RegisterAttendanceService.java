@@ -54,6 +54,7 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
     private final CompanyPolicyPort companyPolicy;
     private final ContractPolicyPort contractPolicy;
     private final AttendanceEventPublisherPort events;
+    private final BeaconCheckPort beaconCheck;
     private final Clock clock;
 
     /**
@@ -80,6 +81,7 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
                                      CompanyPolicyPort companyPolicy,
                                      ContractPolicyPort contractPolicy,
                                      AttendanceEventPublisherPort events,
+                                     BeaconCheckPort beaconCheck,
                                      Clock clock,
                                      @Value("${attendance.offline.max-age-hours:72}") long offlineMaxAgeHours,
                                      @Value("${attendance.default-gps-accuracy-max-m:50}")
@@ -99,6 +101,7 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
         this.companyPolicy = companyPolicy;
         this.contractPolicy = contractPolicy;
         this.events = events;
+        this.beaconCheck = beaconCheck;
         this.clock = clock;
         this.offlineMaxAgeHours = offlineMaxAgeHours;
         this.defaultGpsAccuracyMaxM = defaultGpsAccuracyMaxM;
@@ -239,6 +242,15 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
                     reason = RejectionReason.OUT_OF_GEOFENCE;
                 }
             }
+        }
+
+        // 3.3) Beacon Bluetooth (V42): si el centro lo exige, el celular debe haber visto uno de sus
+        //      beacons. Opcional por centro; sin centro no aplica.
+        BeaconCheckPort.Result beacon = beaconCheck.check(tenantId, cmd.workSiteId(), cmd.beacons());
+        if (beacon == BeaconCheckPort.Result.DETECTED) {
+            flags.add("BEACON_DETECTED");
+        } else if (reason == null && beacon == BeaconCheckPort.Result.NOT_DETECTED) {
+            reason = RejectionReason.BEACON_NOT_DETECTED;
         }
 
         // 3.4) Ventana de horario del turno asignado (RN-15, HU-10 CA1). Sin turno vigente no restringe.

@@ -1,6 +1,7 @@
 package com.condor.nexussoft.timeclock.attendance.infrastructure.web;
 
 import com.condor.nexussoft.timeclock.attendance.domain.port.in.EvidenceUseCase;
+import com.condor.nexussoft.timeclock.attendance.domain.port.out.BeaconCheckPort;
 import com.condor.nexussoft.timeclock.attendance.infrastructure.web.dto.EvidenceDtos.EvidenceUploadRequest;
 import com.condor.nexussoft.timeclock.attendance.infrastructure.web.dto.EvidenceDtos.EvidenceUploadResponse;
 import com.condor.nexussoft.timeclock.attendance.infrastructure.web.dto.EvidenceDtos.EvidenceViewResponse;
@@ -26,9 +27,11 @@ import java.util.UUID;
 public class EvidenceController {
 
     private final EvidenceUseCase evidence;
+    private final BeaconCheckPort beaconCheck;
 
-    public EvidenceController(EvidenceUseCase evidence) {
+    public EvidenceController(EvidenceUseCase evidence, BeaconCheckPort beaconCheck) {
         this.evidence = evidence;
+        this.beaconCheck = beaconCheck;
     }
 
     /** Ticket de subida para una evidencia del colaborador autenticado. */
@@ -58,7 +61,9 @@ public class EvidenceController {
     @GetMapping("/site-policy/{workSiteId}")
     @PreAuthorize("hasAuthority('attendance:register')")
     public SitePolicyResponse sitePolicy(@PathVariable UUID workSiteId) {
-        return SitePolicyResponse.from(evidence.sitePolicy(TenantContext.require(), workSiteId));
+        UUID tenantId = TenantContext.require();
+        return SitePolicyResponse.from(evidence.sitePolicy(tenantId, workSiteId),
+                beaconCheck.siteBeacons(tenantId, workSiteId));
     }
 
     private UUID currentUserId() {

@@ -1,11 +1,13 @@
 package com.condor.nexussoft.timeclock.attendance.infrastructure.web.dto;
 
 import com.condor.nexussoft.timeclock.attendance.domain.port.out.EvidenceStoragePort;
+import com.condor.nexussoft.timeclock.attendance.domain.port.out.BeaconCheckPort;
 import com.condor.nexussoft.timeclock.attendance.domain.port.out.WorkSitePolicyPort;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /** DTOs de evidencia fotográfica (RF-18, HU-13). */
@@ -44,10 +46,22 @@ public final class EvidenceDtos {
      * La consume la app para saber si debe exigir foto <b>antes</b> de enviar, en vez de
      * descubrirlo por el rechazo del servidor.
      */
-    public record SitePolicyResponse(boolean requirePhoto, boolean requireBiometric, Integer gpsAccuracyMaxM) {
+    public record SitePolicyResponse(boolean requirePhoto, boolean requireBiometric, Integer gpsAccuracyMaxM,
+                                     boolean requireBeacon, List<BeaconIdDto> beacons) {
 
         public static SitePolicyResponse from(WorkSitePolicyPort.SitePolicy p) {
-            return new SitePolicyResponse(p.requirePhoto(), p.requireBiometric(), p.gpsAccuracyMaxM());
+            return from(p, BeaconCheckPort.SiteBeacons.none());
         }
+
+        /** Con beacons (V42): la app escanea antes de enviar solo si el centro los exige. */
+        public static SitePolicyResponse from(WorkSitePolicyPort.SitePolicy p, BeaconCheckPort.SiteBeacons b) {
+            return new SitePolicyResponse(p.requirePhoto(), p.requireBiometric(), p.gpsAccuracyMaxM(),
+                    b.required(), b.required()
+                            ? b.beacons().stream().map(x -> new BeaconIdDto(x.namespaceId(), x.instanceId())).toList()
+                            : List.of());
+        }
+    }
+
+    public record BeaconIdDto(String namespaceId, String instanceId) {
     }
 }

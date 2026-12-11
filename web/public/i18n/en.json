@@ -214,7 +214,12 @@
     "WORK_SITE_NOT_FOUND": "The work site does not exist or is not active.",
     "EMPLOYEE_INACTIVE": "The employee is not active.",
     "EMPLOYEE_NOT_ENABLED": "The user is not enabled to record attendance.",
-    "EMPLOYEE_NOT_FOUND": "There is no employee with that employee number."
+    "EMPLOYEE_NOT_FOUND": "There is no employee with that employee number.",
+    "BEACONS_EMPTY": "Add at least one beacon before requiring it.",
+    "INVALID_BEACON_ID": "The namespace must have 20 hex characters and the instance 12.",
+    "BEACON_DUPLICATE": "That beacon is already registered at this site.",
+    "BEACON_LIMIT": "The site reached the maximum number of beacons.",
+    "BEACON_LAST_REQUIRED": "The last beacon cannot be removed while the site requires one."
   },
   "companies": {
     "title": "Companies",
@@ -904,7 +909,8 @@
       "SITELESS_NOT_ALLOWED": "The company does not allow clocking in without a work site",
       "INVALID_BREAK_TYPE": "Invalid break type",
       "BREAK_ALREADY_USED": "Break already used today",
-      "BREAK_NOT_ALLOWED_FOR_SHIFT": "Break not allowed for the shift"
+      "BREAK_NOT_ALLOWED_FOR_SHIFT": "Break not allowed for the shift",
+      "BEACON_NOT_DETECTED": "Site beacon not detected"
     }
   },
   "attendanceEvents": {
@@ -1493,5 +1499,27 @@
     "reconnecting": "Offline, retrying…",
     "notFound": "This screen is no longer active",
     "notFoundHint": "Ask your administrator for the current QR screen link."
+  },
+  "beacons": {
+    "title": "Bluetooth beacons",
+    "text": "Optional. Install one or more Eddystone-UID beacons at the site and require the phone to detect one when clocking in. It is one more layer alongside the geofence, QR and selfie.",
+    "require": "Require a beacon to clock in",
+    "requireHint": "Add at least one beacon before requiring it.",
+    "requiredOn": "The site now requires a beacon",
+    "requiredOff": "The site no longer requires a beacon",
+    "namespace": "Namespace (20 hex characters)",
+    "namespaceHint": "Shown in the beacon maker’s app, e.g. EDD1EBEAC04E5DEFA017.",
+    "instance": "Instance (12 hex characters)",
+    "instanceHint": "Identifies each beacon within the namespace.",
+    "label": "Location (optional)",
+    "add": "Add beacon",
+    "added": "Beacon added",
+    "remove": "Remove beacon",
+    "removed": "Beacon removed",
+    "removeTitle": "Remove the beacon from {{site}}?",
+    "removeMessage": "“{{label}}” will no longer be accepted at this site.",
+    "noLabel": "No location",
+    "saveError": "Could not save the beacon settings",
+    "loadError": "Could not load the beacons"
   }
 }

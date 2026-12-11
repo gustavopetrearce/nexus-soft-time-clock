@@ -1,3 +1,5 @@
+import 'beacon_sighting.dart';
+
 /// Operación de registro creada en el dispositivo. Su JSON es el cuerpo de
 /// RegisterAttendanceRequest del backend (idempotente por operationUuid).
 class AttendanceOperation {
@@ -25,6 +27,7 @@ class AttendanceOperation {
     this.evidenceKey,
     this.evidenceHash,
     this.breakTypeId,
+    this.beacons = const [],
   });
 
   final String operationUuid;
@@ -58,6 +61,9 @@ class AttendanceOperation {
   /// Categoría elegida al iniciar un descanso (almuerzo, comida…); el fin la hereda en el servidor.
   final String? breakTypeId;
 
+  /// Beacons Bluetooth vistos al registrar (V42); vacío si el centro no los exige.
+  final List<BeaconSighting> beacons;
+
   Map<String, dynamic> toJson() => {
         'operationUuid': operationUuid,
         if (workSiteId != null) 'workSiteId': workSiteId,
@@ -82,5 +88,6 @@ class AttendanceOperation {
         if (evidenceKey != null) 'evidenceKey': evidenceKey,
         if (evidenceHash != null) 'evidenceHash': evidenceHash,
         if (breakTypeId != null) 'breakTypeId': breakTypeId,
+        if (beacons.isNotEmpty) 'beacons': [for (final b in beacons) b.toJson()],
       };
 }

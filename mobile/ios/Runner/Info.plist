@@ -32,6 +32,8 @@
 	<string>Se accede a la galería para adjuntar evidencia fotográfica del marcaje.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Se usa tu ubicación para validar que el marcaje se realiza dentro del centro de trabajo.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Se usa Bluetooth para detectar el beacon del centro de trabajo cuando el centro lo exige al registrar.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Se usa Face ID para proteger el acceso a la aplicación.</string>
 	<key>UIApplicationSceneManifest</key>

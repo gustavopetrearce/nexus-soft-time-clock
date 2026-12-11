@@ -214,7 +214,12 @@
     "WORK_SITE_NOT_FOUND": "El centro de trabajo no existe o no está activo.",
     "EMPLOYEE_INACTIVE": "El colaborador no está activo.",
     "EMPLOYEE_NOT_ENABLED": "El usuario no está habilitado para registrar asistencia.",
-    "EMPLOYEE_NOT_FOUND": "No hay ningún colaborador con ese número de empleado."
+    "EMPLOYEE_NOT_FOUND": "No hay ningún colaborador con ese número de empleado.",
+    "BEACONS_EMPTY": "Da de alta al menos un beacon antes de exigirlo.",
+    "INVALID_BEACON_ID": "El namespace debe tener 20 caracteres hexadecimales y la instancia 12.",
+    "BEACON_DUPLICATE": "Ese beacon ya está dado de alta en el centro.",
+    "BEACON_LIMIT": "El centro alcanzó el máximo de beacons.",
+    "BEACON_LAST_REQUIRED": "No se puede quitar el último beacon mientras el centro lo exija."
   },
   "companies": {
     "title": "Empresas",
@@ -904,7 +909,8 @@
       "SITELESS_NOT_ALLOWED": "La empresa no permite registrar sin centro de trabajo",
       "INVALID_BREAK_TYPE": "Tipo de descanso no válido",
       "BREAK_ALREADY_USED": "Descanso ya usado hoy",
-      "BREAK_NOT_ALLOWED_FOR_SHIFT": "Descanso no permitido en el turno"
+      "BREAK_NOT_ALLOWED_FOR_SHIFT": "Descanso no permitido en el turno",
+      "BEACON_NOT_DETECTED": "No se detectó el beacon del centro"
     }
   },
   "attendanceEvents": {
@@ -1493,5 +1499,27 @@
     "reconnecting": "Sin conexión, reintentando…",
     "notFound": "Esta pantalla ya no está activa",
     "notFoundHint": "Pide al administrador el enlace actual de la pantalla del QR."
+  },
+  "beacons": {
+    "title": "Beacons Bluetooth",
+    "text": "Opcional. Instala uno o más beacons Eddystone-UID en la sede y exige que el celular detecte alguno al registrar. Es una capa más junto a la geocerca, el QR y la selfie.",
+    "require": "Exigir beacon al registrar",
+    "requireHint": "Da de alta al menos un beacon para poder exigirlo.",
+    "requiredOn": "El centro exige beacon al registrar",
+    "requiredOff": "El centro ya no exige beacon",
+    "namespace": "Namespace (20 caracteres hex)",
+    "namespaceHint": "Lo muestra la app del fabricante del beacon, p. ej. EDD1EBEAC04E5DEFA017.",
+    "instance": "Instancia (12 caracteres hex)",
+    "instanceHint": "Identifica cada beacon dentro del namespace.",
+    "label": "Ubicación (opcional)",
+    "add": "Agregar beacon",
+    "added": "Beacon agregado",
+    "remove": "Quitar beacon",
+    "removed": "Beacon quitado",
+    "removeTitle": "¿Quitar el beacon de {{site}}?",
+    "removeMessage": "«{{label}}» dejará de aceptarse al registrar en este centro.",
+    "noLabel": "Sin ubicación",
+    "saveError": "No se pudo guardar la configuración de beacons",
+    "loadError": "No se pudieron cargar los beacons"
   }
 }
