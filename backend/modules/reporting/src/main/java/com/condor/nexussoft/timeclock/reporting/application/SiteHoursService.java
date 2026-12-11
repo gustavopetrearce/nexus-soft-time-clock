@@ -42,7 +42,8 @@ public class SiteHoursService {
                    e.last_name,
                    ws.name                AS work_center,
                    sum(sf.worked_min)     AS worked_minutes,
-                   sum(sf.overtime_min)   AS overtime_minutes
+                   sum(sf.overtime_min)   AS overtime_minutes,
+                   sum(sf.outside_min)    AS outside_minutes
             FROM segment_final sf
             JOIN emp e         ON e.id = sf.user_id
             JOIN work_sites ws ON ws.id = sf.work_site_id
@@ -78,7 +79,8 @@ public class SiteHoursService {
                     name,
                     rs.getString("work_center"),
                     rs.getDouble("worked_minutes"),
-                    rs.getDouble("overtime_minutes"));
+                    rs.getDouble("overtime_minutes"),
+                    rs.getDouble("outside_minutes"));
         });
     }
 }

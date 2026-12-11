@@ -106,7 +106,8 @@ public class AttendanceSummaryService {
                 SELECT user_id,
                        count(DISTINCT d) AS attended_days,
                        COALESCE(sum(worked_min), 0) AS worked_minutes,
-                       COALESCE(sum(overtime_min), 0) AS overtime_minutes
+                       COALESCE(sum(overtime_min), 0) AS overtime_minutes,
+                       COALESCE(sum(outside_min), 0) AS outside_minutes
                 FROM segment_final
                 GROUP BY user_id
             ),
@@ -184,7 +185,8 @@ public class AttendanceSummaryService {
                    COALESCE(i.unjustified, 0)         AS unjustified,
                    COALESCE(i.retardos, 0)            AS retardos,
                    COALESCE(w.worked_minutes, 0)      AS worked_minutes,
-                   COALESCE(w.overtime_minutes, 0)    AS overtime_minutes
+                   COALESCE(w.overtime_minutes, 0)    AS overtime_minutes,
+                   COALESCE(w.outside_minutes, 0)     AS outside_minutes
             FROM emp e
             LEFT JOIN worked w      ON w.user_id = e.id
             LEFT JOIN inc i         ON i.user_id = e.id
@@ -227,6 +229,7 @@ public class AttendanceSummaryService {
                     rs.getInt("retardos"),
                     rs.getDouble("worked_minutes"),
                     rs.getDouble("overtime_minutes"),
+                    rs.getDouble("outside_minutes"),
                     "ACTIVE".equals(rs.getString("status")));
         });
     }

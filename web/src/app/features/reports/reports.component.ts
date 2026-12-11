@@ -35,7 +35,7 @@ type ExportKind = 'excel' | 'pdf' | 'csv';
 
 const NUMERIC_COLUMNS: readonly NumericColumn[] = [
   'expectedDays', 'attendedDays', 'justifiedAbsences', 'unjustifiedAbsences',
-  'lateArrivals', 'workedHours', 'overtimeHours', 'totalHours', 'compliancePercentage',
+  'lateArrivals', 'workedHours', 'outsideScheduleHours', 'overtimeHours', 'totalHours', 'compliancePercentage',
 ];
 
 /**
@@ -170,6 +170,7 @@ const NUMERIC_COLUMNS: readonly NumericColumn[] = [
                     <th scope="col">{{ 'common.name' | transloco }}</th>
                     <th scope="col">{{ 'reports.project' | transloco }}</th>
                     <th scope="col" class="num">{{ 'reports.field.workedHours' | transloco }}</th>
+                    <th scope="col" class="num">{{ 'reports.field.outsideScheduleHours' | transloco }}</th>
                     <th scope="col" class="num">{{ 'reports.field.overtimeHours' | transloco }}</th>
                     <th scope="col" class="num">{{ 'reports.field.totalHours' | transloco }}</th>
                   </tr>
@@ -184,6 +185,7 @@ const NUMERIC_COLUMNS: readonly NumericColumn[] = [
                         @else { <span class="nx-text-caption">{{ 'reports.noProject' | transloco }}</span> }
                       </td>
                       <td class="num nx-text-numeric">{{ row.workedHours | appNumber }}</td>
+                      <td class="num nx-text-numeric">{{ row.outsideScheduleHours | appNumber }}</td>
                       <td class="num nx-text-numeric">{{ row.overtimeHours | appNumber }}</td>
                       <td class="num nx-text-numeric">{{ row.totalHours | appNumber }}</td>
                     </tr>
@@ -391,6 +393,7 @@ export class ReportsComponent {
         unjustifiedAbsences: rangeGroup(),
         lateArrivals: rangeGroup(),
         workedHours: rangeGroup(),
+        outsideScheduleHours: rangeGroup(),
         overtimeHours: rangeGroup(),
         totalHours: rangeGroup(),
         compliancePercentage: rangeGroup(),

@@ -22,6 +22,8 @@ import { QrRequest, QrToken } from './geofence.models';
 import { GeofenceService } from './geofence.service';
 import { QrRotationCardComponent } from './qr-rotation-card.component';
 import { BeaconsCardComponent } from './beacons-card.component';
+import { OvertimePolicyCardComponent } from '../../overtime/overtime-policy-card.component';
+import { AuthStore } from '../../../../core/auth/auth.store';
 import { AppDatePipe } from '../../../../core/i18n/app-date.pipe';
 import { AddressResult, AddressSearchComponent } from '../../../../core/ui/address-search.component';
 import { DEFAULT_MAP_VIEW, PLACE_ZOOM } from '../../../../core/ui/map-inline.component';
@@ -55,6 +57,7 @@ type QrDurationMode = 'minutes' | 'date';
     AppDatePipe,
     QrRotationCardComponent,
     BeaconsCardComponent,
+    OvertimePolicyCardComponent,
   ],
   styles: [
     `
@@ -127,6 +130,9 @@ type QrDurationMode = 'minutes' | 'date';
         @if (workSiteId) {
           <app-qr-rotation-card [workSiteId]="workSiteId" [siteLabel]="siteLabel()" />
           <app-beacons-card [workSiteId]="workSiteId" [siteLabel]="siteLabel()" />
+          @if (canEditOvertime) {
+            <app-overtime-policy-card [workSiteId]="workSiteId" />
+          }
         }
       </div>
 
@@ -180,6 +186,9 @@ export class GeofenceComponent implements AfterViewInit, OnDestroy {
   private readonly notify = inject(NotificationService);
   private readonly transloco = inject(TranslocoService);
   private readonly dialog = inject(MatDialog);
+
+  /** Las reglas de tiempo extra son política de la empresa (V43): solo con company:settings. */
+  protected readonly canEditOvertime = inject(AuthStore).hasPermission('company:settings');
 
   protected readonly workSiteId = this.route.snapshot.paramMap.get('id') ?? '';
   private map?: L.Map;
