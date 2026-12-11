@@ -102,6 +102,12 @@ public class AttendanceSummaryService {
                   AND (sa.valid_to IS NULL OR sa.valid_to >= :fromDate)
                 ORDER BY sa.user_id, sa.valid_from DESC, sa.id
             ),
+            -- Extra que espera la aprobación del supervisor (V44): aún no se paga.
+            pending_ot AS (
+                SELECT user_id, sum(pending_min) AS pending_minutes
+                FROM journey_overtime
+                GROUP BY user_id
+            ),
             worked AS (
                 SELECT user_id,
                        count(DISTINCT d) AS attended_days,
@@ -186,9 +192,11 @@ public class AttendanceSummaryService {
                    COALESCE(i.retardos, 0)            AS retardos,
                    COALESCE(w.worked_minutes, 0)      AS worked_minutes,
                    COALESCE(w.overtime_minutes, 0)    AS overtime_minutes,
-                   COALESCE(w.outside_minutes, 0)     AS outside_minutes
+                   COALESCE(w.outside_minutes, 0)     AS outside_minutes,
+                   COALESCE(po.pending_minutes, 0)    AS pending_minutes
             FROM emp e
             LEFT JOIN worked w      ON w.user_id = e.id
+            LEFT JOIN pending_ot po ON po.user_id = e.id
             LEFT JOIN inc i         ON i.user_id = e.id
             LEFT JOIN main_site ms  ON ms.user_id = e.id
             LEFT JOIN expected x    ON x.user_id = e.id
@@ -230,6 +238,7 @@ public class AttendanceSummaryService {
                     rs.getDouble("worked_minutes"),
                     rs.getDouble("overtime_minutes"),
                     rs.getDouble("outside_minutes"),
+                    rs.getDouble("pending_minutes"),
                     "ACTIVE".equals(rs.getString("status")));
         });
     }

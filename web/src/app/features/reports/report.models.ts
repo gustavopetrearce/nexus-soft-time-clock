@@ -20,6 +20,8 @@ export interface AttendanceReport {
   compliancePercentage: number;
   /** Tiempo fuera de horario real (V43): lo trabajado de más, antes de las reglas de extra. */
   outsideScheduleHours: number;
+  /** Extra que espera la aprobación del supervisor (V44); no está en {@code overtimeHours}. */
+  pendingOvertimeHours: number;
 }
 
 /** Proyecto para el filtro de los reportes (GET /reports/projects). */
@@ -52,6 +54,7 @@ export type NumericColumn =
   | 'workedHours'
   | 'outsideScheduleHours'
   | 'overtimeHours'
+  | 'pendingOvertimeHours'
   | 'totalHours'
   | 'compliancePercentage';
 
@@ -128,6 +131,7 @@ export function defaultFilters(): ReportFilters {
       workedHours: emptyRange(),
       outsideScheduleHours: emptyRange(),
       overtimeHours: emptyRange(),
+      pendingOvertimeHours: emptyRange(),
       totalHours: emptyRange(),
       compliancePercentage: emptyRange(),
     },

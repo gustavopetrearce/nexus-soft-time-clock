@@ -11,6 +11,7 @@ describe('OvertimePolicyCardComponent · reglas de tiempo extra', () => {
   const off: OvertimePolicy = {
     exitToleranceEnabled: false, exitToleranceMin: 30, roundingEnabled: false, roundingBlockMin: 30,
     ignoreEarlyArrival: false, dailyMinimumEnabled: false, dailyMinimumMin: 30, eligibility: 'ALL', eligible: [],
+    requiresApproval: false,
   };
   const listed: OvertimePolicy = {
     ...off, exitToleranceEnabled: true, eligibility: 'LISTED',

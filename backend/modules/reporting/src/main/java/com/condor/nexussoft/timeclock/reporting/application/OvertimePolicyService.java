@@ -24,7 +24,8 @@ public class OvertimePolicyService {
 
     private static final String SELECT = """
             SELECT id, exit_tolerance_enabled, exit_tolerance_min, rounding_enabled, rounding_block_min,
-                   ignore_early_arrival, daily_minimum_enabled, daily_minimum_min, eligibility
+                   ignore_early_arrival, daily_minimum_enabled, daily_minimum_min, eligibility,
+                   requires_approval
             FROM overtime_policies
             """;
 
@@ -124,7 +125,7 @@ public class OvertimePolicyService {
                         rs.getBoolean("rounding_enabled"), rs.getInt("rounding_block_min"),
                         rs.getBoolean("ignore_early_arrival"),
                         rs.getBoolean("daily_minimum_enabled"), rs.getInt("daily_minimum_min"),
-                        rs.getString("eligibility"), List.of())}, args);
+                        rs.getString("eligibility"), List.of(), rs.getBoolean("requires_approval"))}, args);
         if (rows.isEmpty()) {
             return null;
         }
@@ -132,7 +133,7 @@ public class OvertimePolicyService {
         OvertimePolicy p = (OvertimePolicy) rows.get(0)[1];
         return new OvertimePolicy(p.exitToleranceEnabled(), p.exitToleranceMin(), p.roundingEnabled(),
                 p.roundingBlockMin(), p.ignoreEarlyArrival(), p.dailyMinimumEnabled(), p.dailyMinimumMin(),
-                p.eligibility(), eligible(tenantId, policyId));
+                p.eligibility(), eligible(tenantId, policyId), p.requiresApproval());
     }
 
     private List<OvertimePolicy.Eligible> eligible(UUID tenantId, UUID policyId) {
@@ -176,8 +177,8 @@ public class OvertimePolicyService {
         UUID policyId = jdbc.queryForObject("""
                 INSERT INTO overtime_policies (tenant_id, work_site_id, exit_tolerance_enabled, exit_tolerance_min,
                        rounding_enabled, rounding_block_min, ignore_early_arrival, daily_minimum_enabled,
-                       daily_minimum_min, eligibility)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       daily_minimum_min, eligibility, requires_approval)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT %s DO UPDATE SET
                        exit_tolerance_enabled = EXCLUDED.exit_tolerance_enabled,
                        exit_tolerance_min = EXCLUDED.exit_tolerance_min,
@@ -187,12 +188,13 @@ public class OvertimePolicyService {
                        daily_minimum_enabled = EXCLUDED.daily_minimum_enabled,
                        daily_minimum_min = EXCLUDED.daily_minimum_min,
                        eligibility = EXCLUDED.eligibility,
+                       requires_approval = EXCLUDED.requires_approval,
                        updated_at = now()
                 RETURNING id
                 """.formatted(conflict), UUID.class,
                 tenantId, workSiteId, p.exitToleranceEnabled(), p.exitToleranceMin(), p.roundingEnabled(),
                 p.roundingBlockMin(), p.ignoreEarlyArrival(), p.dailyMinimumEnabled(), p.dailyMinimumMin(),
-                p.eligibility());
+                p.eligibility(), p.requiresApproval());
 
         jdbc.update("DELETE FROM overtime_eligible WHERE policy_id = ?", policyId);
         Set<String> seen = new LinkedHashSet<>();

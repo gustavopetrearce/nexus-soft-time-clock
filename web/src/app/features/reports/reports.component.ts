@@ -35,7 +35,7 @@ type ExportKind = 'excel' | 'pdf' | 'csv';
 
 const NUMERIC_COLUMNS: readonly NumericColumn[] = [
   'expectedDays', 'attendedDays', 'justifiedAbsences', 'unjustifiedAbsences',
-  'lateArrivals', 'workedHours', 'outsideScheduleHours', 'overtimeHours', 'totalHours', 'compliancePercentage',
+  'lateArrivals', 'workedHours', 'outsideScheduleHours', 'overtimeHours', 'pendingOvertimeHours', 'totalHours', 'compliancePercentage',
 ];
 
 /**
@@ -395,6 +395,7 @@ export class ReportsComponent {
         workedHours: rangeGroup(),
         outsideScheduleHours: rangeGroup(),
         overtimeHours: rangeGroup(),
+        pendingOvertimeHours: rangeGroup(),
         totalHours: rangeGroup(),
         compliancePercentage: rangeGroup(),
       }),
