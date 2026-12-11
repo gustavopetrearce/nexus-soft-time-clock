@@ -99,6 +99,10 @@ public class AttendanceRecordJpaEntity {
     @Column(name = "project_id")
     private UUID projectId;
 
+    /** Momento del evento cuando difiere de server_time (V41). */
+    @Column(name = "event_time")
+    private Instant eventTime;
+
     protected AttendanceRecordJpaEntity() {
     }
 
@@ -148,4 +152,8 @@ public class AttendanceRecordJpaEntity {
     public String getRejectionReason() { return rejectionReason; }
     public Instant getServerTime() { return serverTime; }
     public Point getLocation() { return location; }
+
+    public Instant getEventTime() { return eventTime; }
+
+    public void setEventTime(Instant eventTime) { this.eventTime = eventTime; }
 }

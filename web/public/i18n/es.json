@@ -194,6 +194,7 @@
     "INVALID_GPS_ACCURACY": "La precisión del GPS no es suficiente.",
     "INVALID_QR": "El código QR no es válido.",
     "INVALID_QR_EXPIRY": "La vigencia del código QR no es válida.",
+    "INVALID_QR_ROTATION": "La rotación del QR debe estar entre 10 y 300 segundos.",
     "OUT_OF_GEOFENCE": "La ubicación está fuera de la geocerca.",
     "QR_EXPIRED": "El código QR expiró.",
     "SITELESS_ATTENDANCE_DISABLED": "El registro sin centro de trabajo está deshabilitado.",
@@ -1461,5 +1462,36 @@
       "reasonRequired": "Indica el motivo de la anulación.",
       "submit": "Anular sanción"
     }
+  },
+  "qrRotation": {
+    "title": "QR rotativo",
+    "text": "Opcional. El QR cambia solo cada pocos segundos en una pantalla de la sede, así una foto del código no sirve después. Al activarlo, el QR fijo impreso deja de aceptarse en este centro.",
+    "static": "QR fijo",
+    "rotating": "QR rotativo",
+    "every": "Cambia cada",
+    "seconds": "{{n}} segundos",
+    "everyHint": "Entre más corto, más difícil compartir el código.",
+    "save": "Guardar",
+    "enabled": "QR rotativo activado",
+    "disabled": "El centro vuelve al QR fijo",
+    "saveError": "No se pudo guardar la configuración del QR",
+    "loadError": "No se pudo cargar la configuración del QR",
+    "displayUrl": "Abre esta dirección en la tablet o TV de la sede:",
+    "open": "Abrir pantalla",
+    "copy": "Copiar enlace",
+    "copied": "Enlace copiado",
+    "regenerate": "Cambiar enlace",
+    "regenerated": "Enlace nuevo generado; actualiza la pantalla de la sede",
+    "regenerateTitle": "¿Cambiar el enlace de la pantalla de {{site}}?",
+    "regenerateMessage": "La dirección actual dejará de mostrar el QR. Tendrás que abrir la nueva en la pantalla de la sede.",
+    "displayHint": "Cualquiera con este enlace puede ver el QR; compártelo solo con quien instala la pantalla. Si se filtra, cámbialo."
+  },
+  "qrDisplay": {
+    "alt": "Código QR de asistencia de {{site}}",
+    "changesIn": "Cambia en {{n}} s",
+    "loading": "Cargando el código…",
+    "reconnecting": "Sin conexión, reintentando…",
+    "notFound": "Esta pantalla ya no está activa",
+    "notFoundHint": "Pide al administrador el enlace actual de la pantalla del QR."
   }
 }

@@ -194,6 +194,7 @@
     "INVALID_GPS_ACCURACY": "GPS accuracy is not sufficient.",
     "INVALID_QR": "The QR code is not valid.",
     "INVALID_QR_EXPIRY": "The QR code validity period is not valid.",
+    "INVALID_QR_ROTATION": "QR rotation must be between 10 and 300 seconds.",
     "OUT_OF_GEOFENCE": "The location is outside the geofence.",
     "QR_EXPIRED": "The QR code has expired.",
     "SITELESS_ATTENDANCE_DISABLED": "Clocking in without a work site is disabled.",
@@ -1461,5 +1462,36 @@
       "reasonRequired": "Give the reason for voiding.",
       "submit": "Void sanction"
     }
+  },
+  "qrRotation": {
+    "title": "Rotating QR",
+    "text": "Optional. The QR changes every few seconds on a screen at the site, so a photo of the code is useless later. When enabled, the printed fixed QR is no longer accepted at this site.",
+    "static": "Fixed QR",
+    "rotating": "Rotating QR",
+    "every": "Changes every",
+    "seconds": "{{n}} seconds",
+    "everyHint": "The shorter it is, the harder it is to share the code.",
+    "save": "Save",
+    "enabled": "Rotating QR enabled",
+    "disabled": "The site is back to the fixed QR",
+    "saveError": "Could not save the QR settings",
+    "loadError": "Could not load the QR settings",
+    "displayUrl": "Open this address on the site’s tablet or TV:",
+    "open": "Open screen",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "regenerate": "Change link",
+    "regenerated": "New link generated; update the site screen",
+    "regenerateTitle": "Change the screen link for {{site}}?",
+    "regenerateMessage": "The current address will stop showing the QR. You will need to open the new one on the site screen.",
+    "displayHint": "Anyone with this link can see the QR; share it only with whoever sets up the screen. If it leaks, change it."
+  },
+  "qrDisplay": {
+    "alt": "Attendance QR code for {{site}}",
+    "changesIn": "Changes in {{n}} s",
+    "loading": "Loading the code…",
+    "reconnecting": "Offline, retrying…",
+    "notFound": "This screen is no longer active",
+    "notFoundHint": "Ask your administrator for the current QR screen link."
   }
 }

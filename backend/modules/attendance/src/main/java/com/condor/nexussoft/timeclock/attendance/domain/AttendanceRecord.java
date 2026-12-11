@@ -36,6 +36,11 @@ public class AttendanceRecord {
     private final UUID breakTypeId;
     /** Proyecto del contrato del colaborador (RN-67); nulo si no tiene contrato por proyecto. */
     private final UUID projectId;
+    /**
+     * Momento del evento cuando difiere de la recepción (V41): solo con una hora confiable, la de la
+     * ventana firmada de un QR rotativo en un registro sin conexión. Nulo = ocurrió en serverTime.
+     */
+    private final Instant eventTime;
 
     public AttendanceRecord(UUID id, UUID tenantId, Instant serverTime, UUID userId, UUID workSiteId, UUID shiftId,
                             AttendanceEventType eventType, AttendanceStatus status, RejectionReason rejectionReason,
@@ -64,6 +69,17 @@ public class AttendanceRecord {
                             Integer timeSkewSeconds, String qrNonce, UUID operationUuid, String source,
                             boolean biometricVerified, Evidence evidence, String validationsJson,
                             UUID breakTypeId, UUID projectId) {
+        this(id, tenantId, serverTime, userId, workSiteId, shiftId, eventType, status, rejectionReason, gps,
+                distanceToSiteM, deviceId, deviceTime, timeSkewSeconds, qrNonce, operationUuid, source,
+                biometricVerified, evidence, validationsJson, breakTypeId, projectId, null);
+    }
+
+    public AttendanceRecord(UUID id, UUID tenantId, Instant serverTime, UUID userId, UUID workSiteId, UUID shiftId,
+                            AttendanceEventType eventType, AttendanceStatus status, RejectionReason rejectionReason,
+                            GpsFix gps, Double distanceToSiteM, String deviceId, Instant deviceTime,
+                            Integer timeSkewSeconds, String qrNonce, UUID operationUuid, String source,
+                            boolean biometricVerified, Evidence evidence, String validationsJson,
+                            UUID breakTypeId, UUID projectId, Instant eventTime) {
         this.id = id;
         this.tenantId = tenantId;
         this.serverTime = serverTime;
@@ -86,6 +102,7 @@ public class AttendanceRecord {
         this.validationsJson = validationsJson;
         this.breakTypeId = breakTypeId;
         this.projectId = projectId;
+        this.eventTime = eventTime;
     }
 
     public boolean isAccepted() {
@@ -95,6 +112,7 @@ public class AttendanceRecord {
     public UUID id() { return id; }
     public UUID tenantId() { return tenantId; }
     public Instant serverTime() { return serverTime; }
+    public Instant eventTime() { return eventTime; }
     public UUID userId() { return userId; }
     public UUID workSiteId() { return workSiteId; }
     public UUID shiftId() { return shiftId; }

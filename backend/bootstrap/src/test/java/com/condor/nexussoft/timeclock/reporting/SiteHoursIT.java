@@ -192,6 +192,33 @@ class SiteHoursIT extends PostgisIntegrationTest {
         assertThat(desglose()).containsExactly(horasEn("Centro A", 8.0));
     }
 
+    /**
+     * Registro sin conexión respaldado por un QR rotativo (V41): la ENTRADA ocurrió a las 08:00 pero
+     * llegó al servidor a las 11:00. Las horas se cuentan desde que ocurrió, no desde que llegó.
+     */
+    @Test
+    void entradaSinConexion_cuentaDesdeQueOcurrio() {
+        marcaTardia(centroA, "ENTRADA", LUNES, 8, 0, 11, 0);
+        marca(centroA, "SALIDA", null, LUNES, 16, 0);
+
+        assertThat(desglose()).containsExactly(horasEn("Centro A", 8.0));
+    }
+
+    /**
+     * Una salida del domingo que llegó al servidor el lunes pertenece al domingo: el lunes no la
+     * cuenta, aunque su recepción caiga en el rango.
+     */
+    @Test
+    void marcaDeOtroDiaQueLlegoTarde_noCuentaEnElRango() {
+        LocalDate domingo = LUNES.minusDays(1);
+        marca(centroA, "ENTRADA", null, domingo, 18, 0);
+        marcaTardia(centroA, "SALIDA", domingo, 22, 0, 0, 30);  // llegó el lunes 00:30
+        marca(centroA, "ENTRADA", null, LUNES, 9, 0);
+        marca(centroA, "SALIDA", null, LUNES, 17, 0);
+
+        assertThat(desglose()).containsExactly(horasEn("Centro A", 8.0));
+    }
+
     // --- utilidades ------------------------------------------------------------------------
 
     private List<SiteHoursRow> desglose() {
@@ -231,5 +258,26 @@ class SiteHoursIT extends PostgisIntegrationTest {
                 UUID.randomUUID(), tenantId,
                 Timestamp.from(dia.atTime(hora, minuto).toInstant(ZoneOffset.UTC)),
                 userId, site, shiftId, eventType, UUID.randomUUID());
+    }
+
+    /**
+     * Marca que ocurrió a {@code hora:minuto} del {@code dia} y llegó al servidor a
+     * {@code horaLlegada:minutoLlegada} —del mismo día o, si es anterior, del siguiente—.
+     */
+    private void marcaTardia(UUID site, String eventType, LocalDate dia, int hora, int minuto,
+                             int horaLlegada, int minutoLlegada) {
+        java.time.LocalDateTime ocurrio = dia.atTime(hora, minuto);
+        java.time.LocalDateTime llego = dia.atTime(horaLlegada, minutoLlegada);
+        if (llego.isBefore(ocurrio)) {
+            llego = llego.plusDays(1);
+        }
+        jdbc.update("INSERT INTO attendance_records (id, tenant_id, server_time, event_time, user_id, "
+                        + "work_site_id, event_type, status, location, gps_accuracy_m, operation_uuid, source) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, 'ACCEPTED', "
+                        + "ST_SetSRID(ST_MakePoint(-99.1332, 19.4326), 4326)::geography, 10, ?, 'OFFLINE_SYNC')",
+                UUID.randomUUID(), tenantId,
+                Timestamp.from(llego.toInstant(ZoneOffset.UTC)),
+                Timestamp.from(ocurrio.toInstant(ZoneOffset.UTC)),
+                userId, site, eventType, UUID.randomUUID());
     }
 }

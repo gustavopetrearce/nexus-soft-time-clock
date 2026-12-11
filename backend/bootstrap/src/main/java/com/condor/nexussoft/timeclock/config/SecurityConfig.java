@@ -38,6 +38,9 @@ public class SecurityConfig {
                     "/api/v1/auth/logout",
                     "/api/v1/oauth/token",
                     "/api/v1/ping",
+                    // Pantalla del QR rotativo de una sede (V41): no inicia sesión; la protege la
+                    // clave de la URL (QrDisplayController).
+                    "/api/v1/qr-display/*",
                     "/actuator/health/**",
                     "/actuator/info",
                     // /actuator/prometheus NO va aquí: lo protege MetricsSecurityConfig con una

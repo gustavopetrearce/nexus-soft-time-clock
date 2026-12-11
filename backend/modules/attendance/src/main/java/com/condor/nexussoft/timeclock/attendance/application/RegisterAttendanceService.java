@@ -124,28 +124,45 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
         boolean siteless = cmd.workSiteId() == null;
         CompanyPolicyPort.CompanyPolicy company = companyPolicy.find(tenantId);
 
+        // 1) QR firmado + vigencia + coincidencia de tenant/centro (RN-25).
+        QrValidationPort.QrCheck qr = qrValidation.verify(cmd.qrToken());
+
+        // Hora del evento respaldada por el QR (V41). Un QR rotativo lleva firmada la ventana en que
+        // se mostró en la sede, así que en un registro sin conexión es esa ventana —y no el reloj
+        // del celular, que el colaborador puede mover— la que fecha el evento. Nulo si no aplica.
+        Instant qrBackedTime = qrBackedTime(cmd, source, qr, now, flags);
+
         // Momento con el que se contrasta la ventana de turno. Para un lote offline sincronizado
         // horas después, la hora de llegada caería sistemáticamente fuera de ventana (OUT_OF_SCHEDULE
-        // espurio), así que se usa la del dispositivo. Es un dato manipulable, pero se acota al
-        // pasado y en antigüedad, queda marcado con una bandera visible para el supervisor y el
-        // resto de barreras (geocerca, antifraude, device binding) siguen actuando. La hora oficial
-        // del registro sigue siendo la del servidor (RN-11).
-        Instant effectiveTime = effectiveTime(cmd, source, now);
-        if (!effectiveTime.equals(now)) {
+        // espurio). Con QR rotativo se usa la hora que prueba el QR; con QR fijo, la del dispositivo,
+        // que es manipulable: se acota al pasado y en antigüedad, queda marcada con una bandera
+        // visible para el supervisor y el resto de barreras (geocerca, antifraude, device binding)
+        // siguen actuando. La hora oficial de recepción sigue siendo la del servidor (RN-11).
+        Instant effectiveTime = qrBackedTime != null ? qrBackedTime : effectiveTime(cmd, source, now);
+        if (qrBackedTime != null) {
+            flags.add("OFFLINE_QR_TIME_USED");
+        } else if (!effectiveTime.equals(now)) {
             flags.add("OFFLINE_DEVICE_TIME_USED");
         }
 
-        // 1) QR firmado + vigencia + coincidencia de tenant/centro (RN-25).
-        QrValidationPort.QrCheck qr = qrValidation.verify(cmd.qrToken());
         // La comparación de centro es simétrica a propósito: un QR de empresa solo casa con un
         // comando sin centro y uno de centro solo con el suyo. Sin esa simetría bastaría con omitir
-        // el workSiteId frente a un QR de centro para saltarse la geocerca.
-        boolean qrOk = qr.valid() && !qr.expired()
+        // el workSiteId frente a un QR de centro para saltarse la geocerca. Un QR rotativo caducado
+        // sigue valiendo para un registro sin conexión si su ventana lo respalda.
+        boolean qrInTime = qr.valid() || (qr.expired() && qrBackedTime != null);
+        boolean qrOk = qrInTime
                 && tenantId.equals(qr.tenantId()) && Objects.equals(cmd.workSiteId(), qr.workSiteId());
-        if (qr.expired()) {
+        if (qr.expired() && qrBackedTime == null) {
             // Mismo motivo de rechazo, pero distinguible en la traza: es el fallo más probable de un
             // lote offline contra un QR de vigencia corta.
             flags.add("QR_EXPIRED");
+        }
+        // Centro con QR rotativo: el cartel fijo deja de servir, aunque su firma sea buena. Es lo que
+        // hace inútil la foto de un QR impreso.
+        if (qrOk && !siteless && !qr.rotating()
+                && qrValidation.siteRequiresRotatingQr(tenantId, cmd.workSiteId())) {
+            qrOk = false;
+            flags.add("STATIC_QR_NOT_ALLOWED");
         }
         if (!qrOk) {
             reason = RejectionReason.INVALID_QR;
@@ -321,7 +338,7 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
         // prueba de un intento real (útil para incidencias) y hace exacta la regla de huérfanos.
         AttendanceRecord record = buildRecord(recordId, tenantId, userId, cmd, now, status, reason,
                 qrOk ? qr.nonce() : null, distance, flags, lateMinutes, evidence, source, schedule.shiftId(),
-                breakTypeId, contract.projectId());
+                breakTypeId, contract.projectId(), qrBackedTime);
         attendance.save(record);
 
         AttendanceResult result = new AttendanceResult(recordId, status.name(),
@@ -345,7 +362,7 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
                                          Instant now, AttendanceStatus status, RejectionReason reason,
                                          String nonce, Double distance, List<String> flags, int lateMinutes,
                                          Evidence evidence, String source, UUID shiftId, UUID breakTypeId,
-                                         UUID projectId) {
+                                         UUID projectId, Instant eventTime) {
         Instant deviceTime = cmd.deviceTimeEpochMs() == null ? null : Instant.ofEpochMilli(cmd.deviceTimeEpochMs());
         Integer skew = deviceTime == null ? null : (int) (now.getEpochSecond() - deviceTime.getEpochSecond());
         GpsFix gps = new GpsFix(cmd.latitude(), cmd.longitude(), cmd.accuracyM());
@@ -354,7 +371,7 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
                 AttendanceEventType.valueOf(cmd.eventType()), status, reason, gps, distance,
                 cmd.deviceId(), deviceTime, skew, nonce, cmd.operationUuid(),
                 source, cmd.biometricVerified(), evidence,
-                buildValidationsJson(flags, reason, distance, lateMinutes), breakTypeId, projectId);
+                buildValidationsJson(flags, reason, distance, lateMinutes), breakTypeId, projectId, eventTime);
     }
 
     private void publishEvent(AttendanceRecord record, RejectionReason reason, int lateMinutes,
@@ -381,6 +398,30 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
         boolean usable = deviceTime.isBefore(now)
                 && !deviceTime.isBefore(now.minus(offlineMaxAgeHours, ChronoUnit.HOURS));
         return usable ? deviceTime : now;
+    }
+
+    /**
+     * Hora que respalda un QR rotativo en un registro sin conexión, o {@code null} si no aplica (en
+     * línea, QR fijo, firma inválida o QR más antiguo que la antigüedad máxima offline). Si el reloj
+     * del celular cae dentro de la ventana firmada se respeta, que es más preciso; si cae fuera, el
+     * reloj está mal o lo movieron, y manda el inicio de la ventana.
+     */
+    private Instant qrBackedTime(RegisterAttendanceCommand cmd, String source, QrValidationPort.QrCheck qr,
+                                 Instant now, List<String> flags) {
+        if (!"OFFLINE_SYNC".equals(source) || !qr.rotating() || !qr.authentic()) {
+            return null;
+        }
+        Instant from = qr.issuedAt();
+        Instant to = qr.expiresAt();
+        if (from.isAfter(now) || from.isBefore(now.minus(offlineMaxAgeHours, ChronoUnit.HOURS))) {
+            return null;
+        }
+        Instant device = cmd.deviceTimeEpochMs() == null ? null : Instant.ofEpochMilli(cmd.deviceTimeEpochMs());
+        if (device != null && !device.isBefore(from) && !device.isAfter(to)) {
+            return device;
+        }
+        flags.add("DEVICE_TIME_MISMATCH");
+        return from;
     }
 
     private String normalizeSource(String source) {

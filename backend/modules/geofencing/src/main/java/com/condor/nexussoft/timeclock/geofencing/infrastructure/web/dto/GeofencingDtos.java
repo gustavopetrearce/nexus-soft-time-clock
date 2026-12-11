@@ -1,6 +1,7 @@
 package com.condor.nexussoft.timeclock.geofencing.infrastructure.web.dto;
 
 import com.condor.nexussoft.timeclock.geofencing.domain.Geofence;
+import com.condor.nexussoft.timeclock.geofencing.domain.SiteQrPolicy;
 import com.condor.nexussoft.timeclock.geofencing.domain.port.in.GeofencingUseCase;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -42,6 +43,29 @@ public final class GeofencingDtos {
     public record QrResponse(String token, Instant expiresAt) {
         public static QrResponse from(GeofencingUseCase.GeneratedQr qr) {
             return new QrResponse(qr.token(), qr.expiresAt());
+        }
+    }
+
+    /** {@code rotationSeconds} nulo vuelve el centro a QR fijo; si no, entre 10 y 300 segundos. */
+    public record QrPolicyRequest(@Min(10) @Max(300) Integer rotationSeconds) {
+    }
+
+    /**
+     * Política de QR del centro. {@code displayKey} solo se entrega a quien administra el centro: con
+     * ella se arma la URL de la pantalla que muestra el QR vigente.
+     */
+    public record QrPolicyResponse(UUID workSiteId, String mode, Integer rotationSeconds, String displayKey) {
+        public static QrPolicyResponse from(SiteQrPolicy p) {
+            return new QrPolicyResponse(p.workSiteId(), p.isRotating() ? "ROTATING" : "STATIC",
+                    p.rotationSeconds(), p.displayKey());
+        }
+    }
+
+    public record LiveQrResponse(String token, Instant expiresAt, Instant refreshAt, int rotationSeconds,
+                                 UUID workSiteId, String workSiteName, Instant serverTime) {
+        public static LiveQrResponse from(GeofencingUseCase.LiveQr qr, Instant serverTime) {
+            return new LiveQrResponse(qr.token(), qr.expiresAt(), qr.refreshAt(), qr.rotationSeconds(),
+                    qr.workSiteId(), qr.workSiteName(), serverTime);
         }
     }
 }

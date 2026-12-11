@@ -34,7 +34,7 @@ public class AttendancePersistenceAdapter implements AttendanceRepositoryPort {
     public void save(AttendanceRecord r) {
         Evidence e = r.evidence();
         GpsFix gps = r.gps();
-        jpa.save(new AttendanceRecordJpaEntity(
+        AttendanceRecordJpaEntity entity = new AttendanceRecordJpaEntity(
                 r.id(), r.tenantId(), r.serverTime(), r.userId(), r.workSiteId(), r.shiftId(),
                 r.eventType().name(), r.status().name(),
                 r.rejectionReason() == null ? null : r.rejectionReason().name(),
@@ -44,7 +44,9 @@ public class AttendancePersistenceAdapter implements AttendanceRepositoryPort {
                 r.deviceTime(), r.timeSkewSeconds(), r.qrNonce(), r.operationUuid(), r.source(),
                 r.biometricVerified(),
                 e == null ? null : e.bucket(), e == null ? null : e.key(), e == null ? null : e.hash(),
-                r.validationsJson(), r.breakTypeId(), r.projectId()));
+                r.validationsJson(), r.breakTypeId(), r.projectId());
+        entity.setEventTime(r.eventTime());
+        jpa.save(entity);
     }
 
     @Override
