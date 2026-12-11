@@ -1,9 +1,9 @@
 package com.condor.nexussoft.timeclock.reporting.infrastructure.web;
 
 import com.condor.nexussoft.timeclock.platform.tenant.TenantContext;
+import com.condor.nexussoft.timeclock.reporting.application.TenantZone;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,9 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AttendanceEventsController {
 
     private final JdbcTemplate jdbc;
+    private final TenantZone zone;
 
-    public AttendanceEventsController(JdbcTemplate jdbc) {
+    public AttendanceEventsController(JdbcTemplate jdbc, TenantZone zone) {
         this.jdbc = jdbc;
+        this.zone = zone;
     }
 
     /**
@@ -66,14 +68,15 @@ public class AttendanceEventsController {
     public List<AttendanceEventDto> events(
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to) {
-        // Los límites se arman en UTC, así que "hoy" también se toma en UTC: con LocalDate.now() (huso
-        // de la JVM) una JVM en America/Mexico_City entre las 18:00 y las 24:00 dejaba fuera las marcas
-        // que ya caen en el día UTC siguiente.
-        LocalDate todayUtc = LocalDate.now(ZoneOffset.UTC);
-        LocalDate fromD = (from == null || from.isBlank()) ? todayUtc.minusDays(29) : LocalDate.parse(from);
-        LocalDate toD = (to == null || to.isBlank()) ? todayUtc : LocalDate.parse(to);
-        OffsetDateTime fromTs = fromD.atStartOfDay().atOffset(ZoneOffset.UTC);
-        OffsetDateTime toTs = toD.plusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC);
+        // Días locales de la empresa, y "hoy" en esa misma zona: cortar en UTC dejaba las marcas de
+        // después de las 18:00 (en México) en el día siguiente. Sin zona configurada sigue siendo UTC.
+        java.util.UUID tenant = TenantContext.require();
+        java.time.ZoneId tz = zone.of(tenant);
+        LocalDate today = LocalDate.now(tz);
+        LocalDate fromD = (from == null || from.isBlank()) ? today.minusDays(29) : LocalDate.parse(from);
+        LocalDate toD = (to == null || to.isBlank()) ? today : LocalDate.parse(to);
+        OffsetDateTime fromTs = fromD.atStartOfDay(tz).toOffsetDateTime();
+        OffsetDateTime toTs = toD.plusDays(1).atStartOfDay(tz).toOffsetDateTime();
 
         return jdbc.query(
                 """
@@ -133,6 +136,6 @@ public class AttendanceEventsController {
                             rs.getObject("cancelled_at", OffsetDateTime.class),
                             rs.getString("cancelled_by_name"));
                 },
-                TenantContext.require(), fromTs, toTs);
+                tenant, fromTs, toTs);
     }
 }
