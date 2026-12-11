@@ -20,16 +20,51 @@ package com.condor.nexussoft.timeclock.reporting.application;
  * proyecto. Con {@link #ctes(boolean) ctes(true)} solo entran las marcas de un proyecto: así el
  * resumen y el desglose por centro se filtran por proyecto sin repetir la lógica.</p>
  *
- * <p>Requiere los parámetros {@code :tenant}, {@code :fromTs} y {@code :toTsExcl}, y
- * {@code :project} si se filtra por proyecto.</p>
+ * <p><b>Fecha de la jornada y corte del rango.</b> Cada jornada se fecha con el día <b>local</b> de
+ * su ENTRADA, en la zona del horario de su turno, si no la de su centro y si no la de la empresa
+ * (la misma cascada que usa el registro, {@code ShiftZoneAdapter}). Entra al reporte la jornada
+ * cuya ENTRADA cae en {@code [:fromDate, :toDate]} y se cuenta <b>completa</b>, aunque su SALIDA
+ * caiga después del rango: un turno nocturno que empieza el último día del corte suma sus horas
+ * ese día, y su salida del día siguiente no se pierde. Antes el rango se cortaba a medianoche UTC
+ * —las 18:00 en México—: quien salía después de esa hora el último día del corte se quedaba sin
+ * horas ese día.</p>
+ *
+ * <p>Para eso las marcas se leen con un margen alrededor del rango ({@link #LEAD_MARGIN} antes,
+ * {@link #TRAIL_MARGIN} después): alcanza para el desfase de cualquier zona (±14 h) más una
+ * jornada larga. Lo que queda fuera de ese margen es una jornada sin cerrar, que no suma horas.</p>
+ *
+ * <p>Requiere los parámetros {@code :tenant}, {@code :fromDate}, {@code :toDate} y, si se filtra
+ * por proyecto, {@code :project}. Ver {@link #params}.</p>
  */
 final class JourneySegmentsSql {
 
     private JourneySegmentsSql() {
     }
 
+    /** Margen de lectura antes del rango: el desfase máximo de una zona respecto de UTC, redondeado. */
+    static final java.time.Duration LEAD_MARGIN = java.time.Duration.ofDays(1);
+
+    /** Margen de lectura después del rango: desfase de zona más una jornada larga sin partir. */
+    static final java.time.Duration TRAIL_MARGIN = java.time.Duration.ofDays(2);
+
     /** Sin filtro de proyecto. */
     static final String CTES = ctes(false);
+
+    /**
+     * Parámetros comunes a los reportes que anteponen estos CTEs: tenant, fechas del rango y
+     * ventana de lectura de marcas ({@code :fromTs}/{@code :toTsExcl}, ya con los márgenes).
+     */
+    static org.springframework.jdbc.core.namedparam.MapSqlParameterSource params(
+            java.util.UUID tenantId, java.time.LocalDate from, java.time.LocalDate to) {
+        java.time.Instant fromTs = from.atStartOfDay().toInstant(java.time.ZoneOffset.UTC).minus(LEAD_MARGIN);
+        java.time.Instant toTsExcl = to.plusDays(1).atStartOfDay().toInstant(java.time.ZoneOffset.UTC).plus(TRAIL_MARGIN);
+        return new org.springframework.jdbc.core.namedparam.MapSqlParameterSource()
+                .addValue("tenant", tenantId)
+                .addValue("fromDate", from)
+                .addValue("toDate", to)
+                .addValue("fromTs", java.sql.Timestamp.from(fromTs))
+                .addValue("toTsExcl", java.sql.Timestamp.from(toTsExcl));
+    }
 
     /**
      * Sin el {@code WITH} inicial ni la coma final: el llamador encadena sus propios CTEs.
@@ -45,8 +80,9 @@ final class JourneySegmentsSql {
             -- la siguiente). Las marcas anteriores a la primera ENTRADA del rango quedan en 0.
             -- La hora de cada marca es la del evento (V41): la de recepción salvo en un registro sin
             -- conexión respaldado por un QR rotativo, que llega más tarde de cuando ocurrió. Se sigue
-            -- llamando server_time para no tocar el resto de la cadena. El filtro por recepción se
-            -- amplía hasta la antigüedad máxima offline (72 h) para alcanzar esas marcas tardías y
+            -- llamando server_time para no tocar el resto de la cadena. :fromTs/:toTsExcl ya traen
+            -- el margen de lectura alrededor del rango; el filtro por recepción se amplía además
+            -- hasta la antigüedad máxima offline (72 h) para alcanzar esas marcas tardías y
             -- conservar la poda de particiones.
             punch AS (
                 SELECT ar.user_id,
@@ -69,17 +105,44 @@ final class JourneySegmentsSql {
                   AND COALESCE(ar.event_time, ar.server_time) >= :fromTs
                   AND COALESCE(ar.event_time, ar.server_time) < :toTsExcl/*PROJECT*/
             ),
-            journey AS (
+            journey_raw AS (
                 SELECT p.user_id,
                        p.journey_no,
                        min(p.server_time) FILTER (WHERE p.event_type = 'ENTRADA') AS entry_at,
                        max(p.server_time) FILTER (WHERE p.event_type = 'SALIDA')  AS exit_at,
-                       -- El turno lo fija la ENTRADA que abre la jornada (uuid no tiene min/max).
+                       -- El turno y el centro los fija la ENTRADA que abre la jornada (uuid no
+                       -- tiene min/max).
                        (array_agg(p.shift_id ORDER BY p.server_time)
-                           FILTER (WHERE p.event_type = 'ENTRADA'))[1] AS shift_id
+                           FILTER (WHERE p.event_type = 'ENTRADA'))[1] AS shift_id,
+                       (array_agg(p.work_site_id ORDER BY p.server_time)
+                           FILTER (WHERE p.event_type = 'ENTRADA'))[1] AS entry_site_id
                 FROM punch p
                 WHERE p.journey_no > 0
                 GROUP BY p.user_id, p.journey_no
+            ),
+            -- Zonas válidas, leídas una sola vez: una zona mal escrita en un horario, centro o
+            -- empresa se ignora (se pasa a la siguiente de la cascada) en vez de romper el reporte.
+            tz_valid AS MATERIALIZED (
+                SELECT name FROM pg_timezone_names
+            ),
+            -- Día local de la ENTRADA (ver la documentación de la clase) y filtro del rango: solo
+            -- entran las jornadas que empiezan dentro de él, completas.
+            journey AS (
+                SELECT j.user_id, j.journey_no, j.entry_at, j.exit_at, j.shift_id, z.d
+                FROM journey_raw j
+                LEFT JOIN shifts sh    ON sh.id = j.shift_id AND sh.tenant_id = :tenant
+                LEFT JOIN schedules sc ON sc.id = sh.schedule_id AND sc.tenant_id = :tenant
+                LEFT JOIN work_sites ws ON ws.id = j.entry_site_id AND ws.tenant_id = :tenant
+                LEFT JOIN companies c  ON c.id = :tenant
+                CROSS JOIN LATERAL (
+                    SELECT (j.entry_at AT TIME ZONE COALESCE(
+                               (SELECT name FROM tz_valid WHERE name = NULLIF(sc.timezone, '')),
+                               (SELECT name FROM tz_valid WHERE name = NULLIF(ws.timezone, '')),
+                               (SELECT name FROM tz_valid WHERE name = NULLIF(c.timezone, '')),
+                               'UTC'))::date AS d
+                ) z
+                WHERE j.entry_at IS NOT NULL
+                  AND z.d BETWEEN :fromDate AND :toDate
             ),
             -- Jornada neta contratada de cada turno: contra ella se miden las extras.
             shift_net AS (
@@ -103,6 +166,9 @@ final class JourneySegmentsSql {
                                                  ORDER BY p.server_time) AS ended_at
                 FROM punch p
                 WHERE p.journey_no > 0
+                  -- Solo las jornadas del rango: las del margen de lectura no se reportan.
+                  AND EXISTS (SELECT 1 FROM journey j
+                              WHERE j.user_id = p.user_id AND j.journey_no = p.journey_no)
             ),
             -- Solo cuenta el tramo que arranca con el colaborador trabajando —el mismo criterio que
             -- AttendanceSequenceValidator.isWorking—: el que abre INICIO_DESCANSO es el descanso, y
@@ -114,7 +180,7 @@ final class JourneySegmentsSql {
                        s.work_site_id,
                        s.project_id,
                        s.started_at,
-                       (j.entry_at)::date AS d,
+                       j.d,
                        j.shift_id,
                        CASE WHEN s.ended_at IS NOT NULL
                                  AND (s.event_type IN ('ENTRADA', 'FIN_DESCANSO', 'CAMBIO_SITIO')

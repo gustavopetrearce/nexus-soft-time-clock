@@ -4,9 +4,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 
-import java.sql.Timestamp;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -58,11 +56,8 @@ public class ProjectHoursService {
 
     /** {@code projectId} nulo = todos los proyectos y las horas sin proyecto. */
     public List<ProjectHoursRow> byProject(UUID tenantId, LocalDate from, LocalDate to, UUID projectId) {
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("tenant", tenantId)
-                .addValue("project", projectId)
-                .addValue("fromTs", Timestamp.from(from.atStartOfDay().toInstant(ZoneOffset.UTC)))
-                .addValue("toTsExcl", Timestamp.from(to.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC)));
+        MapSqlParameterSource params = JourneySegmentsSql.params(tenantId, from, to)
+                .addValue("project", projectId);
 
         return jdbc.query(projectId != null ? SQL_BY_PROJECT : SQL, params, (rs, i) -> {
             String code = rs.getString("employee_code");

@@ -9,6 +9,7 @@ import com.condor.nexussoft.timeclock.reporting.application.ProjectHoursRow;
 import com.condor.nexussoft.timeclock.reporting.application.ProjectHoursService;
 import com.condor.nexussoft.timeclock.reporting.application.SiteHoursRow;
 import com.condor.nexussoft.timeclock.reporting.application.SiteHoursService;
+import com.condor.nexussoft.timeclock.reporting.application.TenantZone;
 import com.condor.nexussoft.timeclock.reporting.application.ReportRow;
 import com.condor.nexussoft.timeclock.reporting.infrastructure.export.CsvExporter;
 import com.condor.nexussoft.timeclock.reporting.infrastructure.export.ExcelExporter;
@@ -24,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
@@ -42,10 +43,12 @@ public class ReportController {
     private final CsvExporter csv;
     private final ExcelExporter excel;
     private final PdfExporter pdf;
+    private final TenantZone zone;
 
     public ReportController(AttendanceReportService report, AttendanceSummaryService summary,
                             SiteHoursService siteHours, ProjectHoursService projectHours,
-                            CsvExporter csv, ExcelExporter excel, PdfExporter pdf) {
+                            CsvExporter csv, ExcelExporter excel, PdfExporter pdf,
+                            TenantZone zone) {
         this.report = report;
         this.summary = summary;
         this.siteHours = siteHours;
@@ -53,6 +56,7 @@ public class ReportController {
         this.csv = csv;
         this.excel = excel;
         this.pdf = pdf;
+        this.zone = zone;
     }
 
     @GetMapping("/attendance")
@@ -122,11 +126,14 @@ public class ReportController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) UUID projectId) {
 
-        LocalDate toDate = to != null && !to.isBlank() ? LocalDate.parse(to) : LocalDate.now();
+        // Días locales de la empresa: cortar en UTC dejaba las marcas de la tarde en el día siguiente.
+        UUID tenant = TenantContext.require();
+        ZoneId tz = zone.of(tenant);
+        LocalDate toDate = to != null && !to.isBlank() ? LocalDate.parse(to) : LocalDate.now(tz);
         LocalDate fromDate = from != null && !from.isBlank() ? LocalDate.parse(from) : toDate.minusDays(29);
-        Instant fromTs = fromDate.atStartOfDay().toInstant(ZoneOffset.UTC);
-        Instant toTs = toDate.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
-        return report.records(TenantContext.require(), fromTs, toTs, status, projectId);
+        Instant fromTs = fromDate.atStartOfDay(tz).toInstant();
+        Instant toTs = toDate.plusDays(1).atStartOfDay(tz).toInstant();
+        return report.records(tenant, fromTs, toTs, status, projectId);
     }
 
     /**
