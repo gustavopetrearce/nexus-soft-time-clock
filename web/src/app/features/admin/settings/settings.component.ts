@@ -14,6 +14,7 @@ import { PageHeaderComponent } from '../../../core/ui/page-header.component';
 import { CompanyPolicy } from './company-policy.models';
 import { CompanyPolicyService } from './company-policy.service';
 import { CompanyQrCardComponent } from './company-qr-card.component';
+import { OvertimePolicyCardComponent } from '../overtime/overtime-policy-card.component';
 import { VacationPolicy, VacationTier } from './vacation-policy.models';
 import { VacationPolicyService } from './vacation-policy.service';
 
@@ -33,6 +34,7 @@ import { VacationPolicyService } from './vacation-policy.service';
     MatSlideToggleModule,
     PageHeaderComponent,
     CompanyQrCardComponent,
+    OvertimePolicyCardComponent,
     TranslocoPipe,
     AlertComponent,
     LoadingBarComponent,
@@ -113,6 +115,9 @@ import { VacationPolicyService } from './vacation-policy.service';
       @if (savedSitelessEnabled()) {
         <app-company-qr-card />
       }
+
+      <!-- V43: reglas de tiempo extra de la empresa; cada centro puede personalizarlas. -->
+      <app-overtime-policy-card />
     }
 
     <div class="nx-g-8-4">

@@ -219,7 +219,11 @@
     "INVALID_BEACON_ID": "The namespace must have 20 hex characters and the instance 12.",
     "BEACON_DUPLICATE": "That beacon is already registered at this site.",
     "BEACON_LIMIT": "The site reached the maximum number of beacons.",
-    "BEACON_LAST_REQUIRED": "The last beacon cannot be removed while the site requires one."
+    "BEACON_LAST_REQUIRED": "The last beacon cannot be removed while the site requires one.",
+    "INVALID_OVERTIME_POLICY": "Check the overtime rule values.",
+    "OVERTIME_ELIGIBLE_EMPTY": "Add at least one person, site, shift or project, or choose \"No one\".",
+    "OVERTIME_ELIGIBLE_INVALID": "One of the items on the list no longer exists.",
+    "OVERTIME_ELIGIBLE_LIMIT": "The list allows at most 500 items."
   },
   "companies": {
     "title": "Companies",
@@ -984,7 +988,8 @@
       "overtimeHours": "Overtime hours",
       "totalHours": "Total hours",
       "compliancePercentage": "% Compliance",
-      "employeeNumber": "Employee no."
+      "employeeNumber": "Employee no.",
+      "outsideScheduleHours": "Hours outside schedule"
     },
     "col": {
       "employeeNumber": "Employee no.",
@@ -999,7 +1004,8 @@
       "overtimeHours": "Overtime",
       "totalHours": "Total hrs",
       "active": "Status",
-      "compliancePercentage": "% Compl."
+      "compliancePercentage": "% Compl.",
+      "outsideScheduleHours": "Outside sched."
     },
     "hint": {
       "employeeNumber": "Employee code",
@@ -1010,7 +1016,8 @@
       "workedHours": "Regular hours worked",
       "overtimeHours": "Overtime hours worked",
       "totalHours": "Worked + overtime",
-      "compliancePercentage": "Compliance vs. expected days"
+      "compliancePercentage": "Compliance vs. expected days",
+      "outsideScheduleHours": "Time worked beyond the shift, before applying the overtime rules"
     },
     "tip": {
       "noJustified": "No excused absences",
@@ -1521,5 +1528,50 @@
     "noLabel": "No location",
     "saveError": "Could not save the beacon settings",
     "loadError": "Could not load the beacons"
+  },
+  "overtime": {
+    "title": "Overtime rules",
+    "text": "Define what counts as overtime across the company. Each rule is turned on separately; with all of them off, any minute worked beyond the shift counts as overtime. Reports always show the actual time outside the schedule as well.",
+    "siteText": "Overtime rules for this site. Unless you customize them, it uses the company rules.",
+    "inherited": "This site uses the company overtime rules.",
+    "customize": "Customize for this site",
+    "ownRules": "This site has its own rules",
+    "useCompany": "Use the company rules",
+    "inheritedNow": "The site uses the company rules again",
+    "exitTolerance": "Clock-out tolerance",
+    "exitToleranceText": "The first minutes of overtime each day are discounted: staying a few minutes late does not count.",
+    "rounding": "Round in blocks",
+    "roundingText": "Overtime counts in whole blocks, rounding down (with 30-min blocks, 50 min count as 30).",
+    "block": "Block",
+    "blockOption": "{{n}} min",
+    "earlyArrival": "Do not count early arrival",
+    "earlyArrivalText": "Arriving before the shift starts does not generate overtime: clocking in at 8:30 for a 9:00 shift counts from 9:00.",
+    "dailyMinimum": "Daily minimum",
+    "dailyMinimumText": "If the day's overtime does not reach this minimum, it does not count.",
+    "minutes": "Minutes",
+    "who": "Who earns overtime?",
+    "eligibility": {
+      "ALL": "Everyone",
+      "LISTED": "Authorized only",
+      "NONE": "No one"
+    },
+    "eligibilityText": {
+      "ALL": "Everyone earns overtime.",
+      "LISTED": "Only the people on the list, or those working at the sites, shifts or projects on the list.",
+      "NONE": "No one earns overtime. Time outside the schedule is still shown in reports."
+    },
+    "kind": {
+      "USER": "Person",
+      "WORK_SITE": "Site",
+      "SHIFT": "Shift",
+      "PROJECT": "Project"
+    },
+    "addKind": "Add",
+    "search": "Search by name",
+    "emptyList": "No one is on the list yet.",
+    "remove": "Remove from the list",
+    "saved": "Overtime rules saved",
+    "saveError": "The overtime rules could not be saved",
+    "loadError": "The overtime rules could not be loaded"
   }
 }

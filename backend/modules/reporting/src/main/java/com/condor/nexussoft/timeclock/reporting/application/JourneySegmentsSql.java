@@ -115,7 +115,9 @@ final class JourneySegmentsSql {
                        (array_agg(p.shift_id ORDER BY p.server_time)
                            FILTER (WHERE p.event_type = 'ENTRADA'))[1] AS shift_id,
                        (array_agg(p.work_site_id ORDER BY p.server_time)
-                           FILTER (WHERE p.event_type = 'ENTRADA'))[1] AS entry_site_id
+                           FILTER (WHERE p.event_type = 'ENTRADA'))[1] AS entry_site_id,
+                       (array_agg(p.project_id ORDER BY p.server_time)
+                           FILTER (WHERE p.event_type = 'ENTRADA'))[1] AS entry_project_id
                 FROM punch p
                 WHERE p.journey_no > 0
                 GROUP BY p.user_id, p.journey_no
@@ -128,18 +130,25 @@ final class JourneySegmentsSql {
             -- Día local de la ENTRADA (ver la documentación de la clase) y filtro del rango: solo
             -- entran las jornadas que empiezan dentro de él, completas.
             journey AS (
-                SELECT j.user_id, j.journey_no, j.entry_at, j.exit_at, j.shift_id, z.d
+                SELECT j.user_id, j.journey_no, j.entry_at, j.exit_at, j.shift_id, z.d,
+                       j.entry_site_id, j.entry_project_id,
+                       -- Inicio programado del turno ese día local, para no contar la llegada
+                       -- anticipada como extra (V43). Nulo sin turno.
+                       ((z.d + sh.start_time) AT TIME ZONE z.tz) AS shift_start_at
                 FROM journey_raw j
                 LEFT JOIN shifts sh    ON sh.id = j.shift_id AND sh.tenant_id = :tenant
                 LEFT JOIN schedules sc ON sc.id = sh.schedule_id AND sc.tenant_id = :tenant
                 LEFT JOIN work_sites ws ON ws.id = j.entry_site_id AND ws.tenant_id = :tenant
                 LEFT JOIN companies c  ON c.id = :tenant
                 CROSS JOIN LATERAL (
-                    SELECT (j.entry_at AT TIME ZONE COALESCE(
+                    SELECT COALESCE(
                                (SELECT name FROM tz_valid WHERE name = NULLIF(sc.timezone, '')),
                                (SELECT name FROM tz_valid WHERE name = NULLIF(ws.timezone, '')),
                                (SELECT name FROM tz_valid WHERE name = NULLIF(c.timezone, '')),
-                               'UTC'))::date AS d
+                               'UTC') AS tz
+                ) zt
+                CROSS JOIN LATERAL (
+                    SELECT zt.tz, (j.entry_at AT TIME ZONE zt.tz)::date AS d
                 ) z
                 WHERE j.entry_at IS NOT NULL
                   AND z.d BETWEEN :fromDate AND :toDate
@@ -191,14 +200,71 @@ final class JourneySegmentsSql {
                 FROM segment s
                 JOIN journey j ON j.user_id = s.user_id AND j.journey_no = s.journey_no
             ),
-            journey_overtime AS (
+            journey_worked AS (
                 SELECT sw.user_id,
                        sw.journey_no,
-                       CASE WHEN max(sn.net_minutes) IS NULL THEN 0
-                            ELSE GREATEST(0, sum(sw.worked_min) - max(sn.net_minutes)) END AS overtime_min
+                       sum(sw.worked_min) AS worked_min,
+                       max(sn.net_minutes) AS net_min
                 FROM segment_work sw
                 LEFT JOIN shift_net sn ON sn.id = sw.shift_id
                 GROUP BY sw.user_id, sw.journey_no
+            ),
+            -- Reglas de tiempo extra (V43): la política del centro de la ENTRADA si tiene una propia,
+            -- si no la de la empresa; sin ninguna, todo apagado y todos elegibles (el cálculo previo).
+            -- outside_min es el tiempo fuera de horario real, que se conserva para auditoría;
+            -- overtime_min es el extra pagable, tras las reglas y la elegibilidad, en este orden:
+            -- llegada anticipada → tolerancia de salida → mínimo diario → redondeo hacia abajo.
+            journey_overtime AS (
+                SELECT jw.user_id,
+                       jw.journey_no,
+                       COALESCE(GREATEST(0, jw.worked_min - jw.net_min), 0) AS outside_min,
+                       CASE WHEN jw.net_min IS NULL OR NOT el.eligible THEN 0
+                            WHEN pol.rounding_enabled
+                                 THEN floor(r3.v / pol.rounding_block_min) * pol.rounding_block_min
+                            ELSE r3.v END AS overtime_min
+                FROM journey_worked jw
+                JOIN journey j ON j.user_id = jw.user_id AND j.journey_no = jw.journey_no
+                LEFT JOIN LATERAL (
+                    SELECT op.*
+                    FROM overtime_policies op
+                    WHERE op.tenant_id = :tenant
+                      AND (op.work_site_id = j.entry_site_id OR op.work_site_id IS NULL)
+                    ORDER BY (op.work_site_id IS NULL)
+                    LIMIT 1
+                ) pol ON true
+                -- Minutos de llegada anticipada: antes del inicio programado, acotados a 6 h para no
+                -- confundir con el turno de otro día una entrada muy tardía.
+                CROSS JOIN LATERAL (
+                    SELECT CASE WHEN COALESCE(pol.ignore_early_arrival, false)
+                                     AND j.shift_start_at > j.entry_at
+                                     AND j.shift_start_at - j.entry_at <= INTERVAL '6 hours'
+                                THEN EXTRACT(EPOCH FROM (j.shift_start_at - j.entry_at)) / 60.0
+                                ELSE 0 END AS early_min
+                ) ea
+                CROSS JOIN LATERAL (
+                    SELECT GREATEST(0, jw.worked_min - ea.early_min - jw.net_min) AS v
+                ) r1
+                CROSS JOIN LATERAL (
+                    SELECT CASE WHEN COALESCE(pol.exit_tolerance_enabled, false)
+                                THEN GREATEST(0, r1.v - pol.exit_tolerance_min) ELSE r1.v END AS v
+                ) r2
+                CROSS JOIN LATERAL (
+                    SELECT CASE WHEN COALESCE(pol.daily_minimum_enabled, false) AND r2.v < pol.daily_minimum_min
+                                THEN 0 ELSE r2.v END AS v
+                ) r3
+                CROSS JOIN LATERAL (
+                    SELECT CASE COALESCE(pol.eligibility, 'ALL')
+                               WHEN 'ALL' THEN true
+                               WHEN 'NONE' THEN false
+                               ELSE EXISTS (
+                                   SELECT 1 FROM overtime_eligible oe
+                                   WHERE oe.policy_id = pol.id
+                                     AND ((oe.kind = 'USER' AND oe.ref_id = j.user_id)
+                                       OR (oe.kind = 'WORK_SITE' AND oe.ref_id = j.entry_site_id)
+                                       OR (oe.kind = 'SHIFT' AND oe.ref_id = j.shift_id)
+                                       OR (oe.kind = 'PROJECT' AND oe.ref_id = j.entry_project_id)))
+                           END AS eligible
+                ) el
             ),
             -- Minutos trabajados acumulados desde el FINAL de la jornada: sirve para saber qué parte
             -- de cada tramo cae dentro de los últimos minutos, que son los que son extra.
@@ -215,7 +281,9 @@ final class JourneySegmentsSql {
             segment_final AS (
                 SELECT st.user_id, st.work_site_id, st.project_id, st.started_at, st.d, st.worked_min,
                        GREATEST(0, LEAST(st.tail_min, COALESCE(jo.overtime_min, 0))
-                                   - (st.tail_min - st.worked_min)) AS overtime_min
+                                   - (st.tail_min - st.worked_min)) AS overtime_min,
+                       GREATEST(0, LEAST(st.tail_min, COALESCE(jo.outside_min, 0))
+                                   - (st.tail_min - st.worked_min)) AS outside_min
                 FROM segment_tail st
                 LEFT JOIN journey_overtime jo
                        ON jo.user_id = st.user_id AND jo.journey_no = st.journey_no

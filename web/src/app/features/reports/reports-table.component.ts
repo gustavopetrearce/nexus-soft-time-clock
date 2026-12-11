@@ -35,6 +35,7 @@ const COLUMNS: readonly ColumnDef[] = [
   { key: 'unjustifiedAbsences', label: 'reports.col.unjustifiedAbsences', hint: 'reports.hint.unjustifiedAbsences', numeric: true, filter: 'number', ctrl: 'unjustifiedAbsences' },
   { key: 'lateArrivals', label: 'reports.col.lateArrivals', numeric: true, filter: 'number', ctrl: 'lateArrivals' },
   { key: 'workedHours', label: 'reports.col.workedHours', hint: 'reports.hint.workedHours', numeric: true, filter: 'number', ctrl: 'workedHours' },
+  { key: 'outsideScheduleHours', label: 'reports.col.outsideScheduleHours', hint: 'reports.hint.outsideScheduleHours', numeric: true, filter: 'number', ctrl: 'outsideScheduleHours' },
   { key: 'overtimeHours', label: 'reports.col.overtimeHours', hint: 'reports.hint.overtimeHours', numeric: true, filter: 'number', ctrl: 'overtimeHours' },
   { key: 'totalHours', label: 'reports.col.totalHours', hint: 'reports.hint.totalHours', numeric: true, filter: 'number', ctrl: 'totalHours' },
   { key: 'active', label: 'reports.col.active', numeric: false, filter: 'status' },
@@ -133,6 +134,7 @@ const COLUMNS: readonly ColumnDef[] = [
                   </span>
                 </td>
                 <td class="num nx-text-numeric">{{ row.workedHours | appNumber: 1 }}</td>
+                <td class="num nx-text-numeric">{{ row.outsideScheduleHours | appNumber: 1 }}</td>
                 <td class="num nx-text-numeric">{{ row.overtimeHours | appNumber: 1 }}</td>
                 <td class="num nx-text-numeric"><b>{{ row.totalHours | appNumber: 1 }}</b></td>
                 <td>

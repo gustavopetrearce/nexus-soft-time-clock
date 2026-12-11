@@ -17,7 +17,20 @@ public record AttendanceSummaryRow(
         double overtimeHours,
         double totalHours,
         boolean active,
-        double compliancePercentage) {
+        double compliancePercentage,
+        /** Tiempo fuera de horario real (V43): lo trabajado de más, antes de las reglas de extra. */
+        double outsideScheduleHours) {
+
+    /** Sin reglas de extra el tiempo fuera de horario coincide con el extra. */
+    public AttendanceSummaryRow(String employeeNumber, String employeeName, String workCenter,
+                                int expectedDays, int attendedDays, int justifiedAbsences,
+                                int unjustifiedAbsences, int lateArrivals, double workedHours,
+                                double overtimeHours, double totalHours, boolean active,
+                                double compliancePercentage) {
+        this(employeeNumber, employeeName, workCenter, expectedDays, attendedDays, justifiedAbsences,
+                unjustifiedAbsences, lateArrivals, workedHours, overtimeHours, totalHours, active,
+                compliancePercentage, overtimeHours);
+    }
 
     /**
      * Construye la fila a partir de los agregados crudos (minutos), derivando horas totales y
@@ -35,6 +48,24 @@ public record AttendanceSummaryRow(
             double workedMinutes,
             double overtimeMinutes,
             boolean active) {
+        return of(employeeNumber, employeeName, workCenter, expectedDays, attendedDays, justifiedAbsences,
+                unjustifiedAbsences, lateArrivals, workedMinutes, overtimeMinutes, overtimeMinutes, active);
+    }
+
+    /** Con el tiempo fuera de horario real ({@code outsideMinutes}) además del extra pagable. */
+    public static AttendanceSummaryRow of(
+            String employeeNumber,
+            String employeeName,
+            String workCenter,
+            int expectedDays,
+            int attendedDays,
+            int justifiedAbsences,
+            int unjustifiedAbsences,
+            int lateArrivals,
+            double workedMinutes,
+            double overtimeMinutes,
+            double outsideMinutes,
+            boolean active) {
 
         double workedHours = round1(workedMinutes / 60.0);
         double overtimeHours = round1(overtimeMinutes / 60.0);
@@ -44,7 +75,7 @@ public record AttendanceSummaryRow(
         return new AttendanceSummaryRow(
                 employeeNumber, employeeName, workCenter,
                 expectedDays, attendedDays, justifiedAbsences, unjustifiedAbsences, lateArrivals,
-                workedHours, overtimeHours, totalHours, active, compliance);
+                workedHours, overtimeHours, totalHours, active, compliance, round1(outsideMinutes / 60.0));
     }
 
     private static double round1(double value) {

@@ -37,7 +37,8 @@ public class ProjectHoursService {
                    pr.code                AS project_code,
                    pr.name                AS project_name,
                    sum(sf.worked_min)     AS worked_minutes,
-                   sum(sf.overtime_min)   AS overtime_minutes
+                   sum(sf.overtime_min)   AS overtime_minutes,
+                   sum(sf.outside_min)    AS outside_minutes
             FROM segment_final sf
             JOIN emp e            ON e.id = sf.user_id
             LEFT JOIN projects pr ON pr.id = sf.project_id
@@ -68,7 +69,8 @@ public class ProjectHoursService {
                     rs.getString("project_code"),
                     rs.getString("project_name"),
                     rs.getDouble("worked_minutes"),
-                    rs.getDouble("overtime_minutes"));
+                    rs.getDouble("overtime_minutes"),
+                    rs.getDouble("outside_minutes"));
         });
     }
 

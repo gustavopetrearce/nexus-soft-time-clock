@@ -18,6 +18,8 @@ export interface AttendanceReport {
   totalHours: number;
   active: boolean;
   compliancePercentage: number;
+  /** Tiempo fuera de horario real (V43): lo trabajado de más, antes de las reglas de extra. */
+  outsideScheduleHours: number;
 }
 
 /** Proyecto para el filtro de los reportes (GET /reports/projects). */
@@ -37,6 +39,7 @@ export interface ProjectHours {
   workedHours: number;
   overtimeHours: number;
   totalHours: number;
+  outsideScheduleHours: number;
 }
 
 /** Columnas ordenables/filtrables numéricas (para rangos min/max). */
@@ -47,6 +50,7 @@ export type NumericColumn =
   | 'unjustifiedAbsences'
   | 'lateArrivals'
   | 'workedHours'
+  | 'outsideScheduleHours'
   | 'overtimeHours'
   | 'totalHours'
   | 'compliancePercentage';
@@ -122,6 +126,7 @@ export function defaultFilters(): ReportFilters {
       unjustifiedAbsences: emptyRange(),
       lateArrivals: emptyRange(),
       workedHours: emptyRange(),
+      outsideScheduleHours: emptyRange(),
       overtimeHours: emptyRange(),
       totalHours: emptyRange(),
       compliancePercentage: emptyRange(),
