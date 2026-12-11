@@ -2,6 +2,7 @@ package com.condor.nexussoft.timeclock.geofencing.application;
 
 import com.condor.nexussoft.timeclock.geofencing.domain.port.out.GeofenceRepositoryPort;
 import com.condor.nexussoft.timeclock.geofencing.domain.port.out.QrTokenSignerPort;
+import com.condor.nexussoft.timeclock.geofencing.domain.port.out.SiteQrPolicyRepositoryPort;
 import com.condor.nexussoft.timeclock.geofencing.domain.port.out.SiteQrTokenRepositoryPort;
 import com.condor.nexussoft.timeclock.geofencing.domain.port.out.WorkSiteDirectoryPort;
 import com.condor.nexussoft.timeclock.shared.domain.ResourceNotFoundException;
@@ -29,6 +30,7 @@ class GeofencingServiceTenantTest {
     @Mock private SiteQrTokenRepositoryPort qrTokens;
     @Mock private QrTokenSignerPort signer;
     @Mock private WorkSiteDirectoryPort workSites;
+    @Mock private SiteQrPolicyRepositoryPort qrPolicies;
 
     private GeofencingService service;
 
@@ -37,7 +39,8 @@ class GeofencingServiceTenantTest {
 
     @BeforeEach
     void setUp() {
-        service = new GeofencingService(geofences, qrTokens, signer, workSites, Clock.systemUTC(), 120, 366);
+        service = new GeofencingService(geofences, qrTokens, signer, workSites, qrPolicies, Clock.systemUTC(),
+                120, 366);
         when(workSites.belongsToTenant(tenant, foreignSite)).thenReturn(false);
     }
 

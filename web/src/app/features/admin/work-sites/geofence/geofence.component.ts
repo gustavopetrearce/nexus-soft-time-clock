@@ -20,6 +20,7 @@ import { PageHeaderComponent } from '../../../../core/ui/page-header.component';
 import { WorkSiteService } from '../work-site.service';
 import { QrRequest, QrToken } from './geofence.models';
 import { GeofenceService } from './geofence.service';
+import { QrRotationCardComponent } from './qr-rotation-card.component';
 import { AppDatePipe } from '../../../../core/i18n/app-date.pipe';
 import { AddressResult, AddressSearchComponent } from '../../../../core/ui/address-search.component';
 import { DEFAULT_MAP_VIEW, PLACE_ZOOM } from '../../../../core/ui/map-inline.component';
@@ -51,6 +52,7 @@ type QrDurationMode = 'minutes' | 'date';
     PageHeaderComponent,
     TranslocoPipe,
     AppDatePipe,
+    QrRotationCardComponent,
   ],
   styles: [
     `
@@ -119,6 +121,10 @@ type QrDurationMode = 'minutes' | 'date';
             }
           </form>
         </section>
+
+        @if (workSiteId) {
+          <app-qr-rotation-card [workSiteId]="workSiteId" [siteLabel]="siteLabel()" />
+        }
       </div>
 
       <section class="nx-panel" [attr.aria-label]="'geofence.preview' | transloco">
@@ -172,7 +178,7 @@ export class GeofenceComponent implements AfterViewInit, OnDestroy {
   private readonly transloco = inject(TranslocoService);
   private readonly dialog = inject(MatDialog);
 
-  private readonly workSiteId = this.route.snapshot.paramMap.get('id') ?? '';
+  protected readonly workSiteId = this.route.snapshot.paramMap.get('id') ?? '';
   private map?: L.Map;
   private centerMarker?: L.CircleMarker;
   private radiusCircle?: L.Circle;

@@ -4,6 +4,7 @@ import com.condor.nexussoft.timeclock.geofencing.domain.port.out.WorkSiteDirecto
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.util.Optional;
 import java.util.UUID;
 
 /** Consulta directa a {@code work_sites} (mismo precedente que {@link SitelessAttendancePolicyAdapter}). */
@@ -24,5 +25,11 @@ public class WorkSiteDirectoryAdapter implements WorkSiteDirectoryPort {
         Integer n = jdbc.queryForObject(
                 "SELECT count(*) FROM work_sites WHERE id = ? AND tenant_id = ?", Integer.class, workSiteId, tenantId);
         return n != null && n > 0;
+    }
+
+    @Override
+    public Optional<String> name(UUID tenantId, UUID workSiteId) {
+        return jdbc.queryForList("SELECT name FROM work_sites WHERE id = ? AND tenant_id = ?",
+                String.class, workSiteId, tenantId).stream().findFirst();
     }
 }

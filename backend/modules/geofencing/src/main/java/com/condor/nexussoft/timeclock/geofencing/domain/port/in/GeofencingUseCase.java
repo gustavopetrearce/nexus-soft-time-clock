@@ -2,6 +2,7 @@ package com.condor.nexussoft.timeclock.geofencing.domain.port.in;
 
 import com.condor.nexussoft.timeclock.geofencing.domain.Geofence;
 import com.condor.nexussoft.timeclock.geofencing.domain.QrPayload;
+import com.condor.nexussoft.timeclock.geofencing.domain.SiteQrPolicy;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -12,6 +13,15 @@ public interface GeofencingUseCase {
 
     /** QR generado devuelto al administrador: cadena firmada + vigencia. */
     record GeneratedQr(String token, Instant expiresAt) {
+    }
+
+    /**
+     * QR vigente de una pantalla rotativa: el token, hasta cuándo se acepta y cuándo la pantalla debe
+     * pedir el siguiente. {@code expiresAt} deja una rotación de gracia para quien escanea justo antes
+     * del cambio.
+     */
+    record LiveQr(String token, Instant expiresAt, Instant refreshAt, int rotationSeconds,
+                  UUID workSiteId, String workSiteName) {
     }
 
     Geofence upsertGeofence(UUID tenantId, UUID workSiteId, double latitude, double longitude, double radiusM);
@@ -44,4 +54,28 @@ public interface GeofencingUseCase {
 
     /** Verifica firma y vigencia del QR; el consumo del nonce (anti-replay) ocurre al registrar (BC-06). */
     QrPayload verifyQr(String token);
+
+    /** Política de QR del centro; un centro sin configurar usa QR fijo. */
+    SiteQrPolicy getQrPolicy(UUID tenantId, UUID workSiteId);
+
+    /**
+     * Activa ({@code rotationSeconds} entre 10 y 300) o desactiva ({@code null}) el QR rotativo del
+     * centro. Al activarlo por primera vez se genera la clave de la pantalla.
+     */
+    SiteQrPolicy updateQrPolicy(UUID tenantId, UUID workSiteId, Integer rotationSeconds);
+
+    /** Nueva clave de pantalla: la URL anterior deja de mostrar el QR. */
+    SiteQrPolicy regenerateDisplayKey(UUID tenantId, UUID workSiteId);
+
+    /** QR vigente para la pantalla identificada por su clave. 404 si la clave no existe o el centro no rota. */
+    LiveQr liveQr(String displayKey);
+
+    /** ¿El centro exige QR rotativo? Sin centro (QR de empresa) siempre es {@code false}. */
+    boolean requiresRotatingQr(UUID tenantId, UUID workSiteId);
+
+    /**
+     * Comprueba solo la firma y devuelve el contenido, sin mirar la vigencia. Lo usa el registro
+     * sin conexión, que contrasta la vigencia de un QR rotativo con su propia ventana firmada.
+     */
+    Optional<QrPayload> decodeQr(String token);
 }

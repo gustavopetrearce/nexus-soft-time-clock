@@ -15,6 +15,11 @@ export const routes: Routes = [
     path: 'login',
     loadComponent: () => import('./features/auth/login.component').then((m) => m.LoginComponent),
   },
+  // Pantalla pública del QR rotativo de una sede (V41): la abre una tablet o TV sin iniciar sesión.
+  {
+    path: 'qr-display/:key',
+    loadComponent: () => import('./features/qr-display/qr-display.component').then((m) => m.QrDisplayComponent),
+  },
   {
     path: '',
     canActivate: [authGuard],

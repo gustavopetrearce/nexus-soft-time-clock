@@ -42,6 +42,21 @@ public class GeofencingController {
         return QrResponse.from(geofencing.generateQr(tenant(), workSiteId, ttlMinutes, expiresAt));
     }
 
+    @GetMapping("/qr-policy")
+    public QrPolicyResponse getQrPolicy(@PathVariable UUID workSiteId) {
+        return QrPolicyResponse.from(geofencing.getQrPolicy(tenant(), workSiteId));
+    }
+
+    @PutMapping("/qr-policy")
+    public QrPolicyResponse updateQrPolicy(@PathVariable UUID workSiteId, @Valid @RequestBody QrPolicyRequest r) {
+        return QrPolicyResponse.from(geofencing.updateQrPolicy(tenant(), workSiteId, r.rotationSeconds()));
+    }
+
+    @PostMapping("/qr-policy/display-key")
+    public QrPolicyResponse regenerateDisplayKey(@PathVariable UUID workSiteId) {
+        return QrPolicyResponse.from(geofencing.regenerateDisplayKey(tenant(), workSiteId));
+    }
+
     private UUID tenant() {
         return TenantContext.require();
     }

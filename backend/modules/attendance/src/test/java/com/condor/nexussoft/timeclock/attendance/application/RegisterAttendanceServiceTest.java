@@ -1086,4 +1086,109 @@ class RegisterAttendanceServiceTest {
 
         assertThat(savedRecord().workSiteId()).isNull();
     }
+
+    // --- QR rotativo (V41) ---
+
+    /** QR rotativo con ventana firmada [from, from + 60 s), ya caducado a la hora del servidor. */
+    private QrValidationPort.QrCheck expiredRotatingQr(Instant from) {
+        return new QrValidationPort.QrCheck(false, true, tenantId, siteId, "rot~" + from.getEpochSecond() + "~30",
+                from, from.plusSeconds(60));
+    }
+
+    /** Pasa antifraude, geocerca y secuencia: lo único que se evalúa es el QR y la hora. */
+    private void rotatingStubs(QrValidationPort.QrCheck qr) {
+        when(idempotency.find(eq(tenantId), any())).thenReturn(Optional.empty());
+        when(qrValidation.verify("qr")).thenReturn(qr);
+        when(fraudCheck.evaluate(anyBoolean(), anyBoolean(), anyBoolean(), anyBoolean(), anyBoolean()))
+                .thenReturn(new FraudCheckPort.FraudCheckResult(List.of(), false, null));
+        lenient().when(geofenceCheck.check(eq(tenantId), eq(siteId), anyDouble(), anyDouble()))
+                .thenReturn(new GeofenceCheckPort.GeofenceCheck(true, true, 12.0, 50.0));
+        lenient().when(sitePolicy.find(tenantId, siteId)).thenReturn(WorkSitePolicyPort.SitePolicy.permissive());
+        lenient().when(attendance.findLastAcceptedEvent(eq(tenantId), eq(userId), any())).thenReturn(Optional.empty());
+    }
+
+    /**
+     * Sin conexión, el QR rotativo fecha el evento: su ventana está firmada por el servidor. Con el
+     * reloj del celular dentro de la ventana se respeta esa hora, y queda guardada como hora del evento.
+     */
+    @Test
+    void offlineConQrRotativo_usaLaHoraDelCelularSiCaeDentroDeLaVentana() {
+        Instant from = serverNow.minus(3, java.time.temporal.ChronoUnit.HOURS);
+        rotatingStubs(expiredRotatingQr(from));
+        Instant punchedAt = from.plusSeconds(20);
+
+        AttendanceResult result = service.register(tenantId, userId, offlineCmd(punchedAt));
+
+        assertThat(result.status()).isEqualTo("ACCEPTED");
+        assertThat(result.flags()).contains("OFFLINE_QR_TIME_USED")
+                .doesNotContain("QR_EXPIRED", "OFFLINE_DEVICE_TIME_USED", "DEVICE_TIME_MISMATCH");
+        verify(schedulePolicy).check(tenantId, userId, siteId, AttendanceEventType.ENTRADA, punchedAt);
+        assertThat(savedRecord().eventTime()).isEqualTo(punchedAt);
+    }
+
+    /**
+     * Si el colaborador movió el reloj del celular, la hora que manda es la de la ventana del QR, no
+     * la del celular, y el registro queda marcado.
+     */
+    @Test
+    void offlineConQrRotativo_ignoraElRelojManipulado() {
+        Instant from = serverNow.minus(3, java.time.temporal.ChronoUnit.HOURS);
+        rotatingStubs(expiredRotatingQr(from));
+        Instant fakeClock = from.minus(2, java.time.temporal.ChronoUnit.HOURS);  // "llegué temprano"
+
+        AttendanceResult result = service.register(tenantId, userId, offlineCmd(fakeClock));
+
+        assertThat(result.status()).isEqualTo("ACCEPTED");
+        assertThat(result.flags()).contains("OFFLINE_QR_TIME_USED", "DEVICE_TIME_MISMATCH");
+        verify(schedulePolicy).check(tenantId, userId, siteId, AttendanceEventType.ENTRADA, from);
+        assertThat(savedRecord().eventTime()).isEqualTo(from);
+    }
+
+    /** En línea, un QR rotativo caducado se rechaza como cualquier otro QR caducado. */
+    @Test
+    void enLinea_qrRotativoCaducado_esRechazado() {
+        rotatingStubs(expiredRotatingQr(serverNow.minusSeconds(120)));
+
+        AttendanceResult result = service.register(tenantId, userId, cmd());
+
+        assertThat(result.rejectionReason()).isEqualTo("INVALID_QR");
+        assertThat(result.flags()).contains("QR_EXPIRED");
+        assertThat(savedRecord().eventTime()).isNull();
+    }
+
+    /** Un QR rotativo más viejo que la antigüedad máxima offline ya no respalda nada. */
+    @Test
+    void offlineConQrRotativoDemasiadoViejo_esRechazado() {
+        Instant from = serverNow.minus(OFFLINE_MAX_AGE_HOURS + 1, java.time.temporal.ChronoUnit.HOURS);
+        rotatingStubs(expiredRotatingQr(from));
+
+        AttendanceResult result = service.register(tenantId, userId, offlineCmd(from.plusSeconds(5)));
+
+        assertThat(result.rejectionReason()).isEqualTo("INVALID_QR");
+        assertThat(result.flags()).contains("QR_EXPIRED");
+    }
+
+    /** Un centro con QR rotativo ya no acepta el QR fijo, aunque su firma sea buena. */
+    @Test
+    void centroConQrRotativo_rechazaElQrFijo() {
+        rotatingStubs(new QrValidationPort.QrCheck(true, false, tenantId, siteId, "nonce-1"));
+        when(qrValidation.siteRequiresRotatingQr(tenantId, siteId)).thenReturn(true);
+
+        AttendanceResult result = service.register(tenantId, userId, cmd());
+
+        assertThat(result.rejectionReason()).isEqualTo("INVALID_QR");
+        assertThat(result.flags()).contains("STATIC_QR_NOT_ALLOWED");
+    }
+
+    /** Un centro sin QR rotativo sigue aceptando su QR fijo como siempre. */
+    @Test
+    void centroSinQrRotativo_aceptaElQrFijo() {
+        rotatingStubs(new QrValidationPort.QrCheck(true, false, tenantId, siteId, "nonce-1"));
+        when(qrValidation.siteRequiresRotatingQr(tenantId, siteId)).thenReturn(false);
+
+        AttendanceResult result = service.register(tenantId, userId, cmd());
+
+        assertThat(result.status()).isEqualTo("ACCEPTED");
+        assertThat(result.flags()).doesNotContain("STATIC_QR_NOT_ALLOWED");
+    }
 }

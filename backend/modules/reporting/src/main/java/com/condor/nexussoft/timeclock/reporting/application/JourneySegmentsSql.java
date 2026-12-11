@@ -43,23 +43,31 @@ final class JourneySegmentsSql {
             -- Marcas aceptadas del rango, numerando la jornada: el contador acumulado de ENTRADAs
             -- cambia de valor justo en cada ENTRADA, así que agrupa cada bloque ENTRADA..(antes de
             -- la siguiente). Las marcas anteriores a la primera ENTRADA del rango quedan en 0.
+            -- La hora de cada marca es la del evento (V41): la de recepción salvo en un registro sin
+            -- conexión respaldado por un QR rotativo, que llega más tarde de cuando ocurrió. Se sigue
+            -- llamando server_time para no tocar el resto de la cadena. El filtro por recepción se
+            -- amplía hasta la antigüedad máxima offline (72 h) para alcanzar esas marcas tardías y
+            -- conservar la poda de particiones.
             punch AS (
                 SELECT ar.user_id,
                        ar.work_site_id,
                        ar.project_id,
                        ar.shift_id,
                        ar.event_type,
-                       ar.server_time,
+                       COALESCE(ar.event_time, ar.server_time) AS server_time,
                        -- Descanso de una categoría pagada (V30): su tramo cuenta como trabajado.
                        COALESCE(bt.paid, false) AS paid_break,
                        count(*) FILTER (WHERE ar.event_type = 'ENTRADA')
-                           OVER (PARTITION BY ar.user_id ORDER BY ar.server_time
+                           OVER (PARTITION BY ar.user_id ORDER BY COALESCE(ar.event_time, ar.server_time)
                                  ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS journey_no
                 FROM attendance_records ar
                 LEFT JOIN attendance_break_types bt
                        ON bt.id = ar.break_type_id AND bt.tenant_id = ar.tenant_id
                 WHERE ar.tenant_id = :tenant AND ar.status = 'ACCEPTED'
-                  AND ar.server_time >= :fromTs AND ar.server_time < :toTsExcl/*PROJECT*/
+                  AND ar.server_time >= :fromTs
+                  AND ar.server_time < CAST(:toTsExcl AS timestamptz) + INTERVAL '72 hours'
+                  AND COALESCE(ar.event_time, ar.server_time) >= :fromTs
+                  AND COALESCE(ar.event_time, ar.server_time) < :toTsExcl/*PROJECT*/
             ),
             journey AS (
                 SELECT p.user_id,
