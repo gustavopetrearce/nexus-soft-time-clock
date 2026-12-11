@@ -60,6 +60,13 @@ welcome-mail:
   android-url: ${APP_ANDROID_URL:https://play.google.com/store/apps/details?id=com.condor.nexussoft.timeclock}
   ios-url: ${APP_IOS_URL:https://apps.apple.com/mx/app/nexus-time/id6809998232}
 
+# Correo al colaborador cuando un supervisor aprueba o rechaza su tiempo extra (V44). Por defecto
+# sigue al correo de bienvenida: se envía donde ya hay SMTP real.
+overtime-mail:
+  enabled: ${OVERTIME_MAIL_ENABLED:${WELCOME_MAIL_ENABLED:false}}
+  from: ${MAIL_FROM:Nexus Time <no-reply@localhost>}
+  portal-url: ${PUBLIC_BASE_URL:}
+
 server:
   port: ${SERVER_PORT:8080}
   forward-headers-strategy: framework   # respeta X-Forwarded-* tras NGINX (TLS termination)

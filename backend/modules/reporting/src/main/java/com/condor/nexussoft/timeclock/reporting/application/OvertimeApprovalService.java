@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -63,10 +64,13 @@ public class OvertimeApprovalService {
 
     private final NamedParameterJdbcTemplate named;
     private final JdbcTemplate jdbc;
+    private final ApplicationEventPublisher events;
 
-    public OvertimeApprovalService(NamedParameterJdbcTemplate named, JdbcTemplate jdbc) {
+    public OvertimeApprovalService(NamedParameterJdbcTemplate named, JdbcTemplate jdbc,
+                                   ApplicationEventPublisher events) {
         this.named = named;
         this.jdbc = jdbc;
+        this.events = events;
     }
 
     /** Jornadas con extra por aprobar (o ya decididas) cuya ENTRADA cae en el rango. */
@@ -115,6 +119,7 @@ public class OvertimeApprovalService {
 
         Set<UUID> ids = new LinkedHashSet<>(entryRecordIds);
         List<OvertimeApprovalRow> out = new java.util.ArrayList<>();
+        List<OvertimeDecided.Item> items = new java.util.ArrayList<>();
         for (UUID id : ids) {
             OvertimeApprovalRow row = find(tenantId, approverId, id);
             if (row.userId().equals(approverId)) {
@@ -142,7 +147,10 @@ public class OvertimeApprovalService {
                     """, tenantId, row.userId(), id, row.workDate(), decision, row.payableMinutes(), minutes,
                     cleanNote, approverId);
             out.add(find(tenantId, approverId, id));
+            items.add(new OvertimeDecided.Item(row.userId(), row.workDate(), row.payableMinutes(), minutes));
         }
+        // Aviso al colaborador (correo), tras confirmarse la decisión.
+        events.publishEvent(new OvertimeDecided(tenantId, approverId, decision, cleanNote, items));
         return out;
     }
 
