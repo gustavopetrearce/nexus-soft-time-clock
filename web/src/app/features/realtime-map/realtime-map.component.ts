@@ -136,6 +136,8 @@ import { DEFAULT_MAP_VIEW, PLACE_ZOOM } from '../../core/ui/map-inline.component
                   </div>
                   @if (e.type === 'REJECTED') {
                     <div class="nx-lista__trail"><span class="nx-chip nx-chip--error">{{ 'attendance.status.REJECTED' | transloco }}</span></div>
+                  } @else if (e.type === 'PENDING_REVIEW') {
+                    <div class="nx-lista__trail"><span class="nx-chip nx-chip--warning">{{ 'attendance.status.PENDING_REVIEW' | transloco }}</span></div>
                   } @else if (e.type === 'CANCELLED') {
                     <div class="nx-lista__trail"><span class="nx-chip nx-chip--neutral">{{ 'attendance.status.CANCELLED' | transloco }}</span></div>
                   }

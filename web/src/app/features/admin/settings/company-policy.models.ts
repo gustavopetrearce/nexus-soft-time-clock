@@ -17,4 +17,6 @@ export interface CompanyPolicy {
    * geocerca y con foto obligatoria (aunque `requirePhoto` esté desactivado).
    */
   sitelessAttendanceEnabled: boolean;
+  /** Una entrada con retardo espera la aprobación del supervisor antes de contar (V47). */
+  requireLateApproval: boolean;
 }

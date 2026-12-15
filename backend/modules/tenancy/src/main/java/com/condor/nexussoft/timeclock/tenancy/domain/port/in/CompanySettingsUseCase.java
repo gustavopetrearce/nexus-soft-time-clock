@@ -13,6 +13,8 @@ public interface CompanySettingsUseCase {
 
     record UpdateCommand(Integer defaultGpsAccuracyMaxM, boolean requirePhoto, boolean requireBiometric,
                          boolean deviceBindingEnabled, String deviceBindingAction,
-                         boolean sitelessAttendanceEnabled) {
+                         boolean sitelessAttendanceEnabled,
+                         /** Nulo = conservar el valor actual. */
+                         Boolean requireLateApproval) {
     }
 }

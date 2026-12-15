@@ -74,6 +74,20 @@ void main() {
     expect(find.text('Fin de descanso'), findsNothing);
   });
 
+  testWidgets('entrada con retardo pendiente: avisa y no ofrece descansos ni salida', (tester) async {
+    final pending = AttendanceRecord(
+      eventType: 'ENTRADA',
+      status: 'PENDING_REVIEW',
+      serverTime: DateTime.now().subtract(const Duration(minutes: 5)),
+      workCenter: 'Centro',
+    );
+    await _pump(tester, options: [_option('c', 'Comida')], today: TodayAttendance(lastRecord: pending));
+
+    expect(find.textContaining('espera la aprobación de tu supervisor'), findsOneWidget);
+    expect(find.text('Inicio de Comida'), findsNothing);
+    expect(find.text('Salida'), findsNothing);
+  });
+
   testWidgets('sin categorías: los botones genéricos de siempre', (tester) async {
     await _pump(tester, options: const []);
 

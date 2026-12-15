@@ -238,7 +238,8 @@
     "DEPARTMENT_SUPERVISOR_REQUIRED": "Assign a supervisor to the department.",
     "DEPARTMENT_SUPERVISOR_INVALID": "The supervisor must be an active user who approves vacations or permits.",
     "DEPARTMENT_SUPERVISOR_IS_MEMBER": "The supervisor cannot be part of the staff they supervise.",
-    "DEPARTMENT_MEMBER_NOT_FOUND": "Some employee does not exist or is inactive."
+    "DEPARTMENT_MEMBER_NOT_FOUND": "Some employee does not exist or is inactive.",
+    "LATE_DECISION_REQUIRED": "Approve or reject the late arrival: the employee's shift is on hold until it's decided."
   },
   "companies": {
     "title": "Companies",
@@ -873,6 +874,8 @@
       "gpsText": "Records with worse accuracy than this threshold are rejected. Between 5 and 500 meters.",
       "siteless": "Allow clocking in without a work site",
       "sitelessText": "For staff without a fixed site. They clock in with a company QR code: the location is saved but <b>not checked against any geofence</b>, and a photo becomes required even if disabled above. Clocking in at a site keeps working the same.",
+      "lateApproval": "Approve late arrivals",
+      "lateApprovalText": "A late check-in doesn't count as attendance until the supervisor of the employee's department (or HR) approves it. Until then, breaks and check-out can't be registered. With an approved late-arrival permit, the check-in counts right away.",
       "save": "Save policies",
       "loadError": "Could not load the clock-in policies.",
       "saved": "Clock-in policies saved.",
@@ -950,7 +953,9 @@
       "INVALID_BREAK_TYPE": "Invalid break type",
       "BREAK_ALREADY_USED": "Break already used today",
       "BREAK_NOT_ALLOWED_FOR_SHIFT": "Break not allowed for the shift",
-      "BEACON_NOT_DETECTED": "Site beacon not detected"
+      "BEACON_NOT_DETECTED": "Site beacon not detected",
+      "LATE_APPROVAL_PENDING": "Your late check-in is waiting for your supervisor to approve it",
+      "LATE_NOT_APPROVED": "The supervisor did not approve the late check-in"
     }
   },
   "attendanceEvents": {
@@ -1129,6 +1134,7 @@
       "REJECTED": "Reject",
       "RESOLVED": "Resolve"
     },
+    "lateDecisionHint": "Approve: the check-in counts as attendance and the employee can keep registering. Reject: the check-in does not count.",
     "note": "Note",
     "notOpen": "This incident is no longer open. Open the next one.",
     "nextOpened": "Next incident: {{type}} for {{name}}.",

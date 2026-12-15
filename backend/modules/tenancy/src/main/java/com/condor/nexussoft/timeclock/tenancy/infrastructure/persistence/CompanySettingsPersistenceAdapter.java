@@ -33,6 +33,7 @@ public class CompanySettingsPersistenceAdapter implements CompanySettingsReposit
         e.setDeviceBindingEnabled(s.deviceBindingEnabled());
         e.setDeviceBindingAction(s.deviceBindingAction().name());
         e.setSitelessAttendanceEnabled(s.sitelessAttendanceEnabled());
+        e.setRequireLateApproval(s.requireLateApproval());
         return toDomain(jpa.save(e));
     }
 
@@ -44,6 +45,7 @@ public class CompanySettingsPersistenceAdapter implements CompanySettingsReposit
                 e.isRequireBiometric(),
                 e.isDeviceBindingEnabled(),
                 CompanySettings.parseAction(e.getDeviceBindingAction()),
-                e.isSitelessAttendanceEnabled());
+                e.isSitelessAttendanceEnabled(),
+                e.isRequireLateApproval());
     }
 }

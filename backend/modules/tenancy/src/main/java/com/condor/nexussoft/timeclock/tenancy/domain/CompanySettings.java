@@ -19,7 +19,9 @@ public record CompanySettings(
         boolean requireBiometric,
         boolean deviceBindingEnabled,
         DeviceBindingAction deviceBindingAction,
-        boolean sitelessAttendanceEnabled) {
+        boolean sitelessAttendanceEnabled,
+        /** Una ENTRADA con retardo espera la aprobación del supervisor (V47). */
+        boolean requireLateApproval) {
 
     private static final int MIN_ACCURACY_M = 5;
     private static final int MAX_ACCURACY_M = 500;

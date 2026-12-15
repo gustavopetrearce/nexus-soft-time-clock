@@ -27,6 +27,8 @@ public interface AttendanceRepositoryPort {
      *              jornada abierta ({@code company_settings.open_shift_max_hours}, V23). Sin ella, una
      *              ENTRADA sin su SALIDA bloquearía al colaborador indefinidamente.
      */
+    // Los "aceptados" de estas tres consultas incluyen la ENTRADA con retardo pendiente de aprobación
+    // (PENDING_REVIEW, V47): es parte de la jornada y la bloquea hasta que se decida.
     Optional<LastEvent> findLastAcceptedEvent(UUID tenantId, UUID userId, Instant since);
 
     /**
@@ -36,6 +38,14 @@ public interface AttendanceRepositoryPort {
     Optional<LastEvent> findLastAcceptedEventBefore(UUID tenantId, UUID userId, Instant since, Instant before);
 
     boolean existsAcceptedEventSince(UUID tenantId, UUID userId, Instant since);
+
+    /**
+     * Decide una ENTRADA con retardo pendiente de aprobación (V47): ACCEPTED o REJECTED con
+     * LATE_NOT_APPROVED. Falso si no existe, no es del tenant o ya no está pendiente.
+     */
+    boolean decideLateEntry(UUID tenantId, UUID attendanceId, boolean approve);
+
+    boolean isPendingLateEntry(UUID tenantId, UUID attendanceId);
 
     /**
      * Marca del tenant por id. {@code serverTime} (opcional) es la clave de partición: si llega, la

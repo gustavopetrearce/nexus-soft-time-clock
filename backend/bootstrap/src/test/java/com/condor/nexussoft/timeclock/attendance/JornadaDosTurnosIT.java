@@ -4,6 +4,10 @@ import com.condor.nexussoft.timeclock.attendance.domain.port.in.AttendanceResult
 import com.condor.nexussoft.timeclock.attendance.domain.port.in.RegisterAttendanceCommand;
 import com.condor.nexussoft.timeclock.attendance.domain.port.in.RegisterAttendanceUseCase;
 import com.condor.nexussoft.timeclock.geofencing.domain.port.in.GeofencingUseCase;
+import com.condor.nexussoft.timeclock.incidents.domain.port.in.IncidentManagementUseCase;
+import com.condor.nexussoft.timeclock.platform.outbox.OutboxProcessor;
+import com.condor.nexussoft.timeclock.shared.domain.AuthorizationException;
+import com.condor.nexussoft.timeclock.shared.domain.DomainException;
 import com.condor.nexussoft.timeclock.reporting.application.AttendanceSummaryRow;
 import com.condor.nexussoft.timeclock.reporting.application.AttendanceSummaryService;
 import com.condor.nexussoft.timeclock.reporting.application.SiteHoursRow;
@@ -27,6 +31,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Caso de uso completo de un colaborador con <b>dos turnos el mismo día</b>, que es la combinación
@@ -84,6 +89,10 @@ class JornadaDosTurnosIT extends PostgisIntegrationTest {
     private AttendanceSummaryService reporte;
     @Autowired
     private SiteHoursService horasPorCentro;
+    @Autowired
+    private IncidentManagementUseCase incidencias;
+    @Autowired
+    private OutboxProcessor outbox;
     @Autowired
     private JdbcTemplate jdbc;
     @Autowired
@@ -210,6 +219,60 @@ class JornadaDosTurnosIT extends PostgisIntegrationTest {
     }
 
     /**
+     * Retardo con aprobación (V47): la ENTRADA tarde queda en revisión y congela la jornada; solo el
+     * supervisor del departamento del colaborador la decide desde su RETARDO, y al aprobarla la
+     * jornada sigue.
+     */
+    @Test
+    void entradaTardia_esperaAlSupervisorDelDepartamento_yAlAprobarSeSigue() throws Exception {
+        UUID supervisor = crearUsuario("sup");
+        UUID otroSupervisor = crearUsuario("otro");
+        UUID depto = UUID.randomUUID();
+        jdbc.update("INSERT INTO departments (id, tenant_id, name, supervisor_user_id) VALUES (?, ?, 'Ventas', ?)",
+                depto, tenantId, supervisor);
+        jdbc.update("INSERT INTO department_members (user_id, department_id, tenant_id) VALUES (?, ?, ?)",
+                userId, depto, tenantId);
+        jdbc.update("INSERT INTO departments (id, tenant_id, name, supervisor_user_id) VALUES (?, ?, 'Almacén', ?)",
+                UUID.randomUUID(), tenantId, otroSupervisor);
+
+        AttendanceResult entrada = registrar(15, 0, "ENTRADA", sitioA);
+        assertThat(entrada.status()).isEqualTo("PENDING_REVIEW");
+
+        AttendanceResult descanso = registrar(15, 30, "INICIO_DESCANSO", sitioA);
+        assertThat(descanso.rejectionReason()).isEqualTo("LATE_APPROVAL_PENDING");
+
+        // El RETARDO llega por el outbox (ADR-005); en los ITs el relay está frenado.
+        for (UUID evento : jdbc.queryForList("SELECT id FROM outbox_events WHERE tenant_id = ? "
+                + "AND status = 'PENDING' ORDER BY occurred_at", UUID.class, tenantId)) {
+            outbox.processOne(evento);
+        }
+        UUID retardo = jdbc.queryForObject("SELECT id FROM incidents WHERE tenant_id = ? AND type = 'RETARDO' "
+                + "AND related_attendance_id = ?", UUID.class, tenantId, entrada.recordId());
+        assertThatThrownBy(() -> incidencias.resolve(tenantId, retardo, "APPROVED", null, otroSupervisor))
+                .isInstanceOf(AuthorizationException.class);
+        assertThatThrownBy(() -> incidencias.resolve(tenantId, retardo, "RESOLVED", null, supervisor))
+                .isInstanceOf(DomainException.class);
+
+        incidencias.resolve(tenantId, retardo, "APPROVED", "Tráfico", supervisor);
+        assertThat(jdbc.queryForObject("SELECT status FROM attendance_records WHERE id = ?",
+                String.class, entrada.recordId())).isEqualTo("ACCEPTED");
+        aceptado(17, 0, "SALIDA", sitioA);
+
+        // Volver a entrar al mismo turno no es otro retardo que aprobar.
+        aceptado(17, 30, "ENTRADA", sitioA);
+        aceptado(19, 0, "SALIDA", sitioA);
+    }
+
+    /** Sin la política, el retardo se registra como siempre: aceptado y con su incidencia. */
+    @Test
+    void entradaTardia_sinPoliticaDeAprobacion_seAceptaDirecto() {
+        jdbc.update("UPDATE company_settings SET require_late_approval = false WHERE company_id = ?", tenantId);
+
+        aceptado(15, 0, "ENTRADA", sitioA);
+        aceptado(15, 30, "INICIO_DESCANSO", sitioA);
+    }
+
+    /**
      * El día se cuenta por <b>jornadas</b>, no de la primera ENTRADA a la última SALIDA: 330 min en el
      * turno 1 (seis horas menos el descanso real de 30) más 270 en el turno 2 son <b>600 min</b>. El
      * hueco de 14:00 a 14:30 entre turnos no es tiempo trabajado, y las extras son <b>0</b> porque
@@ -310,6 +373,15 @@ class JornadaDosTurnosIT extends PostgisIntegrationTest {
         jdbc.update("INSERT INTO shift_assignments (tenant_id, user_id, shift_id, work_site_id, valid_from) "
                         + "VALUES (?, ?, ?, ?, ?)",
                 tenantId, userId, shiftId, workSiteId, DIA);
+    }
+
+    private UUID crearUsuario(String prefijo) {
+        UUID id = UUID.randomUUID();
+        String suffix = id.toString().substring(0, 8);
+        jdbc.update("INSERT INTO users (id, tenant_id, email, password_hash, first_name, last_name, "
+                        + "employee_code) VALUES (?, ?, ?, 'x', 'Sup', 'Ervisor', ?)",
+                id, tenantId, prefijo + "-" + suffix + "@example.com", "SUP-" + suffix);
+        return id;
     }
 
     private String generarQr(UUID siteId) {

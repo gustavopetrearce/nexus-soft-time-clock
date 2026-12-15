@@ -9,8 +9,14 @@ import java.util.UUID;
 /** Gestión de incidencias (RF-09). */
 public interface IncidentManagementUseCase {
 
-    Paged<Incident> list(UUID tenantId, String status, int page, int size);
+    /** Recortado al alcance por departamento de {@code actorId} (V46). */
+    Paged<Incident> list(UUID tenantId, UUID actorId, String status, int page, int size);
 
+    /**
+     * Solo quien cubre al colaborador por departamento (V46). Un RETARDO cuya ENTRADA espera
+     * aprobación (V47) se decide aquí: APPROVED la acepta y REJECTED la rechaza; no se cierra como
+     * RESOLVED, que dejaría la jornada congelada sin decisión.
+     */
     Incident resolve(UUID tenantId, UUID incidentId, String status, String note, UUID resolverId);
 
     /** Alta automática de incidencia por registro rechazado (consumida de un evento). */

@@ -14,13 +14,13 @@ public interface AttendanceRecordJpaRepository extends JpaRepository<AttendanceR
             UUID tenantId, UUID userId, Pageable pageable);
 
     Optional<AttendanceRecordJpaEntity>
-    findFirstByTenantIdAndUserIdAndStatusAndServerTimeGreaterThanEqualOrderByServerTimeDesc(
-            UUID tenantId, UUID userId, String status, Instant since);
+    findFirstByTenantIdAndUserIdAndStatusInAndServerTimeGreaterThanEqualOrderByServerTimeDesc(
+            UUID tenantId, UUID userId, java.util.Collection<String> statuses, Instant since);
 
     Optional<AttendanceRecordJpaEntity>
-    findFirstByTenantIdAndUserIdAndStatusAndServerTimeGreaterThanEqualAndServerTimeLessThanOrderByServerTimeDesc(
-            UUID tenantId, UUID userId, String status, Instant since, Instant before);
+    findFirstByTenantIdAndUserIdAndStatusInAndServerTimeGreaterThanEqualAndServerTimeLessThanOrderByServerTimeDesc(
+            UUID tenantId, UUID userId, java.util.Collection<String> statuses, Instant since, Instant before);
 
-    boolean existsByTenantIdAndUserIdAndStatusAndServerTimeGreaterThanEqual(
-            UUID tenantId, UUID userId, String status, Instant since);
+    boolean existsByTenantIdAndUserIdAndStatusInAndServerTimeGreaterThanEqual(
+            UUID tenantId, UUID userId, java.util.Collection<String> statuses, Instant since);
 }

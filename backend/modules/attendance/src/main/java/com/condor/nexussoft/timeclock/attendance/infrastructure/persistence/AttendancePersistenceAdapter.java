@@ -49,27 +49,34 @@ public class AttendancePersistenceAdapter implements AttendanceRepositoryPort {
         jpa.save(entity);
     }
 
+    /** Estados que forman la jornada: aceptados y la ENTRADA con retardo que espera aprobación (V47). */
+    private static final List<String> IN_JOURNEY =
+            List.of(AttendanceStatus.ACCEPTED.name(), AttendanceStatus.PENDING_REVIEW.name());
+
     @Override
     public Optional<LastEvent> findLastAcceptedEvent(UUID tenantId, UUID userId, Instant since) {
         // La cota por server_time acota la jornada (RN-12) y además permite podar particiones.
-        return jpa.findFirstByTenantIdAndUserIdAndStatusAndServerTimeGreaterThanEqualOrderByServerTimeDesc(
-                        tenantId, userId, AttendanceStatus.ACCEPTED.name(), since)
-                .map(e -> new LastEvent(AttendanceEventType.valueOf(e.getEventType()), e.getWorkSiteId(),
-                        e.getBreakTypeId()));
+        return jpa.findFirstByTenantIdAndUserIdAndStatusInAndServerTimeGreaterThanEqualOrderByServerTimeDesc(
+                        tenantId, userId, IN_JOURNEY, since)
+                .map(AttendancePersistenceAdapter::lastEvent);
     }
 
     @Override
     public Optional<LastEvent> findLastAcceptedEventBefore(UUID tenantId, UUID userId, Instant since, Instant before) {
-        return jpa.findFirstByTenantIdAndUserIdAndStatusAndServerTimeGreaterThanEqualAndServerTimeLessThanOrderByServerTimeDesc(
-                        tenantId, userId, AttendanceStatus.ACCEPTED.name(), since, before)
-                .map(e -> new LastEvent(AttendanceEventType.valueOf(e.getEventType()), e.getWorkSiteId(),
-                        e.getBreakTypeId()));
+        return jpa.findFirstByTenantIdAndUserIdAndStatusInAndServerTimeGreaterThanEqualAndServerTimeLessThanOrderByServerTimeDesc(
+                        tenantId, userId, IN_JOURNEY, since, before)
+                .map(AttendancePersistenceAdapter::lastEvent);
     }
 
     @Override
     public boolean existsAcceptedEventSince(UUID tenantId, UUID userId, Instant since) {
-        return jpa.existsByTenantIdAndUserIdAndStatusAndServerTimeGreaterThanEqual(
-                tenantId, userId, AttendanceStatus.ACCEPTED.name(), since);
+        return jpa.existsByTenantIdAndUserIdAndStatusInAndServerTimeGreaterThanEqual(
+                tenantId, userId, IN_JOURNEY, since);
+    }
+
+    private static LastEvent lastEvent(AttendanceRecordJpaEntity e) {
+        return new LastEvent(AttendanceEventType.valueOf(e.getEventType()), e.getWorkSiteId(), e.getBreakTypeId(),
+                AttendanceStatus.PENDING_REVIEW.name().equals(e.getStatus()), e.getShiftId(), e.getServerTime());
     }
 
     /**
@@ -153,5 +160,30 @@ public class AttendancePersistenceAdapter implements AttendanceRepositoryPort {
                         .addValue("id", id)
                         .addValue("serverTime", Timestamp.from(serverTime)));
         return updated > 0;
+    }
+
+    @Override
+    public boolean decideLateEntry(UUID tenantId, UUID attendanceId, boolean approve) {
+        // ponytail: sin server_time en el WHERE se consulta el índice de id de cada partición; basta
+        // para una acción manual del supervisor.
+        return jdbc.update(
+                "UPDATE attendance_records SET status = :status, rejection_reason = :reason "
+                        + "WHERE tenant_id = :tenant AND id = :id AND status = 'PENDING_REVIEW' "
+                        + "AND event_type = 'ENTRADA'",
+                new MapSqlParameterSource()
+                        .addValue("status", approve ? AttendanceStatus.ACCEPTED.name() : AttendanceStatus.REJECTED.name())
+                        .addValue("reason", approve ? null : "LATE_NOT_APPROVED")
+                        .addValue("tenant", tenantId)
+                        .addValue("id", attendanceId)) > 0;
+    }
+
+    @Override
+    public boolean isPendingLateEntry(UUID tenantId, UUID attendanceId) {
+        Integer n = jdbc.queryForObject(
+                "SELECT count(*) FROM attendance_records WHERE tenant_id = :tenant AND id = :id "
+                        + "AND status = 'PENDING_REVIEW' AND event_type = 'ENTRADA'",
+                new MapSqlParameterSource().addValue("tenant", tenantId).addValue("id", attendanceId),
+                Integer.class);
+        return n != null && n > 0;
     }
 }

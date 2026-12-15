@@ -42,7 +42,8 @@ public class CompanySettingsController {
                         body.requireBiometric(),
                         body.deviceBindingEnabled(),
                         body.deviceBindingAction(),
-                        body.sitelessAttendanceEnabled()));
+                        body.sitelessAttendanceEnabled(),
+                        body.requireLateApproval()));
         return CompanySettingsDto.from(updated);
     }
 }

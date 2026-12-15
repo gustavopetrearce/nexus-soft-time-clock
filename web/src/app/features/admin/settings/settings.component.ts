@@ -103,6 +103,15 @@ import { VacationPolicyService } from './vacation-policy.service';
             <mat-slide-toggle [(ngModel)]="policy.sitelessAttendanceEnabled" color="primary" />
           </div>
 
+          <div class="cfg-item">
+            <div class="ci-txt">
+              <h4>{{ 'settings.policy.lateApproval' | transloco }}</h4>
+              <p>{{ 'settings.policy.lateApprovalText' | transloco }}</p>
+            </div>
+            <mat-slide-toggle [(ngModel)]="policy.requireLateApproval" color="primary"
+                              [attr.aria-label]="'settings.policy.lateApproval' | transloco" />
+          </div>
+
           <div class="actions">
             <button mat-button type="button" [disabled]="savingPolicy()" (click)="loadPolicy()">{{ 'common.discard' | transloco }}</button>
             <button mat-flat-button color="primary" [disabled]="savingPolicy()" (click)="savePolicy()">
@@ -250,6 +259,7 @@ export class SettingsComponent {
     deviceBindingEnabled: true,
     deviceBindingAction: 'REJECT',
     sitelessAttendanceEnabled: false,
+    requireLateApproval: true,
   };
   /**
    * Valor de la bandera tal como está <b>guardado</b>, no como lo tiene el formulario. La tarjeta

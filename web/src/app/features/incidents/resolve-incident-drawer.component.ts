@@ -105,10 +105,13 @@ const NOTE_MAX = 1000;
         <div class="nx-opciones">
           <span class="nx-campo__label" id="decision-label">{{ 'incidents.decision' | transloco }} <span aria-hidden="true">*</span></span>
           <mat-radio-group formControlName="status" aria-labelledby="decision-label" required>
-            @for (r of resolutions; track r) {
+            @for (r of resolutionsFor(i); track r) {
               <mat-radio-button [value]="r">{{ 'incidents.decisions.' + r | transloco }}</mat-radio-button>
             }
           </mat-radio-group>
+          @if (i.type === 'RETARDO') {
+            <p class="nx-text-small nx-sec">{{ 'incidents.lateDecisionHint' | transloco }}</p>
+          }
         </div>
 
         <mat-form-field appearance="outline">
@@ -166,7 +169,13 @@ export class ResolveIncidentDrawerComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly fb = inject(FormBuilder);
 
-  protected readonly resolutions = INCIDENT_RESOLUTIONS;
+  /**
+   * Un RETARDO se aprueba o se rechaza: de eso depende si la entrada cuenta como asistencia (V47), y
+   * el servidor no lo deja cerrar como «Resolver» mientras la entrada espera.
+   */
+  protected resolutionsFor(i: Incident): IncidentResolution[] {
+    return i.type === 'RETARDO' ? INCIDENT_RESOLUTIONS.filter((r) => r !== 'RESOLVED') : INCIDENT_RESOLUTIONS;
+  }
   protected readonly noteMax = NOTE_MAX;
 
   protected readonly current = signal(this.data.incident);

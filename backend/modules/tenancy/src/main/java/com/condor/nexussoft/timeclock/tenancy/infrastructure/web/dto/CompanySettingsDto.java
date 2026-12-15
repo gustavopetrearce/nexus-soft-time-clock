@@ -16,7 +16,12 @@ public record CompanySettingsDto(
          * Habilita el camino de registro sin centro de trabajo (V25): QR de empresa, sin validación
          * de geocerca y con foto obligatoria. Apagado salvo que la empresa lo active a propósito.
          */
-        boolean sitelessAttendanceEnabled) {
+        boolean sitelessAttendanceEnabled,
+        /**
+         * Una ENTRADA con retardo espera la aprobación del supervisor (V47). Nulo = conservar el
+         * valor actual: un portal anterior que no envía el campo no debe apagarlo sin querer.
+         */
+        Boolean requireLateApproval) {
 
     public static CompanySettingsDto from(CompanySettings s) {
         return new CompanySettingsDto(
@@ -25,6 +30,7 @@ public record CompanySettingsDto(
                 s.requireBiometric(),
                 s.deviceBindingEnabled(),
                 s.deviceBindingAction().name(),
-                s.sitelessAttendanceEnabled());
+                s.sitelessAttendanceEnabled(),
+                s.requireLateApproval());
     }
 }

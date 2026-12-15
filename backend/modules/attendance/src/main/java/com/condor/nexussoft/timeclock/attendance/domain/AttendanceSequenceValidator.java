@@ -1,5 +1,6 @@
 package com.condor.nexussoft.timeclock.attendance.domain;
 
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,6 +14,7 @@ import java.util.UUID;
  *       abierta. CAMBIO_SITIO es el <b>único</b> evento que mueve ese centro de referencia; sin él,
  *       un descanso terminado en otro centro arrastraría la jornada entera y permitiría cerrarla allí.</li>
  * </ul>
+ * Una ENTRADA con retardo pendiente de aprobación (V47) también es el último evento, y bloquea todo.
  * El estado se deriva del <b>último evento aceptado</b> del usuario dentro de la ventana de jornada
  * abierta ({@code company_settings.open_shift_max_hours}); los rechazados no alteran la jornada.
  */
@@ -25,9 +27,18 @@ public final class AttendanceSequenceValidator {
      * Último evento aceptado del usuario (estado de la jornada); vacío si nunca registró o ya cerró.
      * {@code breakTypeId} es la categoría del descanso abierto, que hereda el FIN_DESCANSO (V30).
      */
-    public record LastEvent(AttendanceEventType type, UUID workSiteId, UUID breakTypeId) {
+    public record LastEvent(AttendanceEventType type, UUID workSiteId, UUID breakTypeId, boolean pendingApproval,
+                            UUID shiftId, Instant at) {
         public LastEvent(AttendanceEventType type, UUID workSiteId) {
-            this(type, workSiteId, null);
+            this(type, workSiteId, null, false);
+        }
+
+        public LastEvent(AttendanceEventType type, UUID workSiteId, UUID breakTypeId) {
+            this(type, workSiteId, breakTypeId, false);
+        }
+
+        public LastEvent(AttendanceEventType type, UUID workSiteId, UUID breakTypeId, boolean pendingApproval) {
+            this(type, workSiteId, breakTypeId, pendingApproval, null, null);
         }
     }
 
@@ -37,6 +48,11 @@ public final class AttendanceSequenceValidator {
      */
     public static Optional<RejectionReason> validate(Optional<LastEvent> last,
                                                      AttendanceEventType requested, UUID requestedSite) {
+        // Una ENTRADA con retardo sin aprobar congela la jornada (V47): ni descansos, ni salida, ni
+        // otra ENTRADA hasta que el supervisor decida.
+        if (last.map(LastEvent::pendingApproval).orElse(false)) {
+            return Optional.of(RejectionReason.LATE_APPROVAL_PENDING);
+        }
         AttendanceEventType prev = last.map(LastEvent::type).orElse(null);
         boolean ok = switch (requested) {
             // Solo se puede entrar si no hay jornada abierta (sin evento previo o tras una SALIDA).

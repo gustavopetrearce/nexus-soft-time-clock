@@ -64,6 +64,7 @@ public class RegisterExternalAttendanceService implements RegisterExternalAttend
     private final CompanyPolicyPort companyPolicy;
     private final ContractPolicyPort contractPolicy;
     private final AttendanceEventPublisherPort events;
+    private final LateArrivalGate lateGate;
     private final Clock clock;
     private final long maxAgeHours;
 
@@ -73,7 +74,7 @@ public class RegisterExternalAttendanceService implements RegisterExternalAttend
                                              BreakTypePort breakTypes, BreakAllowancePort breakAllowance,
                                              CompanyPolicyPort companyPolicy,
                                              ContractPolicyPort contractPolicy, AttendanceEventPublisherPort events,
-                                             Clock clock,
+                                             LateArrivalGate lateGate, Clock clock,
                                              @Value("${attendance.offline.max-age-hours:72}") long maxAgeHours) {
         this.integration = integration;
         this.attendance = attendance;
@@ -86,6 +87,7 @@ public class RegisterExternalAttendanceService implements RegisterExternalAttend
         this.companyPolicy = companyPolicy;
         this.contractPolicy = contractPolicy;
         this.events = events;
+        this.lateGate = lateGate;
         this.clock = clock;
         this.maxAgeHours = maxAgeHours;
     }
@@ -163,9 +165,11 @@ public class RegisterExternalAttendanceService implements RegisterExternalAttend
             flags.add("OUT_OF_CONTRACT");
         }
 
+        Optional<LastEvent> last = Optional.empty();
         if (reason == null) {
             SequenceCheck sequence = validateSequence(tenantId, userId, cmd.workSiteId(), eventType, eventTime);
             reason = sequence.rejection();
+            last = sequence.last();
             if (eventType == AttendanceEventType.FIN_DESCANSO) {
                 breakTypeId = BreakTypePolicy.resolve(eventType, null, List.of(), sequence.last(), false)
                         .breakTypeId();
@@ -185,7 +189,15 @@ public class RegisterExternalAttendanceService implements RegisterExternalAttend
             flags.add("LATE");
         }
 
-        AttendanceStatus status = reason == null ? AttendanceStatus.ACCEPTED : AttendanceStatus.REJECTED;
+        // Con retardo, la ENTRADA espera la aprobación del supervisor (V47), igual que el registro normal.
+        boolean pendingApproval = lateMinutes > 0
+                && lateGate.requiresApproval(tenantId, userId, cmd.workSiteId(), eventTime, last,
+                        schedule.shiftId(), lateMinutes);
+        if (pendingApproval) {
+            flags.add("LATE_PENDING_APPROVAL");
+        }
+        AttendanceStatus status = reason != null ? AttendanceStatus.REJECTED
+                : pendingApproval ? AttendanceStatus.PENDING_REVIEW : AttendanceStatus.ACCEPTED;
         AttendanceRecord record = new AttendanceRecord(recordId, tenantId, eventTime, userId, cmd.workSiteId(),
                 schedule.shiftId(), eventType, status, reason, null, null, null, null, null, null,
                 cmd.operationUuid(), SOURCE, false, null,
@@ -196,10 +208,10 @@ public class RegisterExternalAttendanceService implements RegisterExternalAttend
                 reason == null ? null : reason.name(), eventTime, null, flags, lateMinutes);
         idempotency.save(tenantId, cmd.operationUuid(), result);
 
-        if (record.isAccepted()) {
+        if (reason == null) {
             events.publish(AttendanceRegistered.of(tenantId, recordId, userId, cmd.workSiteId(),
                     eventType.name(), lateMinutes, outOfWindow, noSchedule, contract.projectId(),
-                    contract.outOfValidity(), now));
+                    contract.outOfValidity(), pendingApproval, now));
         } else {
             events.publish(AttendanceRejected.of(tenantId, recordId, userId, reason.name(), now));
         }

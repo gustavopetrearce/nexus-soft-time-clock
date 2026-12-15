@@ -285,12 +285,20 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                 NxIndicador(icon: Icons.domain_outlined, label: today!.lastRecord!.workCenter),
             ],
           ),
-          _EventButtons(
-            next: next,
-            today: today,
-            activeEvent: _activeEvent,
-            onRegister: _register,
-          ),
+          if (today?.awaitingLateApproval ?? false)
+            NxAviso(
+              tone: NxTone.warning,
+              icon: Icons.hourglass_top,
+              message: l10n.attendanceLateAwaitingApproval,
+              liveRegion: true,
+            )
+          else
+            _EventButtons(
+              next: next,
+              today: today,
+              activeEvent: _activeEvent,
+              onRegister: _register,
+            ),
           _PendingStatus(count: state.pendingCount, failed: state.failedCount, issue: state.lastIssue),
         ],
       ),

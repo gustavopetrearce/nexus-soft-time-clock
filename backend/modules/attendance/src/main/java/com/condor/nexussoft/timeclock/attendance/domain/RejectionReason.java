@@ -25,5 +25,9 @@ public enum RejectionReason {
     /** El turno de la jornada no admite esa categoría de descanso (V38). */
     BREAK_NOT_ALLOWED_FOR_SHIFT,
     /** El centro exige beacon Bluetooth y el celular no vio ninguno de los suyos (V42). */
-    BEACON_NOT_DETECTED
+    BEACON_NOT_DETECTED,
+    /** La ENTRADA de la jornada tuvo retardo y espera la aprobación del supervisor (V47). */
+    LATE_APPROVAL_PENDING,
+    /** El supervisor no aprobó la ENTRADA con retardo: no cuenta como asistencia (V47). */
+    LATE_NOT_APPROVED
 }
