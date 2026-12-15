@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Nexus Time Clock</string>
+	<string>$(APP_DISPLAY_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -26,16 +26,16 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>NSCameraUsageDescription</key>
-	<string>Se usa la cámara para escanear el código QR de marcaje y capturar la evidencia fotográfica.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Se accede a la galería para adjuntar evidencia fotográfica del marcaje.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Se usa tu ubicación para validar que el marcaje se realiza dentro del centro de trabajo.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Se usa Bluetooth para detectar el beacon del centro de trabajo cuando el centro lo exige al registrar.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Se usa la cámara para escanear el código QR de marcaje y capturar la evidencia fotográfica.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Se usa Face ID para proteger el acceso a la aplicación.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Se usa tu ubicación para validar que el marcaje se realiza dentro del centro de trabajo.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Se accede a la galería para adjuntar evidencia fotográfica del marcaje.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
