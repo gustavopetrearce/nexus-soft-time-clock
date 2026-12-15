@@ -9,6 +9,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
+import { AuthStore } from '../../../core/auth/auth.store';
 import { AddressResult, AddressSearchComponent } from '../../../core/ui/address-search.component';
 import { AlertComponent } from '../../../core/ui/alert.component';
 import { EmptyStateComponent } from '../../../core/ui/empty-state.component';
@@ -47,6 +48,8 @@ import { WorkSiteService } from './work-site.service';
   ],
   styles: [
     `
+      .siguientes { list-style: none; margin: var(--nx-space-2) var(--nx-space-0) var(--nx-space-0); padding: var(--nx-space-0); display: flex; flex-direction: column; gap: var(--nx-space-2); }
+      .siguientes li { display: flex; align-items: center; gap: var(--nx-space-2); }
       h1, h2, p, dl, dd { margin: var(--nx-space-0); }
       mat-form-field { width: 100%; }
       app-map-inline { display: block; width: 100%; height: calc(var(--nx-space-16) * 4); }
@@ -141,7 +144,7 @@ import { WorkSiteService } from './work-site.service';
             <button mat-button type="button" (click)="cancel()"><mat-icon>close</mat-icon>{{ 'common.cancel' | transloco }}</button>
             <button mat-flat-button type="submit" [disabled]="saving()" [attr.aria-busy]="saving()">
               @if (saving()) { <span class="nx-spin" aria-hidden="true"></span> } @else { <mat-icon>save</mat-icon> }
-              {{ 'common.save' | transloco }}
+              {{ (isEdit() || !canConfigure ? 'common.save' : 'workSites.form.saveAndContinue') | transloco }}
             </button>
           </div>
         </form>
@@ -158,6 +161,19 @@ import { WorkSiteService } from './work-site.service';
               <div><p class="nx-text-small-strong">{{ 'workSites.form.biometrics' | transloco }}</p><p class="nx-text-small">{{ 'workSites.form.biometricsText' | transloco }}</p></div>
             </div>
           </section>
+
+          @if (!isEdit()) {
+            <section class="nx-panel" data-testid="next-steps">
+              <h2 class="nx-text-heading-4">{{ 'workSites.form.nextStepsTitle' | transloco }}</h2>
+              <p class="nx-text-small nx-sec">{{ 'workSites.form.nextStepsText' | transloco }}</p>
+              <ul class="nx-text-small siguientes">
+                <li><mat-icon aria-hidden="true">my_location</mat-icon>{{ 'workSites.form.nextGeofence' | transloco }}</li>
+                <li><mat-icon aria-hidden="true">qr_code_2</mat-icon>{{ 'workSites.form.nextQr' | transloco }}</li>
+                <li><mat-icon aria-hidden="true">bluetooth</mat-icon>{{ 'workSites.form.nextBeacons' | transloco }}</li>
+                <li><mat-icon aria-hidden="true">more_time</mat-icon>{{ 'workSites.form.nextOvertime' | transloco }}</li>
+              </ul>
+            </section>
+          }
 
           @if (isEdit() && site(); as s) {
             <section class="nx-panel">
@@ -198,6 +214,8 @@ export class WorkSiteFormComponent {
   private readonly transloco = inject(TranslocoService);
 
   protected readonly siteId = this.route.snapshot.paramMap.get('id');
+  /** Geocerca, QR, beacons y tiempo extra viven en la página de geocerca (geofence:manage). */
+  protected readonly canConfigure = inject(AuthStore).hasPermission('geofence:manage');
   protected readonly isEdit = computed(() => !!this.siteId);
 
   protected readonly site = signal<WorkSite | null>(null);
@@ -333,7 +351,13 @@ export class WorkSiteFormComponent {
       ? this.service.update(this.siteId, common)
       : this.service.create({ code: raw.code, ...common });
     request$.subscribe({
-      next: () => {
+      next: (saved) => {
+        if (!this.siteId && this.canConfigure) {
+          // Alta: sigue directo con geocerca, QR, beacons y tiempo extra, que necesitan el centro ya creado.
+          this.notify.success(this.transloco.translate('workSites.form.createdContinue'));
+          void this.router.navigate(['/work-sites', saved.id, 'geofence']);
+          return;
+        }
         this.notify.success(this.transloco.translate(this.siteId ? 'workSites.form.updated' : 'workSites.form.created'));
         void this.router.navigate(['/work-sites']);
       },
