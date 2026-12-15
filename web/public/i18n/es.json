@@ -1341,6 +1341,7 @@
     "rejection": "Registro rechazado",
     "live": "En vivo",
     "updated": "actualizado",
+    "filterSites": "Buscar centro de trabajo",
     "search": {
       "label": "Buscar dirección o lugar",
       "placeholder": "Calle, colonia, ciudad…",

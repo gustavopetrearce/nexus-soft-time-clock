@@ -84,7 +84,7 @@ import { DEFAULT_MAP_VIEW, PLACE_ZOOM } from '../../core/ui/map-inline.component
     <section class="nx-panel nx-panel--barra">
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="nx-buscador">
         <mat-icon matPrefix>search</mat-icon>
-        <mat-label>{{ 'map.search' | transloco }}</mat-label>
+        <mat-label>{{ 'map.filterSites' | transloco }}</mat-label>
         <input matInput type="search" [formControl]="searchControl" autocomplete="off" />
       </mat-form-field>
       <div class="nx-fila-indicadores" aria-live="polite">
@@ -216,6 +216,8 @@ export class RealtimeMapComponent implements AfterViewInit, OnDestroy {
     clearInterval(this.pruneTimer);
     this.realtime.disconnect();
     this.map?.remove();
+    // Si la lista de centros llega después de salir de la página, plotSites ya no dibuja.
+    this.map = undefined;
   }
 
   protected loadSites(): void {
