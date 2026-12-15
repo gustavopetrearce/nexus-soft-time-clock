@@ -11,4 +11,5 @@ description: Reglas de checadas, QR, GPS, turnos, contratos, incidencias y sincr
 - Distingue hora oficial del servidor, hora de evento para evaluación offline según política y hora declarada. Respeta zona de horario/centro/empresa, turnos nocturnos y Clock inyectado.
 - Mantén contratos, descansos, cancelaciones, incidencias, horas extra y eventos. No inventes transiciones. El servidor decide el veredicto y el móvil lo aplica.
 - Prueba duplicados, reintentos, medianoche, aislamiento, geocercas y escenarios online/offline afectados.
+- Estados: solo `ACCEPTED` cuenta en reportes. `PENDING_REVIEW` (V47, entrada con retardo que espera aprobación si `company_settings.require_late_approval`) sigue en la secuencia como último evento y hace que todo lo demás se rechace con `LATE_APPROVAL_PENDING` hasta que el supervisor decide el RETARDO. Un permiso `LATE_ARRIVAL` aprobado para el día evita la espera.
 - Fuentes: backend/modules/{attendance,sync,scheduling,geofencing,antifraud}, docs/iteracion-08-registro-asistencia/, docs/iteracion-09-sync-offline/ y ADR-003, ADR-004, ADR-006.
