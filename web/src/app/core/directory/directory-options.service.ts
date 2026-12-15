@@ -19,6 +19,11 @@ export interface WorkSiteOption {
 }
 
 /** "Nombre · código" para mostrar en un selector. */
+export interface DepartmentOption {
+  id: string;
+  name: string;
+}
+
 export function employeeLabel(e: EmployeeOption): string {
   return e.employeeCode ? `${e.fullName} · ${e.employeeCode}` : e.fullName;
 }
@@ -33,10 +38,16 @@ export class DirectoryOptionsService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiBaseUrl}/options`;
 
-  employees(search?: string, limit = 500): Observable<EmployeeOption[]> {
+  employees(search?: string, limit = 500, departmentId?: string): Observable<EmployeeOption[]> {
     let params = new HttpParams().set('limit', limit);
     if (search?.trim()) params = params.set('search', search.trim());
+    if (departmentId) params = params.set('departmentId', departmentId);
     return this.http.get<EmployeeOption[]>(`${this.base}/employees`, { params });
+  }
+
+  /** Departamentos (V46), para elegir de golpe a su personal. */
+  departments(): Observable<DepartmentOption[]> {
+    return this.http.get<DepartmentOption[]>(`${this.base}/departments`);
   }
 
   workSites(): Observable<WorkSiteOption[]> {

@@ -239,7 +239,8 @@
     "DEPARTMENT_SUPERVISOR_INVALID": "El supervisor debe ser un usuario activo que apruebe vacaciones o permisos.",
     "DEPARTMENT_SUPERVISOR_IS_MEMBER": "El supervisor no puede ser parte del personal que supervisa.",
     "DEPARTMENT_MEMBER_NOT_FOUND": "Algún colaborador no existe o está inactivo.",
-    "LATE_DECISION_REQUIRED": "Aprueba o rechaza el retardo: la jornada del colaborador está detenida hasta que se decida."
+    "LATE_DECISION_REQUIRED": "Aprueba o rechaza el retardo: la jornada del colaborador está detenida hasta que se decida.",
+    "SHIFT_OVERLAP": "El turno se empalma con otro que el colaborador ya tiene."
   },
   "companies": {
     "title": "Empresas",
@@ -903,7 +904,14 @@
       "label": "Repetir cada (semanas)",
       "hint": "Para turnos rotativos: con 2, aplica una semana sí y otra no, desde la semana del inicio. Asigna el otro turno empezando la semana siguiente.",
       "summary": "cada {{n}} semanas"
-    }
+    },
+    "collaborators": "Colaboradores",
+    "selectedCount": "{{n}} seleccionados",
+    "addDepartment": "Agregar todo un departamento",
+    "addDepartmentHint": "Suma a la selección a todo su personal.",
+    "clearCollaborators": "Quitar todos",
+    "assignmentsOfOne": "Elige un solo colaborador para ver sus asignaciones.",
+    "assignmentsCreated": "Turno asignado a {{n}} colaboradores."
   },
   "settings": {
     "subtitle": "Parámetros generales de la empresa. Aplican a todo el tenant.",

@@ -1,5 +1,10 @@
 package com.condor.nexussoft.timeclock.scheduling.infrastructure.persistence;
 
+import java.util.Set;
+import java.util.Map;
+import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Collection;
 import com.condor.nexussoft.timeclock.scheduling.domain.port.out.TenantDirectoryPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -27,6 +32,23 @@ public class TenantDirectoryAdapter implements TenantDirectoryPort {
     @Override
     public boolean isTenantWorkSite(UUID tenantId, UUID workSiteId) {
         return exists("SELECT count(*) FROM work_sites WHERE id = ? AND tenant_id = ?", tenantId, workSiteId);
+    }
+
+    @Override
+    public Set<UUID> tenantUsers(UUID tenantId, Collection<UUID> userIds) {
+        if (userIds.isEmpty()) return Set.of();
+        return new HashSet<>(jdbc.queryForList("SELECT id FROM users WHERE tenant_id = ? AND id = ANY(?)",
+                UUID.class, tenantId, userIds.toArray(UUID[]::new)));
+    }
+
+    @Override
+    public Map<UUID, String> userNames(UUID tenantId, Collection<UUID> userIds) {
+        Map<UUID, String> names = new HashMap<>();
+        if (userIds.isEmpty()) return names;
+        jdbc.query("SELECT id, trim(concat(first_name, ' ', last_name)) FROM users WHERE tenant_id = ? AND id = ANY(?)",
+                rs -> { names.put(rs.getObject(1, UUID.class), rs.getString(2)); },
+                tenantId, userIds.toArray(UUID[]::new));
+        return names;
     }
 
     private boolean exists(String sql, UUID tenantId, UUID id) {

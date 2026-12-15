@@ -52,7 +52,7 @@ public class NoticeMailer implements DisposableBean {
     }
 
     void send(UserNotice notice) {
-        Recipient to = recipient(notice.userId());
+        Recipient to = recipient(notice.tenantId(), notice.userId());
         if (to == null) return;
         try {
             MimeMessage message = mail.createMimeMessage();
@@ -71,10 +71,10 @@ public class NoticeMailer implements DisposableBean {
     record Recipient(String email, String firstName) {
     }
 
-    private Recipient recipient(java.util.UUID userId) {
+    private Recipient recipient(java.util.UUID tenantId, java.util.UUID userId) {
         try {
-            List<Recipient> r = jdbc.query("SELECT email, first_name FROM users WHERE id = ?",
-                    (rs, i) -> new Recipient(rs.getString(1), rs.getString(2)), userId);
+            List<Recipient> r = jdbc.query("SELECT email, first_name FROM users WHERE id = ? AND tenant_id = ?",
+                    (rs, i) -> new Recipient(rs.getString(1), rs.getString(2)), userId, tenantId);
             return r.isEmpty() || r.get(0).email() == null || r.get(0).email().isBlank() ? null : r.get(0);
         } catch (RuntimeException e) {
             return null;

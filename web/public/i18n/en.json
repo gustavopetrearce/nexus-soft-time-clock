@@ -239,7 +239,8 @@
     "DEPARTMENT_SUPERVISOR_INVALID": "The supervisor must be an active user who approves vacations or permits.",
     "DEPARTMENT_SUPERVISOR_IS_MEMBER": "The supervisor cannot be part of the staff they supervise.",
     "DEPARTMENT_MEMBER_NOT_FOUND": "Some employee does not exist or is inactive.",
-    "LATE_DECISION_REQUIRED": "Approve or reject the late arrival: the employee's shift is on hold until it's decided."
+    "LATE_DECISION_REQUIRED": "Approve or reject the late arrival: the employee's shift is on hold until it's decided.",
+    "SHIFT_OVERLAP": "The shift was not assigned to anyone because it overlaps a shift they already have. Switch to Spanish to see who and when."
   },
   "companies": {
     "title": "Companies",
@@ -903,7 +904,14 @@
       "label": "Repeat every (weeks)",
       "hint": "For rotating shifts: with 2 it applies every other week, from the start week. Assign the other shift starting the following week.",
       "summary": "every {{n}} weeks"
-    }
+    },
+    "collaborators": "Employees",
+    "selectedCount": "{{n}} selected",
+    "addDepartment": "Add a whole department",
+    "addDepartmentHint": "Adds all its staff to the selection.",
+    "clearCollaborators": "Clear all",
+    "assignmentsOfOne": "Pick a single employee to see their assignments.",
+    "assignmentsCreated": "Shift assigned to {{n}} employees."
   },
   "settings": {
     "subtitle": "General company parameters. They apply to the whole tenant.",

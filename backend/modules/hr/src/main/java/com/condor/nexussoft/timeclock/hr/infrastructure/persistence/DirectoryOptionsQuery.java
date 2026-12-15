@@ -23,6 +23,8 @@ public class DirectoryOptionsQuery {
 
     public record WorkSite(UUID id, String code, String name) {}
 
+    public record Department(UUID id, String name) {}
+
     @PersistenceContext
     private EntityManager em;
 
@@ -33,17 +35,31 @@ public class DirectoryOptionsQuery {
     @Transactional(readOnly = true)
     @SuppressWarnings("unchecked")
     public List<Collaborator> collaborators(UUID tenantId, String search, int limit) {
+        return collaborators(tenantId, search, null, limit);
+    }
+
+    /** Igual, y con {@code departmentId} solo el personal de ese departamento (V46). */
+    @Transactional(readOnly = true)
+    @SuppressWarnings("unchecked")
+    public List<Collaborator> collaborators(UUID tenantId, String search, UUID departmentId, int limit) {
         boolean filtered = search != null && !search.isBlank();
         String sql = "select id, trim(concat(first_name, ' ', last_name)), employee_code from users"
                 + " where tenant_id = :tenant and is_platform_admin = false and status <> 'INACTIVE'"
                 + (filtered
                         ? " and (concat(first_name, ' ', last_name) ilike :q or coalesce(employee_code, '') ilike :q)"
                         : "")
+                + (departmentId != null
+                        ? " and exists (select 1 from department_members dm where dm.user_id = users.id"
+                          + " and dm.department_id = :department and dm.tenant_id = :tenant)"
+                        : "")
                 + " order by first_name, last_name, id";
         var query = em.createNativeQuery(sql).setParameter("tenant", tenantId)
                 .setMaxResults(Math.min(Math.max(1, limit), MAX_LIMIT));
         if (filtered) {
             query.setParameter("q", "%" + escapeLike(search.trim()) + "%");
+        }
+        if (departmentId != null) {
+            query.setParameter("department", departmentId);
         }
         List<Object[]> rows = query.getResultList();
         return rows.stream().map(r -> new Collaborator((UUID) r[0], (String) r[1], (String) r[2])).toList();
@@ -58,6 +74,18 @@ public class DirectoryOptionsQuery {
                 .setMaxResults(MAX_LIMIT)
                 .getResultList();
         return rows.stream().map(r -> new WorkSite((UUID) r[0], (String) r[1], (String) r[2])).toList();
+    }
+
+    /** Departamentos del tenant (V46), para elegir de golpe a su personal. */
+    @Transactional(readOnly = true)
+    @SuppressWarnings("unchecked")
+    public List<Department> departments(UUID tenantId) {
+        List<Object[]> rows = em.createNativeQuery(
+                        "select id, name from departments where tenant_id = :tenant order by lower(name)")
+                .setParameter("tenant", tenantId)
+                .setMaxResults(MAX_LIMIT)
+                .getResultList();
+        return rows.stream().map(r -> new Department((UUID) r[0], (String) r[1])).toList();
     }
 
     /** Escapa los comodines de LIKE para que "50%" busque literalmente. */

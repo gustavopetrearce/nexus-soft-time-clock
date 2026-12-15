@@ -40,7 +40,7 @@ describe('AddressSearchComponent', () => {
     const { AddressSearchComponent } = await import('./address-search.component');
     spyOn(window, 'fetch').and.callFake(((input: RequestInfo | URL) => fetchImpl(String(input))) as typeof fetch);
     await TestBed.configureTestingModule({
-      imports: [AddressSearchComponent, TranslocoTestingModule.forRoot({ langs: { es: {} }, translocoConfig: { defaultLang: 'es' } })],
+      imports: [AddressSearchComponent, TranslocoTestingModule.forRoot({ langs: { es: {} }, translocoConfig: { availableLangs: ['es'], defaultLang: 'es' } })],
       providers: [provideNoopAnimations()],
     }).compileComponents();
     const fixture = TestBed.createComponent(AddressSearchComponent);

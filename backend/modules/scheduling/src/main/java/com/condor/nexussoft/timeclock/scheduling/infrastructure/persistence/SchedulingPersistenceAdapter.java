@@ -1,5 +1,8 @@
 package com.condor.nexussoft.timeclock.scheduling.infrastructure.persistence;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+import java.time.LocalDate;
+import java.util.Collection;
 import com.condor.nexussoft.timeclock.scheduling.domain.Schedule;
 import com.condor.nexussoft.timeclock.scheduling.domain.ShiftAssignment;
 import com.condor.nexussoft.timeclock.scheduling.domain.port.out.ScheduleRepositoryPort;
@@ -20,9 +23,11 @@ public class SchedulingPersistenceAdapter implements ScheduleRepositoryPort, Shi
 
     private final ScheduleJpaRepository scheduleRepo;
     private final ShiftAssignmentJpaRepository assignmentRepo;
+    private final JdbcTemplate jdbc;
 
     public SchedulingPersistenceAdapter(ScheduleJpaRepository scheduleRepo,
-                                        ShiftAssignmentJpaRepository assignmentRepo) {
+                                        ShiftAssignmentJpaRepository assignmentRepo, JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
         this.scheduleRepo = scheduleRepo;
         this.assignmentRepo = assignmentRepo;
     }
@@ -70,6 +75,30 @@ public class SchedulingPersistenceAdapter implements ScheduleRepositoryPort, Shi
         assignmentRepo.save(new ShiftAssignmentJpaEntity(a.id(), a.tenantId(), a.userId(), a.shiftId(),
                 a.workSiteId(), a.validFrom(), a.validTo(), a.weekdaysMask(), a.everyWeeks()));
         return a;
+    }
+
+    @Override
+    public List<ShiftAssignment> findCurrentByUsers(Collection<UUID> userIds, UUID tenantId, LocalDate from) {
+        return userIds.isEmpty() ? List.of()
+                : assignmentRepo.findCurrentByUsers(userIds, tenantId, from).stream().map(this::toAssignment).toList();
+    }
+
+    /** JDBC en lote: {@code save} de JPA con id asignado haría un SELECT antes de cada INSERT. */
+    @Override
+    public void saveAll(List<ShiftAssignment> list) {
+        jdbc.batchUpdate("INSERT INTO shift_assignments (id, tenant_id, user_id, shift_id, work_site_id, valid_from,"
+                        + " valid_to, weekdays, every_weeks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", list, 200,
+                (ps, a) -> {
+                    ps.setObject(1, a.id());
+                    ps.setObject(2, a.tenantId());
+                    ps.setObject(3, a.userId());
+                    ps.setObject(4, a.shiftId());
+                    ps.setObject(5, a.workSiteId());
+                    ps.setObject(6, a.validFrom());
+                    ps.setObject(7, a.validTo());
+                    ps.setObject(8, a.weekdaysMask() == null ? null : a.weekdaysMask().shortValue(), java.sql.Types.SMALLINT);
+                    ps.setShort(9, (short) a.everyWeeks());
+                });
     }
 
     @Override

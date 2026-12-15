@@ -33,4 +33,6 @@ public interface DepartmentRepositoryPort {
     void removeMember(UUID tenantId, UUID departmentId, UUID userId);
 
     List<Person> supervisorOptions(UUID tenantId);
+
+    boolean isEligibleSupervisor(UUID tenantId, UUID userId);
 }

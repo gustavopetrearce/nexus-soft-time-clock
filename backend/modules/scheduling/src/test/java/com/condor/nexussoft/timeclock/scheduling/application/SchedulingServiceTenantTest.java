@@ -47,7 +47,7 @@ class SchedulingServiceTenantTest {
     void setUp() {
         service = new SchedulingService(schedules, shifts, assignments, directory);
         when(shifts.findByIdAndTenant(shiftId, tenant)).thenReturn(Optional.of(mock(Shift.class)));
-        when(directory.isTenantUser(tenant, userId)).thenReturn(true);
+        when(directory.tenantUsers(tenant, java.util.List.of(userId))).thenReturn(java.util.Set.of(userId));
         when(directory.isTenantWorkSite(tenant, siteId)).thenReturn(true);
     }
 
@@ -57,10 +57,10 @@ class SchedulingServiceTenantTest {
 
     @Test
     void colaboradorDeOtroTenant_noSeEncuentra() {
-        when(directory.isTenantUser(tenant, userId)).thenReturn(false);
+        when(directory.tenantUsers(tenant, java.util.List.of(userId))).thenReturn(java.util.Set.of());
 
         assertThatThrownBy(() -> service.assignShift(tenant, command())).isInstanceOf(ResourceNotFoundException.class);
-        verify(assignments, never()).save(any());
+        verify(assignments, never()).saveAll(any());
     }
 
     @Test
@@ -68,6 +68,6 @@ class SchedulingServiceTenantTest {
         when(directory.isTenantWorkSite(tenant, siteId)).thenReturn(false);
 
         assertThatThrownBy(() -> service.assignShift(tenant, command())).isInstanceOf(ResourceNotFoundException.class);
-        verify(assignments, never()).save(any());
+        verify(assignments, never()).saveAll(any());
     }
 }

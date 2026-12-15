@@ -1,5 +1,6 @@
 package com.condor.nexussoft.timeclock.hr.infrastructure.web;
 
+import java.util.UUID;
 import com.condor.nexussoft.timeclock.hr.infrastructure.persistence.DirectoryOptionsQuery;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -33,8 +34,15 @@ public class DirectoryOptionsController {
     public List<DirectoryOptionsQuery.Collaborator> employees(
             Authentication auth,
             @RequestParam(required = false) String search,
+            @RequestParam(required = false) UUID departmentId,
             @RequestParam(defaultValue = "500") int limit) {
-        return options.collaborators(CurrentUser.tenantId(auth), search, limit);
+        return options.collaborators(CurrentUser.tenantId(auth), search, departmentId, limit);
+    }
+
+    @GetMapping("/departments")
+    @PreAuthorize("hasAnyAuthority('schedule:manage','department:manage')")
+    public List<DirectoryOptionsQuery.Department> departments(Authentication auth) {
+        return options.departments(CurrentUser.tenantId(auth));
     }
 
     @GetMapping("/work-sites")

@@ -71,4 +71,30 @@ class ShiftAssignmentTest {
         assertThatThrownBy(() -> asignacion(LUNES, null, 0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> asignacion(LUNES, null, 9)).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void empalme_soloDiasEnComun_yRotacionesQueAlternanNoChocan() {
+        assertThat(asignacion(LUNES, Set.of(MONDAY, WEDNESDAY), 1).sharedDays(asignacion(LUNES, Set.of(), 1)))
+                .containsExactlyInAnyOrder(MONDAY, WEDNESDAY);
+        assertThat(asignacion(LUNES, Set.of(MONDAY), 1).sharedDays(asignacion(LUNES, Set.of(THURSDAY, FRIDAY), 1))).isEmpty();
+        // Una semana de día y otra de noche: nunca coinciden.
+        assertThat(asignacion(LUNES, Set.of(), 2).sharedDays(asignacion(LUNES.plusWeeks(1), Set.of(), 2))).isEmpty();
+        assertThat(asignacion(LUNES, Set.of(), 2).sharedDays(asignacion(LUNES.plusWeeks(2), Set.of(), 2))).isNotEmpty();
+        // Vigencias que no se tocan.
+        ShiftAssignment enero = new ShiftAssignment(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), null, LUNES, LUNES.plusDays(20), null, 1);
+        assertThat(enero.sharedDays(asignacion(LUNES.plusDays(21), Set.of(), 1))).isEmpty();
+    }
+
+    @Test
+    void empalme_deHorarios_incluidoElNocturnoQueInvadeLaManana() {
+        assertThat(turno("08:00", "16:00").overlapWith(turno("14:00", "22:00"))).containsExactly(14 * 60, 16 * 60);
+        assertThat(turno("08:00", "14:00").overlapWith(turno("14:00", "22:00"))).isNull();
+        assertThat(turno("22:00", "06:00").overlapWith(turno("05:00", "13:00"))).containsExactly(29 * 60, 30 * 60);
+    }
+
+    private static Shift turno(String inicio, String fin) {
+        return Shift.create(UUID.randomUUID(), UUID.randomUUID(), "T", java.time.LocalTime.parse(inicio),
+                java.time.LocalTime.parse(fin), false, 0, 0, 0, 0, 0);
+    }
 }

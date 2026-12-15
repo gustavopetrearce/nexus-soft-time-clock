@@ -1,5 +1,7 @@
 package com.condor.nexussoft.timeclock.scheduling.infrastructure.web.dto;
 
+import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.NotEmpty;
 import java.util.Set;
 import java.util.List;
 import java.time.DayOfWeek;
@@ -26,6 +28,17 @@ public final class AssignmentDtos {
             /** V48: días en que rige; vacío o nulo = todos. */
             Set<DayOfWeek> weekdays,
             /** V48: rige una semana de cada N (1 = todas). */
+            @Min(1) @Max(ShiftAssignment.MAX_EVERY_WEEKS) Integer everyWeeks) {
+    }
+
+    /** Varios colaboradores a la vez (máx. 500, el tope de los selectores). */
+    public record BulkAssignmentRequest(
+            @NotEmpty @Size(max = 500) List<@NotNull UUID> userIds,
+            @NotNull UUID shiftId,
+            UUID workSiteId,
+            @NotNull LocalDate validFrom,
+            LocalDate validTo,
+            Set<DayOfWeek> weekdays,
             @Min(1) @Max(ShiftAssignment.MAX_EVERY_WEEKS) Integer everyWeeks) {
     }
 

@@ -1,5 +1,16 @@
 package com.condor.nexussoft.timeclock.scheduling.application;
 
+import java.util.Map;
+import java.time.LocalDate;
+import java.util.stream.Collectors;
+import java.util.Set;
+import java.util.Locale;
+import java.util.ArrayList;
+import java.time.format.TextStyle;
+import java.time.format.DateTimeFormatter;
+import java.time.LocalTime;
+import java.time.DayOfWeek;
+import com.condor.nexussoft.timeclock.shared.domain.ConflictException;
 import com.condor.nexussoft.timeclock.scheduling.domain.Schedule;
 import com.condor.nexussoft.timeclock.scheduling.domain.Shift;
 import com.condor.nexussoft.timeclock.scheduling.domain.ShiftAssignment;
@@ -124,16 +135,86 @@ public class SchedulingService implements SchedulingUseCase {
     @Override
     @Transactional
     public ShiftAssignment assignShift(UUID tenantId, SchedulingCommands.AssignShiftCommand c) {
-        shifts.findByIdAndTenant(c.shiftId(), tenantId)
-                .orElseThrow(() -> new ResourceNotFoundException("Turno", c.shiftId()));
-        if (!directory.isTenantUser(tenantId, c.userId())) {
-            throw new ResourceNotFoundException("Colaborador", c.userId());
+        return assign(tenantId, List.of(c.userId()), c.shiftId(), c.workSiteId(), c.validFrom(), c.validTo(),
+                c.weekdays(), c.everyWeeks()).get(0);
+    }
+
+    @Override
+    @Transactional
+    public List<ShiftAssignment> assignShiftToMany(UUID tenantId, SchedulingCommands.AssignShiftToManyCommand c) {
+        return assign(tenantId, c.userIds().stream().distinct().toList(), c.shiftId(), c.workSiteId(), c.validFrom(),
+                c.validTo(), c.weekdays(), c.everyWeeks());
+    }
+
+    private static final int MAX_LISTED = 10;
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /**
+     * Todo o nada. Consultas fijas sin importar cuántos colaboradores: turno, centro, usuarios del
+     * tenant, asignaciones vigentes de todos, sus turnos y (solo si chocan) los nombres; luego un
+     * INSERT en lote. Si alguna se empalma, 409 con todos los empalmes en el mensaje.
+     */
+    private List<ShiftAssignment> assign(UUID tenantId, List<UUID> userIds, UUID shiftId, UUID workSiteId,
+                                         LocalDate validFrom, LocalDate validTo, Set<DayOfWeek> weekdays, int everyWeeks) {
+        Shift shift = shifts.findByIdAndTenant(shiftId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Turno", shiftId));
+        if (workSiteId != null && !directory.isTenantWorkSite(tenantId, workSiteId)) {
+            throw new ResourceNotFoundException("Centro de trabajo", workSiteId);
         }
-        if (c.workSiteId() != null && !directory.isTenantWorkSite(tenantId, c.workSiteId())) {
-            throw new ResourceNotFoundException("Centro de trabajo", c.workSiteId());
+        Set<UUID> known = directory.tenantUsers(tenantId, userIds);
+        userIds.stream().filter(id -> !known.contains(id)).findFirst().ifPresent(id -> {
+            throw new ResourceNotFoundException("Colaborador", id);
+        });
+
+        List<ShiftAssignment> created = userIds.stream()
+                .map(u -> ShiftAssignment.create(tenantId, u, shiftId, workSiteId, validFrom, validTo, weekdays, everyWeeks))
+                .toList();
+        Map<UUID, List<ShiftAssignment>> current = assignments.findCurrentByUsers(userIds, tenantId, validFrom).stream()
+                .collect(Collectors.groupingBy(ShiftAssignment::userId));
+        Map<UUID, Shift> shiftsById = shifts.findByIdsAndTenant(current.values().stream().flatMap(List::stream)
+                        .map(ShiftAssignment::shiftId).collect(Collectors.toSet()), tenantId).stream()
+                .collect(Collectors.toMap(Shift::id, x -> x));
+
+        record Clash(UUID userId, ShiftAssignment existing, Shift other, Set<DayOfWeek> days, int[] range) {}
+        List<Clash> clashes = new ArrayList<>();
+        for (ShiftAssignment a : created) {
+            for (ShiftAssignment existing : current.getOrDefault(a.userId(), List.of())) {
+                Set<DayOfWeek> days = a.sharedDays(existing);
+                Shift other = shiftsById.get(existing.shiftId());
+                int[] range = days.isEmpty() || other == null ? null : shift.overlapWith(other);
+                if (range != null) clashes.add(new Clash(a.userId(), existing, other, days, range));
+            }
         }
-        return assignments.save(ShiftAssignment.create(tenantId, c.userId(), c.shiftId(),
-                c.workSiteId(), c.validFrom(), c.validTo(), c.weekdays(), c.everyWeeks()));
+        if (!clashes.isEmpty()) {
+            Map<UUID, String> names = directory.userNames(tenantId, clashes.stream().map(Clash::userId).distinct().toList());
+            List<String> lines = clashes.stream().map(k -> names.getOrDefault(k.userId(), String.valueOf(k.userId()))
+                    + " ya tiene «" + k.other().name() + "» (" + hhmm(k.other().startTime()) + "–" + hhmm(k.other().endTime())
+                    + ", desde " + k.existing().validFrom().format(DATE)
+                    + (k.existing().validTo() == null ? "" : " hasta " + k.existing().validTo().format(DATE))
+                    + "): se empalma " + dayList(k.days()) + " de " + minute(k.range()[0]) + " a " + minute(k.range()[1]))
+                    .toList();
+            String more = lines.size() > MAX_LISTED ? "; y " + (lines.size() - MAX_LISTED) + " más" : "";
+            throw new ConflictException("SHIFT_OVERLAP",
+                    "No se asignó el turno a nadie porque se empalma con otro que ya tienen. "
+                            + String.join("; ", lines.subList(0, Math.min(MAX_LISTED, lines.size()))) + more + ".");
+        }
+        assignments.saveAll(created);
+        return created;
+    }
+
+    private static String dayList(Set<DayOfWeek> days) {
+        if (days.size() == 7) return "todos los días";
+        return days.stream().sorted()
+                .map(d -> d.getDisplayName(TextStyle.SHORT, Locale.forLanguageTag("es")).replace(".", ""))
+                .collect(Collectors.joining(", "));
+    }
+
+    private static String hhmm(LocalTime t) {
+        return t.format(DateTimeFormatter.ofPattern("HH:mm"));
+    }
+
+    private static String minute(int m) {
+        return hhmm(LocalTime.of((m / 60) % 24, m % 60));
     }
 
     @Override
