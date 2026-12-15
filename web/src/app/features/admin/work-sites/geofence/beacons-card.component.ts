@@ -43,11 +43,27 @@ const INSTANCE = /^(0x)?[0-9a-fA-F\s:-]{12,30}$/;
       ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--nx-space-gap-related); }
       li { display: flex; align-items: center; justify-content: space-between; gap: var(--nx-space-gap-inline); }
       .nx-id { word-break: break-all; font-family: var(--nx-font-family-mono, monospace); }
+      .cab { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: var(--nx-space-gap-inline); cursor: pointer; border-radius: var(--nx-radius-sm); }
+      .cab:focus-visible { outline: 2px solid var(--nx-color-border-focus, var(--nx-color-action-primary)); outline-offset: 4px; }
+      .cab h2 { flex: 1; }
+      .cab mat-icon { transition: transform 150ms ease; }
+      .cab[aria-expanded='true'] mat-icon { transform: rotate(180deg); }
+      .cuerpo { display: flex; flex-direction: column; gap: var(--nx-space-gap-related); margin-top: var(--nx-space-3); }
     `,
   ],
   template: `
     <section class="nx-panel" [attr.aria-label]="'beacons.title' | transloco">
-      <h2 class="nx-text-heading-4">{{ 'beacons.title' | transloco }}</h2>
+      <button type="button" class="cab" [attr.aria-expanded]="open()" aria-controls="beacons-cuerpo"
+              (click)="open.set(!open())" data-testid="beacons-toggle">
+        <h2 class="nx-text-heading-4">{{ 'beacons.title' | transloco }}</h2>
+        @if (settings(); as s) {
+          <span class="nx-text-small nx-sec" data-testid="beacons-summary">{{ summary(s) }}</span>
+        }
+        <mat-icon aria-hidden="true">expand_more</mat-icon>
+      </button>
+
+      @if (open()) {
+      <div class="cuerpo" id="beacons-cuerpo">
       <p class="nx-text-small nx-sec">{{ 'beacons.text' | transloco }}</p>
 
       @if (settings(); as s) {
@@ -96,6 +112,8 @@ const INSTANCE = /^(0x)?[0-9a-fA-F\s:-]{12,30}$/;
           </button>
         </form>
       }
+      </div>
+      }
     </section>
   `,
 })
@@ -110,6 +128,8 @@ export class BeaconsCardComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
 
   protected readonly busy = signal(false);
+  /** Cerrada por defecto: es opcional y ocupa mucho espacio; el encabezado muestra el resumen. */
+  protected readonly open = signal(false);
   protected readonly settings = signal<BeaconSettings | null>(null);
 
   protected readonly form = this.fb.nonNullable.group({
@@ -117,6 +137,14 @@ export class BeaconsCardComponent implements OnInit {
     instanceId: this.fb.nonNullable.control('', [Validators.required, Validators.pattern(INSTANCE)]),
     label: this.fb.nonNullable.control(''),
   });
+
+  /** «Exigido · 2 beacons» / «No exigido · sin beacons». */
+  protected summary(s: BeaconSettings): string {
+    const t = (k: string, p?: Record<string, unknown>) => this.transloco.translate(k, p);
+    const count = s.beacons.length === 0 ? t('beacons.summaryNone')
+      : s.beacons.length === 1 ? t('beacons.summaryOne') : t('beacons.summaryMany', { count: s.beacons.length });
+    return t(s.required ? 'beacons.summaryRequired' : 'beacons.summaryOptional') + ' · ' + count;
+  }
 
   ngOnInit(): void {
     this.reload();

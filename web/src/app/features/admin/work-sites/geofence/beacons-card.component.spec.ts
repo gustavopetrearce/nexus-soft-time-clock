@@ -25,8 +25,35 @@ describe('BeaconsCardComponent · beacons Bluetooth por centro', () => {
     const fixture = TestBed.createComponent(BeaconsCardComponent);
     fixture.componentRef.setInput('workSiteId', 's1');
     fixture.detectChanges();
-    return { fixture, el: fixture.nativeElement as HTMLElement, service };
+    const el = fixture.nativeElement as HTMLElement;
+    // La sección viene cerrada; se abre para editar.
+    el.querySelector<HTMLButtonElement>('[data-testid="beacons-toggle"]')!.click();
+    fixture.detectChanges();
+    return { fixture, el, service };
   }
+
+  it('viene cerrada y el encabezado resume la configuración', () => {
+    const service = jasmine.createSpyObj<GeofenceService>('GeofenceService', ['beacons']);
+    service.beacons.and.returnValue(of(withOne));
+    TestBed.configureTestingModule({
+      imports: [translocoTesting()],
+      providers: [{ provide: GeofenceService, useValue: service }, provideNoopAnimations()],
+    });
+    const fixture = TestBed.createComponent(BeaconsCardComponent);
+    fixture.componentRef.setInput('workSiteId', 's1');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const toggle = el.querySelector<HTMLButtonElement>('[data-testid="beacons-toggle"]')!;
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(el.querySelector('form')).toBeNull();
+    expect(el.querySelector('[data-testid="beacons-summary"]')!.textContent).toContain('1 beacon');
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(el.querySelector('form')).not.toBeNull();
+  });
 
   it('sin beacons no se puede exigir', () => {
     const { el } = setup(empty);

@@ -1527,6 +1527,11 @@
     "notFoundHint": "Pide al administrador el enlace actual de la pantalla del QR."
   },
   "beacons": {
+    "summaryRequired": "Exigido",
+    "summaryOptional": "No exigido",
+    "summaryNone": "sin beacons",
+    "summaryOne": "1 beacon",
+    "summaryMany": "{{count}} beacons",
     "title": "Beacons Bluetooth",
     "text": "Opcional. Instala uno o más beacons Eddystone-UID en la sede y exige que el celular detecte alguno al registrar. Es una capa más junto a la geocerca, el QR y la selfie.",
     "require": "Exigir beacon al registrar",
