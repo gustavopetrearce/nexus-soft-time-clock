@@ -1,5 +1,7 @@
 package com.condor.nexussoft.timeclock.hr.application;
 
+import com.condor.nexussoft.timeclock.hr.domain.port.out.DepartmentScopePort;
+
 import com.condor.nexussoft.timeclock.hr.domain.VacationRequest;
 import com.condor.nexussoft.timeclock.hr.domain.VacationRequest.CancellationStatus;
 import com.condor.nexussoft.timeclock.hr.domain.VacationStatus;
@@ -53,7 +55,7 @@ class VacationRequestServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).plusHours(12).toInstant(), ZoneId.of("UTC"));
-        service = new VacationRequestService(requests, policies, clock);
+        service = new VacationRequestService(requests, policies, DepartmentScopePort.unrestricted(), clock);
         when(requests.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 

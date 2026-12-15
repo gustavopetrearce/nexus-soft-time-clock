@@ -1,5 +1,7 @@
 package com.condor.nexussoft.timeclock.hr.application;
 
+import com.condor.nexussoft.timeclock.hr.domain.port.out.DepartmentScopePort;
+
 import com.condor.nexussoft.timeclock.hr.domain.PayStatus;
 import com.condor.nexussoft.timeclock.hr.domain.Permit;
 import com.condor.nexussoft.timeclock.hr.domain.PermitReason;
@@ -56,7 +58,7 @@ class PermitServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PermitService(permits, policies);
+        service = new PermitService(permits, policies, DepartmentScopePort.unrestricted());
         when(permits.isCollaborator(tenant, employee)).thenReturn(true);
         when(policies.findByTenant(tenant)).thenReturn(Optional.empty());   // defaults: solo hábiles
         when(permits.save(any())).thenAnswer(inv -> inv.getArgument(0));

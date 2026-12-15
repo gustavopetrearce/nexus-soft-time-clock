@@ -8,7 +8,9 @@ import com.condor.nexussoft.timeclock.hr.domain.VacationPolicy;
 import com.condor.nexussoft.timeclock.hr.domain.VacationRequest;
 import com.condor.nexussoft.timeclock.hr.domain.VacationStatus;
 import com.condor.nexussoft.timeclock.hr.domain.port.in.VacationRequestUseCase;
+import com.condor.nexussoft.timeclock.hr.domain.port.out.DepartmentScopePort;
 import com.condor.nexussoft.timeclock.hr.domain.port.out.VacationPolicyRepositoryPort;
+import com.condor.nexussoft.timeclock.shared.domain.AuthorizationException;
 import com.condor.nexussoft.timeclock.hr.domain.port.out.VacationRequestRepositoryPort;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -37,16 +39,20 @@ public class VacationRequestService implements VacationRequestUseCase {
 
     private final VacationRequestRepositoryPort requests;
     private final VacationPolicyRepositoryPort policies;
+    private final DepartmentScopePort scope;
     private final Clock clock;
 
     @Autowired
-    public VacationRequestService(VacationRequestRepositoryPort requests, VacationPolicyRepositoryPort policies) {
-        this(requests, policies, Clock.systemDefaultZone());
+    public VacationRequestService(VacationRequestRepositoryPort requests, VacationPolicyRepositoryPort policies,
+                                  DepartmentScopePort scope) {
+        this(requests, policies, scope, Clock.systemDefaultZone());
     }
 
-    VacationRequestService(VacationRequestRepositoryPort requests, VacationPolicyRepositoryPort policies, Clock clock) {
+    VacationRequestService(VacationRequestRepositoryPort requests, VacationPolicyRepositoryPort policies,
+                           DepartmentScopePort scope, Clock clock) {
         this.requests = requests;
         this.policies = policies;
+        this.scope = scope;
         this.clock = clock;
     }
 
@@ -66,9 +72,10 @@ public class VacationRequestService implements VacationRequestUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public PagedResult<VacationRequest> list(UUID tenantId, VacationStatus status, boolean cancellationPending,
-                                             String search, int page, int size) {
-        return requests.search(tenantId, status, cancellationPending, search, page, size);
+    public PagedResult<VacationRequest> list(UUID tenantId, UUID actorId, VacationStatus status,
+                                             boolean cancellationPending, String search, int page, int size) {
+        return requests.search(tenantId, status, cancellationPending, search, scope.listScope(tenantId, actorId),
+                page, size);
     }
 
     @Override
@@ -85,6 +92,9 @@ public class VacationRequestService implements VacationRequestUseCase {
         }
         if (c.userId() == null || !requests.isTenantUser(c.tenantId(), c.userId())) {
             throw new NoSuchElementException("Colaborador no encontrado.");
+        }
+        if (c.requestedBy() != null && !c.requestedBy().equals(c.userId())) {
+            requireScope(c.tenantId(), c.requestedBy(), c.userId());
         }
         if (requests.overlaps(c.tenantId(), c.userId(), c.startDate(), c.endDate())) {
             throw new IllegalStateException("El colaborador ya tiene una solicitud vigente que se traslapa con este periodo.");
@@ -112,6 +122,7 @@ public class VacationRequestService implements VacationRequestUseCase {
     public VacationRequest resolve(ResolveCommand c) {
         VacationRequest r = requests.find(c.tenantId(), c.requestId())
                 .orElseThrow(() -> new NoSuchElementException("Solicitud de vacaciones no encontrada."));
+        requireScope(c.tenantId(), c.resolvedBy(), r.userId());
         if (r.status() != VacationStatus.PENDING) {
             throw new IllegalStateException("La solicitud ya fue resuelta.");
         }
@@ -151,12 +162,21 @@ public class VacationRequestService implements VacationRequestUseCase {
     public VacationRequest resolveCancellation(ResolveCancellationCommand c) {
         VacationRequest r = requests.find(c.tenantId(), c.requestId())
                 .orElseThrow(() -> new NoSuchElementException("Solicitud de vacaciones no encontrada."));
+        requireScope(c.tenantId(), c.resolvedBy(), r.userId());
         if (!r.cancellationPending()) {
             throw new IllegalStateException("No hay una solicitud de cancelación por resolver.");
         }
         return announce(requests.save(r.resolveCancellation(c.accept(), c.resolvedBy(), trimToNull(c.note()),
                 OffsetDateTime.now(ZoneOffset.UTC))),
                 c.accept() ? "CANCELLATION_ACCEPTED" : "CANCELLATION_REJECTED", c.resolvedBy(), trimToNull(c.note()));
+    }
+
+    /** Solo el supervisor del departamento del colaborador (o quien no tiene recorte) decide sus vacaciones. */
+    private void requireScope(UUID tenantId, UUID actorId, UUID employeeId) {
+        if (!scope.covers(tenantId, actorId, employeeId)) {
+            throw new AuthorizationException("DEPARTMENT_SCOPE",
+                    "Solo el supervisor del departamento del colaborador puede decidir sus vacaciones.");
+        }
     }
 
     /** Fecha de hoy para decidir si unas vacaciones aprobadas ya empezaron. */

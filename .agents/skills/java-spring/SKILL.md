@@ -10,4 +10,6 @@ description: Desarrollo Java 21, Spring Boot 3.3.4 y arquitectura hexagonal del 
 - Aplica SOLID y Strategy, Factory, Decorator o State únicamente cuando resuelvan una variación real. No conviertas el monolito modular en microservicios.
 - Usa Clock inyectado, evita N+1 y consultas ilimitadas. Conserva el huso deliberadamente no UTC de las pruebas.
 - Usa JUnit, ArchUnit y Testcontainers según el cambio; ejecuta `mvn -B verify` desde backend o pruebas focalizadas con -pl y -am.
+- Entre módulos no hay dependencia de compilación: si un módulo necesita datos de otro (nombres de `users`, permisos, departamentos), los lee con SQL nativo en su adaptador de persistencia (`EmployeeDirectoryQuery`, `PermitPersistenceAdapter`, `OvertimeApprovalService`). No importes clases de otro módulo.
+- Errores: `DomainException` → 422, `ConflictException` → 409, `AuthorizationException` → 403, `ResourceNotFoundException` → 404 (`GlobalExceptionHandler`). hr además mapea `NoSuchElementException`/`IllegalState`/`IllegalArgument` (`HrExceptionHandler`). Las pruebas de integración viven en `bootstrap/src/test` y extienden `PostgisIntegrationTest`.
 - Fuentes: backend/pom.xml; docs/iteracion-02-arquitectura/adr/ADR-001-modular-monolith-hexagonal.md y ADR-005-event-driven-cqrs.md.

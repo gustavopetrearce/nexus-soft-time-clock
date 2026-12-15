@@ -88,6 +88,7 @@
       "people": "People",
       "companies": "Companies",
       "workSites": "Work sites",
+      "departments": "Departments",
       "projects": "Projects",
       "apiClients": "Integrations",
       "scheduling": "Schedules and shifts",
@@ -229,7 +230,15 @@
     "OVERTIME_NOT_FOUND": "That overtime is no longer in the inbox. Refresh the list.",
     "INVALID_OVERTIME_MINUTES": "The minutes to approve cannot exceed the calculated overtime.",
     "INVALID_OVERTIME_DECISION": "Check the selection and try again.",
-    "OVERTIME_RANGE_TOO_LONG": "Choose a period of at most 62 days."
+    "OVERTIME_RANGE_TOO_LONG": "Choose a period of at most 62 days.",
+    "DEPARTMENT_SCOPE": "Only the supervisor of the employee's department can decide this request.",
+    "DEPARTMENT_NAME_TAKEN": "A department with that name already exists.",
+    "DEPARTMENT_NAME_REQUIRED": "The department name is required.",
+    "DEPARTMENT_NAME_TOO_LONG": "The department name is too long.",
+    "DEPARTMENT_SUPERVISOR_REQUIRED": "Assign a supervisor to the department.",
+    "DEPARTMENT_SUPERVISOR_INVALID": "The supervisor must be an active user who approves vacations or permits.",
+    "DEPARTMENT_SUPERVISOR_IS_MEMBER": "The supervisor cannot be part of the staff they supervise.",
+    "DEPARTMENT_MEMBER_NOT_FOUND": "Some employee does not exist or is inactive."
   },
   "companies": {
     "title": "Companies",
@@ -648,6 +657,27 @@
     "rotateTitle": "Rotate the QR for {{site}}?",
     "rotateMessage": "The current QR will stop working. You'll need to show or print the new one.",
     "expires": "Expires: {{date}}"
+  },
+  "departments": {
+    "title": "Departments",
+    "subtitle": "Company areas with their supervisor and staff. Only the department's supervisor approves its staff's vacations and permits; admins and HR can approve anyone's.",
+    "search": "Search by name or supervisor",
+    "new": "New department",
+    "edit": "Edit department",
+    "supervisor": "Supervisor",
+    "supervisorHint": "Only people who approve vacations or permits are listed.",
+    "members": "Staff",
+    "membersHint": "An employee belongs to a single department: if they were in another one, they move to this one.",
+    "empty": "There are no departments yet.",
+    "emptyHint": "While an employee has no department, any supervisor can approve their requests.",
+    "delete": "Delete “{{name}}”",
+    "deleteMessage": "Its staff will have no department, and any supervisor will be able to approve their requests.",
+    "deleteConfirm": "Delete",
+    "deleted": "Department deleted.",
+    "deleteError": "The department could not be deleted.",
+    "created": "Department created.",
+    "updated": "Department updated.",
+    "saveError": "The department could not be saved."
   },
   "projects": {
     "title": "Projects",

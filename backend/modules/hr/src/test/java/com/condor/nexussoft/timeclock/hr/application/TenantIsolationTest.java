@@ -1,5 +1,7 @@
 package com.condor.nexussoft.timeclock.hr.application;
 
+import com.condor.nexussoft.timeclock.hr.domain.port.out.DepartmentScopePort;
+
 import com.condor.nexussoft.timeclock.hr.domain.VacationRequest;
 import com.condor.nexussoft.timeclock.hr.domain.port.in.EmployeeProfileUseCase.UpsertProfileCommand;
 import com.condor.nexussoft.timeclock.hr.domain.port.in.VacationRequestUseCase.CreateCommand;
@@ -43,9 +45,9 @@ class TenantIsolationTest {
     @Test
     void vacaciones_paraColaboradorDeOtroTenant_noSeEncuentra() {
         when(requests.isTenantUser(tenant, foreignEmployee)).thenReturn(false);
-        VacationRequestService service = new VacationRequestService(requests, policies);
+        VacationRequestService service = new VacationRequestService(requests, policies, DepartmentScopePort.unrestricted());
 
-        assertThatThrownBy(() -> service.create(new CreateCommand(tenant, foreignEmployee, MON, MON, null)))
+        assertThatThrownBy(() -> service.create(new CreateCommand(tenant, foreignEmployee, MON, MON, null, foreignEmployee)))
                 .isInstanceOf(NoSuchElementException.class);
         verify(requests, never()).save(any());
     }
@@ -55,9 +57,9 @@ class TenantIsolationTest {
         when(requests.isTenantUser(tenant, ownEmployee)).thenReturn(true);
         when(policies.findByTenant(tenant)).thenReturn(Optional.empty());
         when(requests.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        VacationRequestService service = new VacationRequestService(requests, policies);
+        VacationRequestService service = new VacationRequestService(requests, policies, DepartmentScopePort.unrestricted());
 
-        VacationRequest r = service.create(new CreateCommand(tenant, ownEmployee, MON, MON, null));
+        VacationRequest r = service.create(new CreateCommand(tenant, ownEmployee, MON, MON, null, ownEmployee));
 
         assertThat(r.tenantId()).isEqualTo(tenant);
         assertThat(r.userId()).isEqualTo(ownEmployee);

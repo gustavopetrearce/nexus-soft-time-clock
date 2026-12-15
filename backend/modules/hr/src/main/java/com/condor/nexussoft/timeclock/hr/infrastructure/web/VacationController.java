@@ -88,7 +88,8 @@ public class VacationController {
             Authentication auth) {
         VacationStatus st = (status == null || status.isBlank()) ? null : VacationStatus.valueOf(status.trim().toUpperCase());
         boolean cancellationPending = cancellation != null && "PENDING".equalsIgnoreCase(cancellation.trim());
-        PagedResult<VacationRequest> result = requestUseCase.list(CurrentUser.tenantId(auth), st, cancellationPending,
+        PagedResult<VacationRequest> result = requestUseCase.list(CurrentUser.tenantId(auth), CurrentUser.userId(auth),
+                st, cancellationPending,
                 search, page, size);
         return PageResponse.of(toResponses(result.content(), directory), result.page(), result.size(),
                 result.totalElements());
@@ -107,7 +108,7 @@ public class VacationController {
                     "Solo puedes solicitar vacaciones para ti.");
         }
         VacationRequest r = requestUseCase.create(new VacationRequestUseCase.CreateCommand(
-                tenantId, userId, body.startDate(), body.endDate(), body.reason()));
+                tenantId, userId, body.startDate(), body.endDate(), body.reason(), self));
         return toResponses(List.of(r), directory).get(0);
     }
 
