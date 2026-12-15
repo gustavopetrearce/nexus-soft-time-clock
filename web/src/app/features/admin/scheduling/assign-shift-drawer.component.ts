@@ -19,7 +19,7 @@ import { LoadingBarComponent } from '../../../core/ui/loading-bar.component';
 import { NotificationService } from '../../../core/ui/notification.service';
 import { localizedProblem } from '../../../core/ui/problem-detail';
 import { ScrollDirective } from '../../../core/ui/scroll.directive';
-import { DirectoryOptionsService, EmployeeOption, WorkSiteOption, employeeLabel } from '../../../core/directory/directory-options.service';
+import { DepartmentOption, DirectoryOptionsService, EmployeeOption, WorkSiteOption, employeeLabel } from '../../../core/directory/directory-options.service';
 import { Assignment, Schedule, Shift, WEEKDAYS, Weekday } from './scheduling.models';
 import { SchedulingService } from './scheduling.service';
 
@@ -80,13 +80,28 @@ interface ShiftOption extends Shift {
         <input matInput type="search" [formControl]="userSearch" autocomplete="off" />
       </mat-form-field>
       <mat-form-field appearance="outline">
-        <mat-label>{{ 'scheduling.collaborator' | transloco }}</mat-label>
-        <mat-select formControlName="userId" required>
-          @for (u of users(); track u.id) {
+        <mat-label>{{ 'scheduling.collaborators' | transloco }}</mat-label>
+        <mat-select formControlName="userIds" multiple required>
+          @for (u of userOptions(); track u.id) {
             <mat-option [value]="u.id">{{ label(u) }}</mat-option>
           }
         </mat-select>
+        <mat-hint>{{ 'scheduling.selectedCount' | transloco: { n: selectedCount() } }}</mat-hint>
       </mat-form-field>
+      @if (departments().length > 0) {
+        <div class="nx-form__grid">
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'scheduling.addDepartment' | transloco }}</mat-label>
+            <mat-select [value]="null" (selectionChange)="addDepartment($event.value)">
+              @for (d of departments(); track d.id) { <mat-option [value]="d.id">{{ d.name }}</mat-option> }
+            </mat-select>
+            <mat-hint>{{ 'scheduling.addDepartmentHint' | transloco }}</mat-hint>
+          </mat-form-field>
+          @if (selectedCount() > 0) {
+            <button mat-button type="button" (click)="clearUsers()">{{ 'scheduling.clearCollaborators' | transloco }}</button>
+          }
+        </div>
+      }
       <mat-form-field appearance="outline">
         <mat-label>{{ 'scheduling.shift' | transloco }}</mat-label>
         <mat-select formControlName="shiftId" required>
@@ -129,8 +144,10 @@ interface ShiftOption extends Shift {
       </mat-form-field>
 
       <h3 class="nx-text-heading-4">{{ 'scheduling.assignments' | transloco }}</h3>
-      @if (!form.controls.userId.value) {
+      @if (selectedCount() === 0) {
         <app-empty-state icon="person" [message]="'scheduling.pickUser' | transloco" />
+      } @else if (selectedCount() > 1) {
+        <p class="nx-text-small nx-sec">{{ 'scheduling.assignmentsOfOne' | transloco }}</p>
       } @else if (assignments().length === 0) {
         <p class="nx-text-small nx-sec">{{ 'scheduling.noAssignments' | transloco }}</p>
       } @else {
@@ -173,6 +190,14 @@ export class AssignShiftDrawerComponent {
   protected readonly saving = signal(false);
   protected readonly problem = signal<string | null>(null);
   protected readonly users = signal<EmployeeOption[]>([]);
+  protected readonly departments = signal<DepartmentOption[]>([]);
+  /** Los elegidos, para que sigan en la lista aunque la búsqueda ya no los traiga. */
+  private readonly picked = signal(new Map<string, EmployeeOption>());
+  protected readonly userOptions = computed(() => {
+    const found = this.users();
+    const ids = new Set(found.map((u) => u.id));
+    return [...[...this.picked().values()].filter((u) => !ids.has(u.id)), ...found];
+  });
   protected readonly workSites = signal<WorkSiteOption[]>([]);
   protected readonly label = employeeLabel;
   protected readonly shiftOptions = signal<ShiftOption[]>([]);
@@ -180,7 +205,7 @@ export class AssignShiftDrawerComponent {
 
   protected readonly userSearch = this.fb.nonNullable.control('');
   protected readonly form = this.fb.nonNullable.group({
-    userId: ['', Validators.required],
+    userIds: [[] as string[], Validators.required],
     shiftId: ['', Validators.required],
     workSiteId: [''],
     validFrom: ['', Validators.required],
@@ -203,6 +228,25 @@ export class AssignShiftDrawerComponent {
   }
 
   private readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+  protected readonly selectedCount = computed(() => this.value().userIds?.length ?? 0);
+
+  /** Suma a la selección a todo el personal del departamento. */
+  protected addDepartment(departmentId: string | null): void {
+    if (!departmentId) return;
+    this.directory.employees(undefined, 500, departmentId).subscribe({
+      next: (staff) => {
+        const map = new Map(this.picked());
+        staff.forEach((u) => map.set(u.id, u));
+        this.picked.set(map);
+        this.form.controls.userIds.setValue([...new Set([...this.form.controls.userIds.value, ...staff.map((u) => u.id)])]);
+      },
+      error: () => this.notify.error(this.transloco.translate('common.loadError')),
+    });
+  }
+
+  protected clearUsers(): void {
+    this.form.controls.userIds.setValue([]);
+  }
   /** Fin vacío o igual o posterior al inicio (HIFI/08 R4). */
   protected readonly rangeInvalid = computed(() => {
     const { validFrom, validTo } = this.value();
@@ -216,7 +260,12 @@ export class AssignShiftDrawerComponent {
         takeUntilDestroyed(),
       )
       .subscribe((list) => list && this.users.set(list));
-    this.form.controls.userId.valueChanges.pipe(takeUntilDestroyed()).subscribe((id) => this.loadAssignments(id));
+    this.form.controls.userIds.valueChanges.pipe(takeUntilDestroyed()).subscribe((ids) => {
+      const byId = new Map(this.userOptions().map((u) => [u.id, u]));
+      this.picked.set(new Map(ids.filter((id) => byId.has(id)).map((id) => [id, byId.get(id)!])));
+      this.loadAssignments(ids.length === 1 ? ids[0] : '');
+    });
+    this.directory.departments().subscribe({ next: (list) => this.departments.set(list), error: () => this.departments.set([]) });
 
     forkJoin({
       users: this.directory.employees(undefined, 50),
@@ -273,8 +322,8 @@ export class AssignShiftDrawerComponent {
     this.saving.set(true);
     this.problem.set(null);
     this.service
-      .assign({
-        userId: raw.userId,
+      .assignMany({
+        userIds: raw.userIds,
         shiftId: raw.shiftId,
         workSiteId: raw.workSiteId || undefined,
         validFrom: raw.validFrom,
@@ -283,8 +332,8 @@ export class AssignShiftDrawerComponent {
         everyWeeks: raw.everyWeeks,
       })
       .subscribe({
-        next: () => {
-          this.notify.success(this.transloco.translate('scheduling.assignmentCreated'));
+        next: (created) => {
+          this.notify.success(this.transloco.translate('scheduling.assignmentsCreated', { n: created.length }));
           this.ref.close(true);
         },
         error: (err) => {

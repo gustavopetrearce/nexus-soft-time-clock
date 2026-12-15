@@ -1,5 +1,6 @@
 package com.condor.nexussoft.timeclock.scheduling.domain.port.in;
 
+import java.util.List;
 import java.time.DayOfWeek;
 import com.condor.nexussoft.timeclock.scheduling.domain.Shift;
 import java.time.LocalDate;
@@ -42,6 +43,15 @@ public final class SchedulingCommands {
      * {@code weekdays}: días en que rige (V48); vacío o {@code null} = todos. {@code everyWeeks}: rige
      * una semana de cada N desde la de {@code validFrom}.
      */
+    /** El mismo turno, con los mismos días y vigencia, para varios colaboradores a la vez. */
+    public record AssignShiftToManyCommand(List<UUID> userIds, UUID shiftId, UUID workSiteId,
+                                           LocalDate validFrom, LocalDate validTo,
+                                           Set<DayOfWeek> weekdays, int everyWeeks) {
+        public AssignShiftCommand forUser(UUID userId) {
+            return new AssignShiftCommand(userId, shiftId, workSiteId, validFrom, validTo, weekdays, everyWeeks);
+        }
+    }
+
     public record AssignShiftCommand(UUID userId, UUID shiftId, UUID workSiteId,
                                      LocalDate validFrom, LocalDate validTo,
                                      Set<DayOfWeek> weekdays, int everyWeeks) {

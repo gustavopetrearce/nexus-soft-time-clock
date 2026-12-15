@@ -55,5 +55,10 @@ public interface SchedulingUseCase {
 
     ShiftAssignment assignShift(UUID tenantId, SchedulingCommands.AssignShiftCommand command);
 
+
+    /** Todo o nada: si un colaborador no existe, no se asigna a ninguno. */
+
+    List<ShiftAssignment> assignShiftToMany(UUID tenantId, SchedulingCommands.AssignShiftToManyCommand c);
+
     List<ShiftAssignment> listAssignments(UUID tenantId, UUID userId);
 }

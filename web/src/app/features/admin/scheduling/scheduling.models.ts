@@ -77,6 +77,11 @@ export interface Assignment {
   everyWeeks?: number;
 }
 
+/** El mismo turno para varios colaboradores a la vez (todo o nada). */
+export interface BulkAssignmentRequest extends Omit<AssignmentRequest, 'userId'> {
+  userIds: string[];
+}
+
 export interface AssignmentRequest {
   userId: string;
   shiftId: string;

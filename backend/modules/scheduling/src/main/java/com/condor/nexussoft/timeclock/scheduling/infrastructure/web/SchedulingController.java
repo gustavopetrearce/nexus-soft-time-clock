@@ -83,6 +83,15 @@ public class SchedulingController {
                         r.validFrom(), r.validTo(), r.weekdays(), r.everyWeeks() == null ? 1 : r.everyWeeks())));
     }
 
+    @PostMapping("/api/v1/shift-assignments/bulk")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<AssignmentResponse> assignMany(@Valid @RequestBody BulkAssignmentRequest r) {
+        return scheduling.assignShiftToMany(tenant(), new SchedulingCommands.AssignShiftToManyCommand(
+                        r.userIds(), r.shiftId(), r.workSiteId(), r.validFrom(), r.validTo(), r.weekdays(),
+                        r.everyWeeks() == null ? 1 : r.everyWeeks()))
+                .stream().map(AssignmentResponse::from).toList();
+    }
+
     @GetMapping("/api/v1/shift-assignments")
     public List<AssignmentResponse> listAssignments(@RequestParam UUID userId) {
         return scheduling.listAssignments(tenant(), userId).stream().map(AssignmentResponse::from).toList();

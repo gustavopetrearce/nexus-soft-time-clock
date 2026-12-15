@@ -889,7 +889,14 @@
       "label": "Repetir cada (semanas)",
       "hint": "Para turnos rotativos: con 2, aplica una semana sí y otra no, desde la semana del inicio. Asigna el otro turno empezando la semana siguiente.",
       "summary": "cada {{n}} semanas"
-    }
+    },
+    "collaborators": "Colaboradores",
+    "selectedCount": "{{n}} seleccionados",
+    "addDepartment": "Agregar todo un departamento",
+    "addDepartmentHint": "Suma a la selección a todo su personal.",
+    "clearCollaborators": "Quitar todos",
+    "assignmentsOfOne": "Elige un solo colaborador para ver sus asignaciones.",
+    "assignmentsCreated": "Turno asignado a {{n}} colaboradores."
   },
   "settings": {
     "subtitle": "Parámetros generales de la empresa. Aplican a todo el tenant.",

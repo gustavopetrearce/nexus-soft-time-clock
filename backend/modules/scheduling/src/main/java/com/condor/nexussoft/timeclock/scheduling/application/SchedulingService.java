@@ -137,6 +137,12 @@ public class SchedulingService implements SchedulingUseCase {
     }
 
     @Override
+    @Transactional
+    public List<ShiftAssignment> assignShiftToMany(UUID tenantId, SchedulingCommands.AssignShiftToManyCommand c) {
+        return c.userIds().stream().distinct().map(userId -> assignShift(tenantId, c.forUser(userId))).toList();
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<ShiftAssignment> listAssignments(UUID tenantId, UUID userId) {
         return assignments.findByUserAndTenant(userId, tenantId);

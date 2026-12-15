@@ -52,10 +52,12 @@ class DepartmentIT extends PostgisIntegrationTest {
     private UUID saraId;
     private UUID samId;
     private UUID adaId;
+    private UUID ottoId;
+    private UUID tenantId;
 
     @BeforeEach
     void seed() {
-        UUID tenantId = UUID.randomUUID();
+        tenantId = UUID.randomUUID();
         suffix = tenantId.toString().substring(0, 8);
         companyCode = "DP-" + suffix;
         jdbc.update("INSERT INTO companies (id, code, name) VALUES (?, ?, 'Empresa de prueba')", tenantId, companyCode);
@@ -69,7 +71,47 @@ class DepartmentIT extends PostgisIntegrationTest {
         assignRole(samId, "SUPERVISOR");
         adaId = seedUser(tenantId, "ada", "Ada");
         assignRole(adaId, "EMPLOYEE");
-        assignRole(seedUser(tenantId, "otto", "Otto"), "EMPLOYEE");
+        ottoId = seedUser(tenantId, "otto", "Otto");
+        assignRole(ottoId, "EMPLOYEE");
+    }
+
+    /** Asignar un turno a todo un departamento de una vez, y todo o nada si algún id no es válido. */
+    @Test
+    void turnoATodoElDepartamento_deUnaVez() throws Exception {
+        String hr = token("hr");
+        String dep = json.readTree(send(post(DEPARTMENTS), hr, Map.of("name", "Ventas", "supervisorId", saraId))
+                .andReturn().getResponse().getContentAsString()).get("id").asText();
+        send(put(DEPARTMENTS + "/" + dep + "/members"), hr, Map.of("userIds", List.of(adaId, ottoId)))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/v1/options/departments").header(HttpHeaders.AUTHORIZATION, "Bearer " + hr))
+                .andExpect(jsonPath("$[0].name").value("Ventas"));
+        JsonNode staff = json.readTree(mvc.perform(get("/api/v1/options/employees").param("departmentId", dep)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + hr))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        List<String> ids = staff.findValuesAsText("id");
+        assertThat(ids).containsExactlyInAnyOrder(adaId.toString(), ottoId.toString());
+
+        UUID schedule = UUID.randomUUID();
+        UUID shift = UUID.randomUUID();
+        jdbc.update("INSERT INTO schedules (id, tenant_id, code, name) VALUES (?, ?, 'H1', 'Horario')", schedule, tenantId);
+        jdbc.update("INSERT INTO shifts (id, tenant_id, schedule_id, name, start_time, end_time) "
+                + "VALUES (?, ?, ?, 'Matutino', '08:00', '16:00')", shift, tenantId, schedule);
+        String bulk = "/api/v1/shift-assignments/bulk";
+
+        // Un id que no es de la empresa → 404 y no se asigna a nadie.
+        send(post(bulk), hr, Map.of("userIds", List.of(adaId, UUID.randomUUID()), "shiftId", shift,
+                "validFrom", "2027-01-04", "weekdays", List.of("MONDAY", "TUESDAY"))).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM shift_assignments WHERE tenant_id = ?",
+                Integer.class, tenantId)).isZero();
+
+        send(post(bulk), hr, Map.of("userIds", ids, "shiftId", shift,
+                "validFrom", "2027-01-04", "weekdays", List.of("MONDAY", "TUESDAY")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].weekdays[1]").value("TUESDAY"));
+        assertThat(jdbc.queryForList("SELECT weekdays FROM shift_assignments WHERE tenant_id = ?",
+                Integer.class, tenantId)).containsExactly(3, 3);
     }
 
     @Test
