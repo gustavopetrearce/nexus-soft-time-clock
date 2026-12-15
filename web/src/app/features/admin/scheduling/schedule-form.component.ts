@@ -20,7 +20,7 @@ import { localizedProblem } from '../../../core/ui/problem-detail';
 import { ScrollDirective } from '../../../core/ui/scroll.directive';
 import { BreakTypesService } from '../event-types/break-types.service';
 import { BreakType } from '../event-types/event-type.models';
-import { SCHEDULE_STATUSES, Schedule, Shift, ShiftRequest } from './scheduling.models';
+import { SCHEDULE_STATUSES, Schedule, Shift, ShiftRequest, WORKDAY_TYPES, WorkdayType } from './scheduling.models';
 import { SchedulingService } from './scheduling.service';
 
 export interface ScheduleDrawerData {
@@ -145,6 +145,7 @@ type OpenShift = string | 'new' | null;
             <b>{{ s.name }}</b>
             <span class="nx-text-numeric">{{ s.startTime.substring(0, 5) }}–{{ s.endTime.substring(0, 5) }}</span>
             @if (s.crossesMidnight) { <span class="nx-chip nx-chip--info">{{ 'scheduling.crossesMidnight' | transloco }}</span> }
+            @if (s.workdayType) { <span class="nx-chip nx-chip--neutral">{{ 'scheduling.workday.' + s.workdayType | transloco }}</span> }
           </span>
           <span class="nx-acordeon__res nx-text-numeric">
             {{ 'scheduling.break' | transloco }} {{ s.breakMinutes }} min ·
@@ -185,6 +186,14 @@ type OpenShift = string | 'new' | null;
             <input matInput type="number" min="0" formControlName="breakMinutes" />
           </mat-form-field>
           <mat-slide-toggle formControlName="crossesMidnight">{{ 'scheduling.crossesMidnight' | transloco }}</mat-slide-toggle>
+          <mat-form-field appearance="outline" class="nx-campo--ancho">
+            <mat-label>{{ 'scheduling.workday.label' | transloco }}</mat-label>
+            <mat-select formControlName="workdayType">
+              <mat-option value="">{{ 'scheduling.workday.none' | transloco }}</mat-option>
+              @for (w of workdayTypes; track w) { <mat-option [value]="w">{{ 'scheduling.workday.' + w | transloco }}</mat-option> }
+            </mat-select>
+            <mat-hint>{{ 'scheduling.workday.hint' | transloco }}</mat-hint>
+          </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>{{ 'scheduling.lateTolerance' | transloco }}</mat-label>
             <input matInput type="number" min="0" formControlName="lateToleranceMin" />
@@ -273,7 +282,10 @@ export class ScheduleFormComponent {
     windowAfterMin: [30],
     breaksRestricted: [false],
     allowedBreakTypeIds: [[] as string[]],
+    workdayType: ['' as WorkdayType | ''],
   });
+
+  protected readonly workdayTypes = WORKDAY_TYPES;
 
   constructor() {
     this.breakTypesService.list().subscribe({
@@ -318,6 +330,7 @@ export class ScheduleFormComponent {
             windowAfterMin: shift.windowAfterMin,
             breaksRestricted: !!shift.breaksRestricted,
             allowedBreakTypeIds: shift.allowedBreakTypeIds ?? [],
+            workdayType: shift.workdayType ?? '',
           }
         : undefined,
     );
@@ -368,10 +381,11 @@ export class ScheduleFormComponent {
   private saveShift(scheduleId: string): Observable<Shift> {
     const raw = this.shiftForm.getRawValue();
     // Sin categorías en la empresa no hay nada que restringir: no se tocan las reglas guardadas.
+    const base = { ...raw, workdayType: raw.workdayType || null };
     const request: ShiftRequest =
       this.breakTypes().length > 0
-        ? { ...raw, allowedBreakTypeIds: raw.breaksRestricted ? raw.allowedBreakTypeIds : [] }
-        : { ...raw, breaksRestricted: undefined, allowedBreakTypeIds: undefined };
+        ? { ...base, allowedBreakTypeIds: raw.breaksRestricted ? raw.allowedBreakTypeIds : [] }
+        : { ...base, breaksRestricted: undefined, allowedBreakTypeIds: undefined };
     const open = this.openShift();
     return open === 'new' || open === null
       ? this.service.createShift(scheduleId, request)

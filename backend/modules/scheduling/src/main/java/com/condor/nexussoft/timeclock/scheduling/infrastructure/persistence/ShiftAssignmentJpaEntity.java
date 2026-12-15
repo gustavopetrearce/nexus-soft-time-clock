@@ -33,11 +33,19 @@ public class ShiftAssignmentJpaEntity {
     @Column(name = "valid_to")
     private LocalDate validTo;
 
+    @Column(name = "weekdays")
+    private Short weekdays;
+
+    @Column(name = "every_weeks", nullable = false)
+    private short everyWeeks = 1;
+
     protected ShiftAssignmentJpaEntity() {
     }
 
     public ShiftAssignmentJpaEntity(UUID id, UUID tenantId, UUID userId, UUID shiftId, UUID workSiteId,
-                                    LocalDate validFrom, LocalDate validTo) {
+                                    LocalDate validFrom, LocalDate validTo, Integer weekdays, int everyWeeks) {
+        this.weekdays = weekdays == null ? null : weekdays.shortValue();
+        this.everyWeeks = (short) everyWeeks;
         this.id = id;
         this.tenantId = tenantId;
         this.userId = userId;
@@ -54,4 +62,6 @@ public class ShiftAssignmentJpaEntity {
     public UUID getWorkSiteId() { return workSiteId; }
     public LocalDate getValidFrom() { return validFrom; }
     public LocalDate getValidTo() { return validTo; }
+    public Integer getWeekdays() { return weekdays == null ? null : weekdays.intValue(); }
+    public int getEveryWeeks() { return everyWeeks; }
 }

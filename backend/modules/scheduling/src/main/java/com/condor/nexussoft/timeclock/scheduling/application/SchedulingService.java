@@ -82,6 +82,7 @@ public class SchedulingService implements SchedulingUseCase {
         if (rules != null) {
             shift.setBreakRules(rules.restricted(), rules.breakTypeIds());
         }
+        shift.setWorkdayType(d.workdayType());
         return shifts.save(shift);
     }
 
@@ -96,6 +97,7 @@ public class SchedulingService implements SchedulingUseCase {
         if (rules != null) {
             shift.setBreakRules(rules.restricted(), rules.breakTypeIds());
         }
+        shift.setWorkdayType(d.workdayType());
         return shifts.update(shift);
     }
 
@@ -131,7 +133,7 @@ public class SchedulingService implements SchedulingUseCase {
             throw new ResourceNotFoundException("Centro de trabajo", c.workSiteId());
         }
         return assignments.save(ShiftAssignment.create(tenantId, c.userId(), c.shiftId(),
-                c.workSiteId(), c.validFrom(), c.validTo()));
+                c.workSiteId(), c.validFrom(), c.validTo(), c.weekdays(), c.everyWeeks()));
     }
 
     @Override

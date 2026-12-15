@@ -265,6 +265,53 @@ class JornadaDosTurnosIT extends PostgisIntegrationTest {
         aceptado(19, 0, "SALIDA", sitioA);
     }
 
+    /**
+     * Turno mixto por día de la semana (V48): el turno 1 rige de lunes a miércoles y el 2 de jueves a
+     * sábado. Este jueves solo compite el 2, así que una ENTRADA a las 08:00 queda fuera de su
+     * ventana; y el reporte espera también los sábados, no solo de lunes a viernes.
+     */
+    @Test
+    void asignacionPorDiaDeLaSemana_rigeSoloEsosDias_yElReporteLosEspera() {
+        jdbc.update("UPDATE shift_assignments SET weekdays = 7 WHERE shift_id = ?", turno1);    // lun-mié
+        jdbc.update("UPDATE shift_assignments SET weekdays = 56 WHERE shift_id = ?", turno2);   // jue-sáb
+
+        assertThat(registrar(8, 0, "ENTRADA", sitioA).rejectionReason()).isEqualTo("OUT_OF_SCHEDULE");
+        AttendanceResult entrada = registrar(14, 30, "ENTRADA", sitioA);
+        assertThat(entrada.status()).isEqualTo("ACCEPTED");
+        assertThat(turnoDe(entrada)).isEqualTo(turno2);
+
+        // Jue 27 → dom 6: jue, vie, sáb + lun-mié + jue, vie, sáb = 9 (de lunes a viernes serían 7).
+        assertThat(reporte.summary(tenantId, DIA, DIA.plusDays(10)).get(0).expectedDays()).isEqualTo(9);
+    }
+
+    /** Rotación (V48): cada 2 semanas desde la de valid_from; la semana intermedia no se espera. */
+    @Test
+    void rotacionCadaDosSemanas_elReporteSaltaLaSemanaIntermedia() {
+        jdbc.update("DELETE FROM shift_assignments WHERE shift_id = ?", turno2);
+        jdbc.update("UPDATE shift_assignments SET every_weeks = 2 WHERE shift_id = ?", turno1);
+
+        // Jue 27 → dom 13: jue y vie de la 1.ª semana, nada la 2.ª, lun-vie de la 3.ª = 7.
+        assertThat(reporte.summary(tenantId, DIA, DIA.plusDays(17)).get(0).expectedDays()).isEqualTo(7);
+    }
+
+    /**
+     * Jornada legal (V48, LFT art. 61): un turno de 9 h marcado DIURNA no pasa de 8 h de jornada, así
+     * que la novena hora es extra. Sin marcarlo, como antes, el turno entero es jornada.
+     */
+    @Test
+    void jornadaDiurna_loQuePasaDeOchoHorasEsExtra() {
+        jdbc.update("UPDATE shifts SET end_time = '17:00', break_minutes = 0, workday_type = 'DIURNA' WHERE id = ?",
+                turno1);
+
+        aceptado(8, 0, "ENTRADA", sitioA);
+        aceptado(17, 0, "SALIDA", sitioA);
+
+        AttendanceSummaryRow fila = unicaFila();
+        assertThat(fila.workedHours()).isEqualTo(9.0);
+        assertThat(fila.outsideScheduleHours()).isEqualTo(1.0);
+        assertThat(fila.overtimeHours()).isEqualTo(1.0);
+    }
+
     /** Sin la política, el retardo se registra como siempre: aceptado y con su incidencia. */
     @Test
     void entradaTardia_sinPoliticaDeAprobacion_seAceptaDirecto() {

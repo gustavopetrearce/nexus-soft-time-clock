@@ -1,5 +1,10 @@
 package com.condor.nexussoft.timeclock.scheduling.infrastructure.web.dto;
 
+import java.util.Set;
+import java.util.List;
+import java.time.DayOfWeek;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import com.condor.nexussoft.timeclock.scheduling.domain.ShiftAssignment;
 import jakarta.validation.constraints.NotNull;
 
@@ -17,14 +22,19 @@ public final class AssignmentDtos {
             @NotNull UUID shiftId,
             UUID workSiteId,
             @NotNull LocalDate validFrom,
-            LocalDate validTo) {
+            LocalDate validTo,
+            /** V48: días en que rige; vacío o nulo = todos. */
+            Set<DayOfWeek> weekdays,
+            /** V48: rige una semana de cada N (1 = todas). */
+            @Min(1) @Max(ShiftAssignment.MAX_EVERY_WEEKS) Integer everyWeeks) {
     }
 
     public record AssignmentResponse(UUID id, UUID userId, UUID shiftId, UUID workSiteId,
-                                     LocalDate validFrom, LocalDate validTo) {
+                                     LocalDate validFrom, LocalDate validTo,
+                                     List<DayOfWeek> weekdays, int everyWeeks) {
         public static AssignmentResponse from(ShiftAssignment a) {
             return new AssignmentResponse(a.id(), a.userId(), a.shiftId(), a.workSiteId(),
-                    a.validFrom(), a.validTo());
+                    a.validFrom(), a.validTo(), a.weekdays().stream().sorted().toList(), a.everyWeeks());
         }
     }
 }

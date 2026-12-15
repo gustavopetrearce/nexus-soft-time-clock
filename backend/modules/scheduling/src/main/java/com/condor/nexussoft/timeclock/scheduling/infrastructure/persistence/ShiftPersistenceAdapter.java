@@ -36,6 +36,7 @@ public class ShiftPersistenceAdapter implements ShiftRepositoryPort {
     public Shift save(Shift s) {
         ShiftJpaEntity e = toEntity(s);
         e.setBreaksRestricted(s.breaksRestricted());
+        e.setWorkdayType(s.workdayType() == null ? null : s.workdayType().name());
         shiftRepo.saveAndFlush(e);
         writeBreakTypes(s);
         return s;
@@ -47,6 +48,7 @@ public class ShiftPersistenceAdapter implements ShiftRepositoryPort {
         e.apply(s.name(), s.startTime(), s.endTime(), s.crossesMidnight(), s.breakMinutes(),
                 s.lateToleranceMin(), s.earlyToleranceMin(), s.windowBeforeMin(), s.windowAfterMin());
         e.setBreaksRestricted(s.breaksRestricted());
+        e.setWorkdayType(s.workdayType() == null ? null : s.workdayType().name());
         shiftRepo.saveAndFlush(e);
         writeBreakTypes(s);
         return s;
@@ -87,6 +89,9 @@ public class ShiftPersistenceAdapter implements ShiftRepositoryPort {
                 e.getEarlyToleranceMin(), e.getWindowBeforeMin(), e.getWindowAfterMin());
         if (e.isBreaksRestricted()) {
             s.setBreakRules(true, readBreakTypes(e.getId(), e.getTenantId()));
+        }
+        if (e.getWorkdayType() != null) {
+            s.setWorkdayType(Shift.WorkdayType.valueOf(e.getWorkdayType()));
         }
         return s;
     }

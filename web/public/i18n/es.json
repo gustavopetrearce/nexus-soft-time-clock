@@ -867,6 +867,42 @@
       "all": "todos los descansos",
       "none": "sin descansos",
       "only": "descansos: {{names}}"
+    },
+    "workday": {
+      "label": "Jornada legal",
+      "none": "Sin tope legal (las extras van contra el turno)",
+      "DIURNA": "Diurna · 8 h",
+      "NOCTURNA": "Nocturna · 7 h",
+      "MIXTA": "Mixta · 7.5 h",
+      "hint": "LFT art. 60-61. Con jornada legal, lo trabajado más allá de su máximo diario cuenta como extra aunque el turno sea más largo."
+    },
+    "weekdays": {
+      "label": "Días que aplica",
+      "hint": "Sin días marcados aplica todos los días (y el reporte espera de lunes a viernes).",
+      "all": "Todos los días",
+      "short": {
+        "MONDAY": "Lun",
+        "TUESDAY": "Mar",
+        "WEDNESDAY": "Mié",
+        "THURSDAY": "Jue",
+        "FRIDAY": "Vie",
+        "SATURDAY": "Sáb",
+        "SUNDAY": "Dom"
+      },
+      "long": {
+        "MONDAY": "Lunes",
+        "TUESDAY": "Martes",
+        "WEDNESDAY": "Miércoles",
+        "THURSDAY": "Jueves",
+        "FRIDAY": "Viernes",
+        "SATURDAY": "Sábado",
+        "SUNDAY": "Domingo"
+      }
+    },
+    "everyWeeks": {
+      "label": "Repetir cada (semanas)",
+      "hint": "Para turnos rotativos: con 2, aplica una semana sí y otra no, desde la semana del inicio. Asigna el otro turno empezando la semana siguiente.",
+      "summary": "cada {{n}} semanas"
     }
   },
   "settings": {

@@ -25,8 +25,9 @@ import java.util.UUID;
  *       otro. Es 0 en las jornadas sin turno atribuido.</li>
  *   <li><b>Días asistidos</b>: días distintos con al menos una ENTRADA, fechados por la ENTRADA que
  *       abre la jornada, de modo que un turno nocturno cuenta como un día y no como dos.</li>
- *   <li><b>Días esperados</b>: días hábiles (lunes-viernes) del rango, acotados a la vigencia de las
- *       asignaciones de turno cuando existen, a la fecha de ingreso ({@code hire_date}) y, si el
+ *   <li><b>Días esperados</b>: sin turnos, días hábiles (lunes-viernes) del rango; con turnos, los
+ *       días en que rige alguna asignación (V48: sus días de la semana —lunes a viernes si no los
+ *       tiene— y la semana de su rotación), a la fecha de ingreso ({@code hire_date}) y, si el
  *       colaborador tiene contratos (iteración 14), a los días que cubre alguno no cancelado: fuera
  *       de contrato no se le espera. La personalización por {@code schedule.config_json}
  *       queda como extensión futura (hoy ese JSON no almacena la máscara de días).</li>
@@ -169,10 +170,25 @@ public class AttendanceSummaryService {
             expected AS (
                 SELECT e.id AS user_id,
                        (SELECT count(*) FROM generate_series(
-                                GREATEST(:fromDate, COALESCE(a.valid_from, :fromDate), COALESCE(ep.hire_date, :fromDate)),
-                                LEAST(:toDate, COALESCE(a.valid_to, :toDate)),
+                                GREATEST(:fromDate, COALESCE(ep.hire_date, :fromDate)),
+                                CAST(:toDate AS date),
                                 interval '1 day') g
-                        WHERE EXTRACT(dow FROM g) BETWEEN 1 AND 5
+                        -- Sin turnos: lunes a viernes. Con turnos: los días que rige alguna
+                        -- asignación (V48: sus días de la semana, o lunes a viernes si no los
+                        -- tiene, y la semana de su rotación).
+                        WHERE CASE WHEN a.user_id IS NULL THEN EXTRACT(isodow FROM g) BETWEEN 1 AND 5
+                                   ELSE EXISTS (
+                                       SELECT 1 FROM shift_assignments sa
+                                       WHERE sa.tenant_id = :tenant AND sa.user_id = e.id
+                                         AND g::date >= sa.valid_from
+                                         AND (sa.valid_to IS NULL OR g::date <= sa.valid_to)
+                                         AND CASE WHEN sa.weekdays IS NULL
+                                                  THEN EXTRACT(isodow FROM g) BETWEEN 1 AND 5
+                                                  ELSE (sa.weekdays & (1 << (EXTRACT(isodow FROM g)::int - 1))) <> 0
+                                             END
+                                         AND ((g::date - (sa.valid_from - (EXTRACT(isodow FROM sa.valid_from)::int - 1)))
+                                              / 7) %% sa.every_weeks = 0)
+                              END
                           AND %2$s) AS expected_days
                 FROM emp e
                 LEFT JOIN assign_span a ON a.user_id = e.id

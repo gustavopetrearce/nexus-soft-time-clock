@@ -68,7 +68,7 @@ public class SchedulingPersistenceAdapter implements ScheduleRepositoryPort, Shi
     @Override
     public ShiftAssignment save(ShiftAssignment a) {
         assignmentRepo.save(new ShiftAssignmentJpaEntity(a.id(), a.tenantId(), a.userId(), a.shiftId(),
-                a.workSiteId(), a.validFrom(), a.validTo()));
+                a.workSiteId(), a.validFrom(), a.validTo(), a.weekdaysMask(), a.everyWeeks()));
         return a;
     }
 
@@ -84,6 +84,7 @@ public class SchedulingPersistenceAdapter implements ScheduleRepositoryPort, Shi
 
     private ShiftAssignment toAssignment(ShiftAssignmentJpaEntity e) {
         return new ShiftAssignment(e.getId(), e.getTenantId(), e.getUserId(), e.getShiftId(),
-                e.getWorkSiteId(), e.getValidFrom(), e.getValidTo());
+                e.getWorkSiteId(), e.getValidFrom(), e.getValidTo(),
+                ShiftAssignment.weekdaysFromMask(e.getWeekdays()), e.getEveryWeeks());
     }
 }

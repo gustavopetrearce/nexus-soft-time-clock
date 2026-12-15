@@ -158,13 +158,16 @@ final class JourneySegmentsSql {
                 WHERE j.entry_at IS NOT NULL
                   AND z.d BETWEEN :fromDate AND :toDate
             ),
-            -- Jornada neta contratada de cada turno: contra ella se miden las extras.
+            -- Jornada neta contratada de cada turno: contra ella se miden las extras. Con jornada
+            -- legal (V48, LFT art. 61) no pasa del máximo diario: lo que exceda es extra.
             shift_net AS (
                 SELECT sh.id,
-                       GREATEST(0,
+                       LEAST(GREATEST(0,
                            (EXTRACT(EPOCH FROM (sh.end_time - sh.start_time)) / 60.0
                              + CASE WHEN sh.crosses_midnight THEN 1440 ELSE 0 END)
-                           - sh.break_minutes) AS net_minutes
+                           - sh.break_minutes),
+                             CASE sh.workday_type WHEN 'DIURNA' THEN 480 WHEN 'NOCTURNA' THEN 420
+                                                  WHEN 'MIXTA' THEN 450 END) AS net_minutes
                 FROM shifts sh
                 WHERE sh.tenant_id = :tenant
             ),

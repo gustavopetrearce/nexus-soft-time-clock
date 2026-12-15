@@ -22,6 +22,21 @@ public class Shift {
     /** V38: si el turno limita las categorías de descanso a {@link #allowedBreakTypeIds}. */
     private boolean breaksRestricted;
     private Set<UUID> allowedBreakTypeIds = Set.of();
+    /** V48: jornada legal (LFT art. 60-61); {@code null} = sin tope legal, las extras van contra el turno. */
+    private WorkdayType workdayType;
+
+    /** Jornada legal y su máximo diario en minutos. */
+    public enum WorkdayType {
+        DIURNA(480), NOCTURNA(420), MIXTA(450);
+
+        private final int maxMinutes;
+
+        WorkdayType(int maxMinutes) {
+            this.maxMinutes = maxMinutes;
+        }
+
+        public int maxMinutes() { return maxMinutes; }
+    }
 
     public Shift(UUID id, UUID tenantId, UUID scheduleId, String name, LocalTime startTime, LocalTime endTime,
                  boolean crossesMidnight, int breakMinutes, int lateToleranceMin, int earlyToleranceMin,
@@ -70,6 +85,11 @@ public class Shift {
         this.allowedBreakTypeIds = restricted && breakTypeIds != null ? Set.copyOf(breakTypeIds) : Set.of();
     }
 
+    public void setWorkdayType(WorkdayType workdayType) {
+        this.workdayType = workdayType;
+    }
+
+    public WorkdayType workdayType() { return workdayType; }
     public boolean breaksRestricted() { return breaksRestricted; }
     public Set<UUID> allowedBreakTypeIds() { return allowedBreakTypeIds; }
 

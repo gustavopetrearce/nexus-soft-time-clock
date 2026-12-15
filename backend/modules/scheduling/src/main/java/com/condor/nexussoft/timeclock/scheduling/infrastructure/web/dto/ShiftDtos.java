@@ -30,7 +30,9 @@ public final class ShiftDtos {
             @PositiveOrZero Integer windowAfterMin,
             /** V38: limitar los descansos a {@code allowedBreakTypeIds}; nulo = no cambiar. */
             Boolean breaksRestricted,
-            List<UUID> allowedBreakTypeIds) {
+            List<UUID> allowedBreakTypeIds,
+            /** V48: jornada legal; nulo = sin tope legal. */
+            Shift.WorkdayType workdayType) {
 
         /** Reglas de descanso pedidas, o {@code null} si el cliente no las envía (se conservan). */
         public SchedulingCommands.BreakRules toBreakRules() {
@@ -50,19 +52,21 @@ public final class ShiftDtos {
                     lateToleranceMin == null ? 10 : lateToleranceMin,
                     earlyToleranceMin == null ? 10 : earlyToleranceMin,
                     windowBeforeMin == null ? 30 : windowBeforeMin,
-                    windowAfterMin == null ? 30 : windowAfterMin);
+                    windowAfterMin == null ? 30 : windowAfterMin,
+                    workdayType);
         }
     }
 
     public record ShiftResponse(UUID id, UUID scheduleId, String name, LocalTime startTime, LocalTime endTime,
                                 boolean crossesMidnight, int breakMinutes, int lateToleranceMin,
                                 int earlyToleranceMin, int windowBeforeMin, int windowAfterMin,
-                                boolean breaksRestricted, List<UUID> allowedBreakTypeIds) {
+                                boolean breaksRestricted, List<UUID> allowedBreakTypeIds,
+                                Shift.WorkdayType workdayType) {
         public static ShiftResponse from(Shift s) {
             return new ShiftResponse(s.id(), s.scheduleId(), s.name(), s.startTime(), s.endTime(),
                     s.crossesMidnight(), s.breakMinutes(), s.lateToleranceMin(), s.earlyToleranceMin(),
                     s.windowBeforeMin(), s.windowAfterMin(), s.breaksRestricted(),
-                    List.copyOf(s.allowedBreakTypeIds()));
+                    List.copyOf(s.allowedBreakTypeIds()), s.workdayType());
         }
     }
 }

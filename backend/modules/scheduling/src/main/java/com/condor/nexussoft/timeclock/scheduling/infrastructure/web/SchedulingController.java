@@ -80,7 +80,7 @@ public class SchedulingController {
     public AssignmentResponse assign(@Valid @RequestBody AssignmentRequest r) {
         return AssignmentResponse.from(scheduling.assignShift(tenant(),
                 new SchedulingCommands.AssignShiftCommand(r.userId(), r.shiftId(), r.workSiteId(),
-                        r.validFrom(), r.validTo())));
+                        r.validFrom(), r.validTo(), r.weekdays(), r.everyWeeks() == null ? 1 : r.everyWeeks())));
     }
 
     @GetMapping("/api/v1/shift-assignments")
