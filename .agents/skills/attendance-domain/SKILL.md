@@ -1,0 +1,14 @@
+---
+name: attendance-domain
+description: Reglas de checadas, QR, GPS, turnos, contratos, incidencias y sincronización.
+---
+
+# attendance-domain
+
+- Inspecciona RegisterAttendanceService, puertos, pruebas y migraciones vigentes. No copies reglas de otros productos.
+- Conserva idempotencia por tenant y operationUuid; reenvíos recuperan resultado previo. No consumas indiscriminadamente el nonce de QR reutilizable; respeta QR rotativo y políticas vigentes.
+- Preserva validaciones de QR firmado, antifraude, dispositivo, geocerca/precisión, horario, secuencia y evidencia/biometría según configuración. Camino sin centro solo si está habilitado, con controles y bandera existentes.
+- Distingue hora oficial del servidor, hora de evento para evaluación offline según política y hora declarada. Respeta zona de horario/centro/empresa, turnos nocturnos y Clock inyectado.
+- Mantén contratos, descansos, cancelaciones, incidencias, horas extra y eventos. No inventes transiciones. El servidor decide el veredicto y el móvil lo aplica.
+- Prueba duplicados, reintentos, medianoche, aislamiento, geocercas y escenarios online/offline afectados.
+- Fuentes: backend/modules/{attendance,sync,scheduling,geofencing,antifraud}, docs/iteracion-08-registro-asistencia/, docs/iteracion-09-sync-offline/ y ADR-003, ADR-004, ADR-006.

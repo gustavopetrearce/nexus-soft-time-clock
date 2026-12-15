@@ -1,0 +1,13 @@
+---
+name: java-spring
+description: Desarrollo Java 21, Spring Boot 3.3.4 y arquitectura hexagonal del backend.
+---
+
+# java-spring
+
+- Conserva los módulos Maven, bounded contexts y paquete com.condor.nexussoft.timeclock. Separa dominio, aplicación, puertos y adaptadores; el dominio no depende de infraestructura.
+- Mantén contratos REST y DTOs; evita exponer entidades JPA. Usa inyección por constructor, transacciones en casos de uso y eventos/outbox existentes.
+- Aplica SOLID y Strategy, Factory, Decorator o State únicamente cuando resuelvan una variación real. No conviertas el monolito modular en microservicios.
+- Usa Clock inyectado, evita N+1 y consultas ilimitadas. Conserva el huso deliberadamente no UTC de las pruebas.
+- Usa JUnit, ArchUnit y Testcontainers según el cambio; ejecuta `mvn -B verify` desde backend o pruebas focalizadas con -pl y -am.
+- Fuentes: backend/pom.xml; docs/iteracion-02-arquitectura/adr/ADR-001-modular-monolith-hexagonal.md y ADR-005-event-driven-cqrs.md.
