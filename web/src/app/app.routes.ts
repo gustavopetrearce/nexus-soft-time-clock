@@ -127,6 +127,12 @@ export const routes: Routes = [
           import('./features/admin/integrations/api-clients.component').then((m) => m.ApiClientsComponent),
       },
       {
+        path: 'time-clocks',
+        canActivate: [requirePermission('integration:manage')],
+        loadComponent: () =>
+          import('./features/admin/integrations/time-clocks.component').then((m) => m.TimeClocksComponent),
+      },
+      {
         path: 'projects',
         canActivate: [requirePermission('project:manage')],
         loadComponent: () => import('./features/admin/projects/projects.component').then((m) => m.ProjectsComponent),

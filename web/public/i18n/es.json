@@ -100,7 +100,8 @@
       "incapacities": "Incapacidades",
       "contracts": "Contratos",
       "sanctions": "Sanciones",
-      "overtimeApprovals": "Tiempo extra"
+      "overtimeApprovals": "Tiempo extra",
+      "timeClocks": "Relojes checadores"
     },
     "closeMenu": "Cerrar menú",
     "home": "Nexus Soft Time Clock: ir al Panel",
@@ -240,7 +241,8 @@
     "DEPARTMENT_SUPERVISOR_IS_MEMBER": "El supervisor no puede ser parte del personal que supervisa.",
     "DEPARTMENT_MEMBER_NOT_FOUND": "Algún colaborador no existe o está inactivo.",
     "LATE_DECISION_REQUIRED": "Aprueba o rechaza el retardo: la jornada del colaborador está detenida hasta que se decida.",
-    "SHIFT_OVERLAP": "El turno se empalma con otro que el colaborador ya tiene."
+    "SHIFT_OVERLAP": "El turno se empalma con otro que el colaborador ya tiene.",
+    "TIME_CLOCK_INVALID_IP": "Alguna IP no es válida."
   },
   "companies": {
     "title": "Empresas",
@@ -1769,5 +1771,44 @@
     "pendingBadge": "{{ count }} por aprobar",
     "loadError": "No se pudo cargar la bandeja de tiempo extra",
     "saveError": "No se pudo guardar la decisión"
+  },
+  "timeClocks": {
+    "title": "Relojes checadores",
+    "subtitle": "Relojes de reconocimiento facial Hikvision que envían sus checadas por ISAPI (HTTP Listening).",
+    "new": "Nuevo reloj",
+    "edit": "Editar reloj",
+    "delete": "Eliminar",
+    "nameHint": "Para reconocerlo, p. ej. \"Entrada principal\".",
+    "site": "Centro de trabajo",
+    "siteHint": "Sus checadas se registran en este centro, con su zona horaria.",
+    "allowedIps": "IPs permitidas (opcional)",
+    "allowedIpsHint": "IP pública desde la que se conecta, separadas por comas. Vacío = cualquiera; recomendado fijarla.",
+    "active": "Activo",
+    "inactive": "Inactivo",
+    "online": "Conectado",
+    "silent": "Sin reportar",
+    "lastSeen": "Último contacto",
+    "never": "Nunca",
+    "empty": "Aún no hay relojes",
+    "emptyHint": "Da de alta el reloj y configura en él la URL que te mostramos (Configuración → Red → HTTP Listening).",
+    "saved": "Reloj guardado.",
+    "saveError": "No se pudo guardar el reloj.",
+    "deleteTitle": "¿Eliminar el reloj {{name}}?",
+    "deleteMessage": "Sus checadas ya registradas se conservan; las que mande después se rechazarán.",
+    "rotate": "Renovar URL",
+    "rotateTitle": "¿Renovar la URL del reloj {{name}}?",
+    "rotateMessage": "La URL actual deja de funcionar al instante: hasta que la cambies en el reloj, sus checadas no llegarán.",
+    "url": {
+      "title": "URL del reloj {{name}}",
+      "titleRotated": "Nueva URL del reloj {{name}}",
+      "warning": "Cópiala ahora: por seguridad no se vuelve a mostrar. Si la pierdes, renuévala.",
+      "copy": "Copiar URL",
+      "copied": "URL copiada.",
+      "copyError": "No se pudo copiar; selecciónala y cópiala a mano.",
+      "step1": "En la página web del reloj entra a Configuración → Red → Configuración avanzada → HTTP Listening.",
+      "step2": "Destino: {{host}}, puerto 443, protocolo HTTPS, URL {{path}}.",
+      "step3": "Da de alta a cada persona en el reloj con su código de empleado de Nexus como \"ID de empleado\".",
+      "done": "Listo"
+    }
   }
 }

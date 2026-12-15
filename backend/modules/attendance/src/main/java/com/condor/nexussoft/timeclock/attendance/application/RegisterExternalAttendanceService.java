@@ -1,5 +1,6 @@
 package com.condor.nexussoft.timeclock.attendance.application;
 
+import com.condor.nexussoft.timeclock.attendance.domain.EventTypeInference;
 import com.condor.nexussoft.timeclock.attendance.domain.AttendanceEventType;
 import com.condor.nexussoft.timeclock.attendance.domain.AttendanceRecord;
 import com.condor.nexussoft.timeclock.attendance.domain.AttendanceSequenceValidator;
@@ -99,6 +100,18 @@ public class RegisterExternalAttendanceService implements RegisterExternalAttend
         if (!integration.isClientActive(tenantId, apiClientId)) {
             throw new AuthorizationException("API_CLIENT_REVOKED", "La credencial ya no está activa.");
         }
+        return registerTrusted(tenantId, cmd, "apiClientId", apiClientId, List.of(EXTERNAL_FLAG));
+    }
+
+    /** El controlador del reloj ya comprobó que está registrado, activo y en una IP permitida. */
+    @Override
+    @Transactional
+    public AttendanceResult registerFromClock(UUID tenantId, UUID timeClockId, ExternalAttendanceCommand cmd) {
+        return registerTrusted(tenantId, cmd, "timeClockId", timeClockId, List.of(EXTERNAL_FLAG, "TIME_CLOCK"));
+    }
+
+    private AttendanceResult registerTrusted(UUID tenantId, ExternalAttendanceCommand cmd, String issuerKey,
+                                             UUID issuerId, List<String> baseFlags) {
         var previous = idempotency.find(tenantId, cmd.operationUuid());
         if (previous.isPresent()) {
             return previous.get();
@@ -113,9 +126,8 @@ public class RegisterExternalAttendanceService implements RegisterExternalAttend
         Instant now = clock.instant();
         requireInRange(cmd.eventTime(), now);
 
-        AttendanceEventType eventType = AttendanceEventType.valueOf(cmd.eventType());
         UUID recordId = UUID.randomUUID();
-        List<String> flags = new ArrayList<>(List.of(EXTERNAL_FLAG));
+        List<String> flags = new ArrayList<>(baseFlags);
         RejectionReason reason = null;
 
         // La tolerancia a futuro evita perder la marca de un reloj adelantado, pero la hora oficial no
@@ -125,6 +137,16 @@ public class RegisterExternalAttendanceService implements RegisterExternalAttend
         if (eventTime.isAfter(now)) {
             eventTime = now;
             flags.add("EVENT_TIME_CLAMPED");
+        }
+
+        // Sin tipo (reloj en el que solo se pone el dedo): se deduce de la jornada.
+        AttendanceEventType eventType;
+        if (cmd.eventType() == null || cmd.eventType().isBlank()) {
+            Instant since = eventTime.minus(companyPolicy.find(tenantId).openShiftMaxHours(), ChronoUnit.HOURS);
+            eventType = EventTypeInference.infer(attendance.findLastAcceptedEventBefore(tenantId, userId, since, eventTime));
+            flags.add("EVENT_TYPE_INFERRED");
+        } else {
+            eventType = AttendanceEventType.valueOf(cmd.eventType());
         }
 
         if (EventTypeCatalog.isConfigurable(eventType)
@@ -201,7 +223,7 @@ public class RegisterExternalAttendanceService implements RegisterExternalAttend
         AttendanceRecord record = new AttendanceRecord(recordId, tenantId, eventTime, userId, cmd.workSiteId(),
                 schedule.shiftId(), eventType, status, reason, null, null, null, null, null, null,
                 cmd.operationUuid(), SOURCE, false, null,
-                validationsJson(flags, reason, lateMinutes, apiClientId), breakTypeId, contract.projectId());
+                validationsJson(flags, reason, lateMinutes, issuerKey, issuerId), breakTypeId, contract.projectId());
         attendance.save(record);
 
         AttendanceResult result = new AttendanceResult(recordId, status.name(),
@@ -276,10 +298,11 @@ public class RegisterExternalAttendanceService implements RegisterExternalAttend
                 Optional.empty(), false);
     }
 
-    private String validationsJson(List<String> flags, RejectionReason reason, int lateMinutes, UUID apiClientId) {
+    private String validationsJson(List<String> flags, RejectionReason reason, int lateMinutes, String issuerKey,
+                                   UUID issuerId) {
         String flagsArray = flags.stream().map(f -> "\"" + f + "\"").collect(Collectors.joining(",", "[", "]"));
         String reasonJson = reason == null ? "null" : "\"" + reason.name() + "\"";
         return "{\"flags\":" + flagsArray + ",\"rejectionReason\":" + reasonJson
-                + ",\"lateMinutes\":" + lateMinutes + ",\"apiClientId\":\"" + apiClientId + "\"}";
+                + ",\"lateMinutes\":" + lateMinutes + ",\"" + issuerKey + "\":\"" + issuerId + "\"}";
     }
 }

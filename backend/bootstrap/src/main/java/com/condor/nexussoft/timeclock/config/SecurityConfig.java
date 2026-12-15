@@ -51,7 +51,10 @@ public class SecurityConfig {
                     // El handshake de /ws es anónimo a la fuerza (ni WebSocket ni SockJS pueden
                     // enviar Authorization). La identidad se exige en la trama CONNECT y el
                     // destino se acota al tenant en StompAuthorizationInterceptor.
-                    "/ws/**"
+                    "/ws/**",
+                    // Eventos de relojes Hikvision (ISAPI, V49): el reloj no inicia sesión; lo
+                    // protege la clave secreta de su URL (ClockEventController).
+                    "/api/v1/clock-events/*"
                 ).permitAll()
                 .requestMatchers("/api/v1/integrations/attendance")
                     .hasAuthority(NexusJwtAuthenticationConverter.EXTERNAL_ATTENDANCE_AUTHORITY)

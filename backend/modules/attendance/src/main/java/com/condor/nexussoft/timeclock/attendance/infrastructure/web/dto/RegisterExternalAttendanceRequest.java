@@ -14,7 +14,7 @@ public record RegisterExternalAttendanceRequest(
         @NotNull UUID operationUuid,
         @NotBlank String employeeCode,
         @NotNull UUID workSiteId,
-        @NotNull @Pattern(regexp = "ENTRADA|SALIDA|INICIO_DESCANSO|FIN_DESCANSO|CAMBIO_SITIO") String eventType,
+        @Pattern(regexp = "ENTRADA|SALIDA|INICIO_DESCANSO|FIN_DESCANSO|CAMBIO_SITIO") String eventType, // nulo = se deduce
         @NotNull OffsetDateTime eventTime,
         // Código de la categoría de descanso (V30), p. ej. "ALMUERZO"; opcional.
         @Size(max = 30) String breakTypeCode) {

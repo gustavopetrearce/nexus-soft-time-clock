@@ -2,6 +2,45 @@
 
 Cómo registrar marcaciones de asistencia desde otro sistema usando `client_id` y `client_secret`. La decisión de diseño está en [ADR-013](../iteracion-02-arquitectura/adr/ADR-013-credenciales-de-sistema.md).
 
+## Relojes Hikvision (reconocimiento facial)
+
+Terminales como el DS-K1T342MFWX-E1 mandan cada reconocimiento por **ISAPI "HTTP Listening"**. No hace falta credencial ni JSON propio. La decisión de diseño está en [ADR-014](../iteracion-02-arquitectura/adr/ADR-014-relojes-hikvision-isapi.md).
+
+1. **En el portal**, en **Relojes checadores**, pulsa **Nuevo reloj** y captura:
+   - el **nombre**;
+   - el **centro de trabajo**: las marcas se registran ahí;
+   - las **IPs permitidas**, opcionales pero recomendadas: la IP pública desde la que sale el reloj.
+
+   Al guardar se muestra **una sola vez** la URL del reloj, que lleva una clave secreta. Si se pierde, usa **Renovar URL**.
+2. **En la página web del reloj**, en *Configuración → Red → Configuración avanzada → HTTP Listening*, configura:
+   - **destino**: el dominio de Nexus;
+   - **puerto**: 443;
+   - **protocolo**: HTTPS;
+   - **URL**: la ruta `/api/v1/clock-events/…` que mostró el portal.
+3. Da de alta a cada persona en el reloj con su **código de empleado de Nexus** como *ID de empleado*.
+4. Haz una prueba de rostro y comprueba en el portal que el reloj aparezca como **Conectado**.
+
+**Qué se registra:**
+- Solo los eventos con persona identificada (`AccessControllerEvent`, `majorEventType` 5, con `employeeNoString`).
+- Los latidos y los intentos fallidos se ignoran.
+- La foto no se guarda.
+
+**El tipo de marca se deduce de la jornada:**
+- la primera marca es ENTRADA;
+- la siguiente es SALIDA;
+- si la persona está en descanso, la siguiente es FIN de descanso.
+
+Los estados de descanso del reloj (`breakOut`, `breakIn`) registran el descanso.
+
+**Reglas:**
+- Las marcas pasan las mismas reglas que las de esta API: horario, secuencia, contratos y retardo con aprobación.
+- Llevan las banderas `EXTERNAL_SOURCE`, `TIME_CLOCK` y `EVENT_TYPE_INFERRED`.
+- Los reintentos no duplican.
+- Mantén la hora del reloj sincronizada (NTP).
+- Si pasa más de 72 h sin conexión, esas marcas se descartan.
+
+**Seguridad:** la URL es la contraseña del reloj. No la compartas, fija las IPs permitidas y renuévala si se filtra o retiras el reloj.
+
 ## Relojes y dispositivos con cabecera fija
 
 Si el dispositivo solo puede enviar una cabecera configurada una vez, no necesita pedir token. Crea la credencial ([paso 1](#1-crear-la-credencial)) y configura el reloj para enviar en cada marcación:
@@ -150,7 +189,7 @@ curl -X POST "$BASE_URL/api/v1/integrations/attendance" \
 | `operationUuid` | UUID generado por tu sistema, uno por marcación. **Reutilízalo en los reintentos** |
 | `employeeCode` | Código de empleado del colaborador en Nexus |
 | `workSiteId` | UUID del centro de trabajo, activo y de tu empresa. Se obtiene con `GET /api/v1/work-sites` o de la URL del centro en el portal (`/work-sites/<id>/edit`) |
-| `eventType` | `ENTRADA`, `SALIDA`, `INICIO_DESCANSO`, `FIN_DESCANSO` o `CAMBIO_SITIO` |
+| `eventType` | `ENTRADA`, `SALIDA`, `INICIO_DESCANSO`, `FIN_DESCANSO` o `CAMBIO_SITIO`. *Opcional:* si no lo envías, se deduce de la jornada (ENTRADA, SALIDA o FIN de descanso) y la marca lleva la bandera `EVENT_TYPE_INFERRED` |
 | `eventTime` | Hora en que ocurrió, ISO-8601 **con desfase horario**. Máximo 72 h atrás y 5 min adelante; una hora futura se guarda como la de llegada, con la bandera `EVENT_TIME_CLAMPED` |
 | `breakTypeCode` | *Opcional.* Solo en `INICIO_DESCANSO`: código del tipo de descanso de la empresa (por ejemplo `ALMUERZO`), sin distinguir mayúsculas. Los códigos se ven en el portal, en **Tipos de evento → Tipos de descanso**. Si no lo envías, el descanso queda sin categoría. En `FIN_DESCANSO` se ignora: el fin hereda la categoría de su inicio |
 
