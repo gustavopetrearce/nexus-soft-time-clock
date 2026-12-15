@@ -70,6 +70,7 @@ const NAV: readonly NavGroup[] = [
       { route: '/projects', icon: 'work', key: 'projects', permission: 'project:manage' },
       { route: '/contracts', icon: 'badge', key: 'contracts', permission: 'contract:manage' },
       { route: '/integrations', icon: 'vpn_key', key: 'apiClients', permission: 'integration:manage' },
+      { route: '/time-clocks', icon: 'fingerprint', key: 'timeClocks', permission: 'integration:manage' },
     ],
   },
   {

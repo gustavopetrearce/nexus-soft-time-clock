@@ -46,7 +46,7 @@ public class DirectoryOptionsController {
     }
 
     @GetMapping("/work-sites")
-    @PreAuthorize("hasAnyAuthority('worksite:manage','schedule:manage','contract:manage')")
+    @PreAuthorize("hasAnyAuthority('worksite:manage','schedule:manage','contract:manage','integration:manage')")
     public List<DirectoryOptionsQuery.WorkSite> workSites(Authentication auth) {
         return options.workSites(CurrentUser.tenantId(auth));
     }

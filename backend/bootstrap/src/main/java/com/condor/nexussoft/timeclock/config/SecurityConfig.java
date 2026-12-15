@@ -51,7 +51,10 @@ public class SecurityConfig {
                     // El handshake de /ws es anónimo a la fuerza (ni WebSocket ni SockJS pueden
                     // enviar Authorization). La identidad se exige en la trama CONNECT y el
                     // destino se acota al tenant en StompAuthorizationInterceptor.
-                    "/ws/**"
+                    "/ws/**",
+                    // Relojes ZKTeco (ADMS, V49): el firmware no manda credencial, solo su número de
+                    // serie; IclockController acepta solo relojes dados de alta y sus IPs permitidas.
+                    "/iclock/**"
                 ).permitAll()
                 .requestMatchers("/api/v1/integrations/attendance")
                     .hasAuthority(NexusJwtAuthenticationConverter.EXTERNAL_ATTENDANCE_AUTHORITY)

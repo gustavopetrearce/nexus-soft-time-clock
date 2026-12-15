@@ -2,6 +2,37 @@
 
 Cómo registrar marcaciones de asistencia desde otro sistema usando `client_id` y `client_secret`. La decisión de diseño está en [ADR-013](../iteracion-02-arquitectura/adr/ADR-013-credenciales-de-sistema.md).
 
+## Relojes ZKTeco y compatibles (ADMS)
+
+Si el reloj tiene la opción **ADMS**, **Cloud Server** o **Servidor en la nube**, no hace falta credencial ni JSON. La decisión de diseño está en [ADR-014](../iteracion-02-arquitectura/adr/ADR-014-relojes-zkteco-adms.md).
+
+1. **En el portal**, en **Relojes checadores**, pulsa **Nuevo reloj** y captura:
+   - el **número de serie**, que aparece en *Menú → Información del sistema* o en la etiqueta trasera;
+   - el **centro de trabajo**: las marcas se registran ahí y la hora del reloj se interpreta en su zona horaria;
+   - las **IPs permitidas**, opcionales pero recomendadas: la IP pública desde la que sale el reloj.
+2. **En el reloj**, en *Comunicación → Servidor en la nube (ADMS)*, configura:
+   - **dirección del servidor**: el dominio de Nexus;
+   - **puerto**: 443 si el modelo soporta HTTPS, si no 80;
+   - **proxy**: desactivado.
+3. Da de alta a cada persona en el reloj con su **código de empleado de Nexus** como número de usuario (PIN).
+4. Comprueba en el portal que el reloj aparezca como **Conectado** con su último contacto.
+
+**El tipo de marca se deduce de la jornada**, así que basta con poner el dedo:
+- la primera marca es ENTRADA;
+- la siguiente es SALIDA;
+- si la persona está en descanso, la siguiente es FIN de descanso.
+
+Las teclas de descanso del reloj (estado 2 y 3) registran el inicio y el fin del descanso.
+
+**Reglas:**
+- Las marcas pasan las mismas reglas que las de esta API: horario, secuencia, contratos y retardo con aprobación.
+- Llevan las banderas `EXTERNAL_SOURCE`, `TIME_CLOCK` y `EVENT_TYPE_INFERRED`.
+- Si el reloj reenvía, no se duplican.
+- El reloj debe tener la hora sincronizada.
+- Si pasa más de 72 h sin conexión, esas marcas se descartan.
+
+**Seguridad:** el protocolo ADMS no lleva contraseña; el reloj solo se identifica con su número de serie. Fija las IPs permitidas y desactiva el reloj al retirarlo.
+
 ## Relojes y dispositivos con cabecera fija
 
 Si el dispositivo solo puede enviar una cabecera configurada una vez, no necesita pedir token. Crea la credencial ([paso 1](#1-crear-la-credencial)) y configura el reloj para enviar en cada marcación:
@@ -150,7 +181,7 @@ curl -X POST "$BASE_URL/api/v1/integrations/attendance" \
 | `operationUuid` | UUID generado por tu sistema, uno por marcación. **Reutilízalo en los reintentos** |
 | `employeeCode` | Código de empleado del colaborador en Nexus |
 | `workSiteId` | UUID del centro de trabajo, activo y de tu empresa. Se obtiene con `GET /api/v1/work-sites` o de la URL del centro en el portal (`/work-sites/<id>/edit`) |
-| `eventType` | `ENTRADA`, `SALIDA`, `INICIO_DESCANSO`, `FIN_DESCANSO` o `CAMBIO_SITIO` |
+| `eventType` | `ENTRADA`, `SALIDA`, `INICIO_DESCANSO`, `FIN_DESCANSO` o `CAMBIO_SITIO`. *Opcional:* si no lo envías, se deduce de la jornada (ENTRADA, SALIDA o FIN de descanso) y la marca lleva la bandera `EVENT_TYPE_INFERRED` |
 | `eventTime` | Hora en que ocurrió, ISO-8601 **con desfase horario**. Máximo 72 h atrás y 5 min adelante; una hora futura se guarda como la de llegada, con la bandera `EVENT_TIME_CLAMPED` |
 | `breakTypeCode` | *Opcional.* Solo en `INICIO_DESCANSO`: código del tipo de descanso de la empresa (por ejemplo `ALMUERZO`), sin distinguir mayúsculas. Los códigos se ven en el portal, en **Tipos de evento → Tipos de descanso**. Si no lo envías, el descanso queda sin categoría. En `FIN_DESCANSO` se ignora: el fin hereda la categoría de su inicio |
 

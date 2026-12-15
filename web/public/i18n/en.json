@@ -100,7 +100,8 @@
       "incapacities": "Sick leave",
       "contracts": "Contracts",
       "sanctions": "Sanctions",
-      "overtimeApprovals": "Overtime"
+      "overtimeApprovals": "Overtime",
+      "timeClocks": "Time clocks"
     },
     "closeMenu": "Close menu",
     "home": "Nexus Soft Time Clock: go to Dashboard",
@@ -240,7 +241,9 @@
     "DEPARTMENT_SUPERVISOR_IS_MEMBER": "The supervisor cannot be part of the staff they supervise.",
     "DEPARTMENT_MEMBER_NOT_FOUND": "Some employee does not exist or is inactive.",
     "LATE_DECISION_REQUIRED": "Approve or reject the late arrival: the employee's shift is on hold until it's decided.",
-    "SHIFT_OVERLAP": "The shift was not assigned to anyone because it overlaps a shift they already have. Switch to Spanish to see who and when."
+    "SHIFT_OVERLAP": "The shift was not assigned to anyone because it overlaps a shift they already have. Switch to Spanish to see who and when.",
+    "TIME_CLOCK_SERIAL_TAKEN": "That serial number is already registered.",
+    "TIME_CLOCK_INVALID_IP": "Some IP is not valid."
   },
   "companies": {
     "title": "Companies",
@@ -1726,5 +1729,31 @@
     "pendingBadge": "{{ count }} awaiting approval",
     "loadError": "The overtime inbox could not be loaded",
     "saveError": "The decision could not be saved"
+  },
+  "timeClocks": {
+    "title": "Time clocks",
+    "subtitle": "ZKTeco and compatible physical clocks sending their punches via ADMS (cloud server).",
+    "new": "New clock",
+    "edit": "Edit clock",
+    "delete": "Delete",
+    "serial": "Serial number",
+    "serialHint": "Found in the clock menu (System info) or on the back label.",
+    "nameHint": "To recognise it, e.g. \"Main entrance\".",
+    "site": "Work site",
+    "siteHint": "Its punches are registered at this site, in its time zone.",
+    "allowedIps": "Allowed IPs (optional)",
+    "allowedIpsHint": "Public IP it connects from, comma separated. Empty = any; setting it is recommended.",
+    "active": "Active",
+    "inactive": "Inactive",
+    "online": "Connected",
+    "silent": "Not reporting",
+    "lastSeen": "Last contact",
+    "never": "Never",
+    "empty": "No clocks yet",
+    "emptyHint": "Register the clock with its serial number and set this server address in it (ADMS).",
+    "saved": "Clock saved.",
+    "saveError": "The clock could not be saved.",
+    "deleteTitle": "Delete clock {{name}}?",
+    "deleteMessage": "Punches already registered are kept; anything it sends afterwards is rejected."
   }
 }
