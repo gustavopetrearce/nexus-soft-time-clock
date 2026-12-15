@@ -17,4 +17,4 @@ Registro de decisiones arquitectónicas significativas (formato Michael Nygard).
 | [ADR-011](ADR-011-websocket-realtime.md) | WebSocket (STOMP) para tiempo real | Aceptado |
 | [ADR-012](ADR-012-capacidad-tenant.md) | Capacidad de colaboradores activos por tenant (cupo + bloques) | Aceptado |
 | [ADR-013](ADR-013-credenciales-de-sistema.md) | Credenciales de sistema y marcación externa | Aceptado |
-| [ADR-014](ADR-014-relojes-zkteco-adms.md) | Relojes ZKTeco por ADMS (número de serie + IP permitida) | Aceptado |
+| [ADR-014](ADR-014-relojes-hikvision-isapi.md) | Relojes Hikvision por ISAPI (URL con clave + IP permitida) | Aceptado |

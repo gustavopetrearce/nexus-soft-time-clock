@@ -12,7 +12,6 @@ FROM nginx:1.27-alpine
 
 COPY infra/nginx/nginx.conf        /etc/nginx/nginx.conf
 COPY infra/nginx/locations.conf    /etc/nginx/locations.conf
-COPY infra/nginx/iclock.conf       /etc/nginx/iclock.conf
 COPY infra/nginx/server-http.conf  /etc/nginx/server-http.conf
 COPY infra/nginx/server-tls.conf   /etc/nginx/server-tls.conf
 COPY infra/nginx/40-tls.sh         /docker-entrypoint.d/40-tls.sh

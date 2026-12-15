@@ -7,7 +7,6 @@ import { environment } from '../../../../environments/environment';
 /** Reloj checador físico (V49). Requiere {@code integration:manage}. */
 export interface TimeClock {
   id: string;
-  serialNumber: string;
   name: string;
   workSiteId: string;
   allowedIps: string[];
@@ -16,7 +15,13 @@ export interface TimeClock {
   lastIp: string | null;
 }
 
-export type TimeClockRequest = Pick<TimeClock, 'serialNumber' | 'name' | 'workSiteId' | 'allowedIps' | 'active'>;
+export type TimeClockRequest = Pick<TimeClock, 'name' | 'workSiteId' | 'allowedIps' | 'active'>;
+
+/** `eventPath`: ruta con la clave del reloj; solo llega al crearlo o renovar su clave. */
+export interface TimeClockWithPath {
+  clock: TimeClock;
+  eventPath: string;
+}
 
 @Injectable({ providedIn: 'root' })
 export class TimeClockService {
@@ -27,8 +32,12 @@ export class TimeClockService {
     return this.http.get<TimeClock[]>(this.base);
   }
 
-  create(r: TimeClockRequest): Observable<TimeClock> {
-    return this.http.post<TimeClock>(this.base, r);
+  create(r: TimeClockRequest): Observable<TimeClockWithPath> {
+    return this.http.post<TimeClockWithPath>(this.base, r);
+  }
+
+  rotateToken(id: string): Observable<TimeClockWithPath> {
+    return this.http.post<TimeClockWithPath>(`${this.base}/${id}/rotate-token`, null);
   }
 
   update(id: string, r: TimeClockRequest): Observable<TimeClock> {

@@ -52,9 +52,9 @@ public class SecurityConfig {
                     // enviar Authorization). La identidad se exige en la trama CONNECT y el
                     // destino se acota al tenant en StompAuthorizationInterceptor.
                     "/ws/**",
-                    // Relojes ZKTeco (ADMS, V49): el firmware no manda credencial, solo su número de
-                    // serie; IclockController acepta solo relojes dados de alta y sus IPs permitidas.
-                    "/iclock/**"
+                    // Eventos de relojes Hikvision (ISAPI, V49): el reloj no inicia sesión; lo
+                    // protege la clave secreta de su URL (ClockEventController).
+                    "/api/v1/clock-events/*"
                 ).permitAll()
                 .requestMatchers("/api/v1/integrations/attendance")
                     .hasAuthority(NexusJwtAuthenticationConverter.EXTERNAL_ATTENDANCE_AUTHORITY)

@@ -19,7 +19,7 @@ import org.springframework.stereotype.Repository;
 public class TimeClockJdbcAdapter implements TimeClockRepositoryPort {
 
     private static final String SELECT = """
-            select tc.id, tc.tenant_id, tc.serial_number, tc.name, tc.work_site_id, tc.allowed_ips, tc.active,
+            select tc.id, tc.tenant_id, tc.name, tc.work_site_id, tc.allowed_ips, tc.active,
                    tc.last_seen_at, tc.last_ip, coalesce(ws.timezone, c.timezone) as zone
             from time_clocks tc
             join work_sites ws on ws.id = tc.work_site_id
@@ -33,9 +33,8 @@ public class TimeClockJdbcAdapter implements TimeClockRepositoryPort {
     }
 
     @Override
-    public Optional<TimeClock> findBySerial(String serialNumber) {
-        return jdbc.query(SELECT + " where upper(tc.serial_number) = upper(?)", TimeClockJdbcAdapter::map, serialNumber)
-                .stream().findFirst();
+    public Optional<TimeClock> findByTokenHash(String tokenHash) {
+        return jdbc.query(SELECT + " where tc.token_hash = ?", TimeClockJdbcAdapter::map, tokenHash).stream().findFirst();
     }
 
     @Override
@@ -52,24 +51,22 @@ public class TimeClockJdbcAdapter implements TimeClockRepositoryPort {
     }
 
     @Override
-    public boolean serialTaken(String serialNumber, UUID exceptId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "select exists (select 1 from time_clocks where upper(serial_number) = upper(?) and id <> ?)",
-                Boolean.class, serialNumber, exceptId == null ? new UUID(0, 0) : exceptId));
-    }
-
-    @Override
-    public void insert(TimeClock c) {
-        jdbc.update("insert into time_clocks (id, tenant_id, serial_number, name, work_site_id, allowed_ips, active) "
+    public void insert(TimeClock c, String tokenHash) {
+        jdbc.update("insert into time_clocks (id, tenant_id, name, work_site_id, token_hash, allowed_ips, active) "
                         + "values (?, ?, ?, ?, ?, ?, ?)",
-                c.id(), c.tenantId(), c.serialNumber(), c.name(), c.workSiteId(), ips(c), c.active());
+                c.id(), c.tenantId(), c.name(), c.workSiteId(), tokenHash, ips(c), c.active());
     }
 
     @Override
     public void update(TimeClock c) {
-        jdbc.update("update time_clocks set serial_number = ?, name = ?, work_site_id = ?, allowed_ips = ?, active = ? "
+        jdbc.update("update time_clocks set name = ?, work_site_id = ?, allowed_ips = ?, active = ? "
                         + "where id = ? and tenant_id = ?",
-                c.serialNumber(), c.name(), c.workSiteId(), ips(c), c.active(), c.id(), c.tenantId());
+                c.name(), c.workSiteId(), ips(c), c.active(), c.id(), c.tenantId());
+    }
+
+    @Override
+    public void replaceToken(UUID tenantId, UUID id, String tokenHash) {
+        jdbc.update("update time_clocks set token_hash = ? where id = ? and tenant_id = ?", tokenHash, id, tenantId);
     }
 
     @Override
@@ -93,7 +90,7 @@ public class TimeClockJdbcAdapter implements TimeClockRepositoryPort {
         Array ips = rs.getArray("allowed_ips");
         Timestamp seen = rs.getTimestamp("last_seen_at");
         return new TimeClock(rs.getObject("id", UUID.class), rs.getObject("tenant_id", UUID.class),
-                rs.getString("serial_number"), rs.getString("name"), rs.getObject("work_site_id", UUID.class),
+                rs.getString("name"), rs.getObject("work_site_id", UUID.class),
                 ips == null ? List.of() : Arrays.asList((String[]) ips.getArray()), rs.getBoolean("active"),
                 seen == null ? null : seen.toInstant(), rs.getString("last_ip"), ZoneId.of(rs.getString("zone")));
     }

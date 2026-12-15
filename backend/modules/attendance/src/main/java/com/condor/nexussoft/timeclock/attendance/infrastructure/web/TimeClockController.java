@@ -28,19 +28,25 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasAuthority('integration:manage')")
 public class TimeClockController {
 
-    public record ClockRequest(@NotBlank @Size(max = 64) String serialNumber, @NotBlank @Size(max = 120) String name,
-                               @NotNull UUID workSiteId, @Size(max = 20) List<@Size(max = 45) String> allowedIps,
-                               Boolean active) {
+    public record ClockRequest(@NotBlank @Size(max = 120) String name, @NotNull UUID workSiteId,
+                               @Size(max = 20) List<@Size(max = 45) String> allowedIps, Boolean active) {
         TimeClockUseCase.ClockData toData() {
-            return new TimeClockUseCase.ClockData(serialNumber, name, workSiteId, allowedIps, active == null || active);
+            return new TimeClockUseCase.ClockData(name, workSiteId, allowedIps, active == null || active);
         }
     }
 
-    public record ClockResponse(UUID id, String serialNumber, String name, UUID workSiteId, List<String> allowedIps,
-                                boolean active, Instant lastSeenAt, String lastIp) {
+    public record ClockResponse(UUID id, String name, UUID workSiteId, List<String> allowedIps, boolean active,
+                                Instant lastSeenAt, String lastIp) {
         static ClockResponse from(TimeClock c) {
-            return new ClockResponse(c.id(), c.serialNumber(), c.name(), c.workSiteId(), c.allowedIps(), c.active(),
-                    c.lastSeenAt(), c.lastIp());
+            return new ClockResponse(c.id(), c.name(), c.workSiteId(), c.allowedIps(), c.active(), c.lastSeenAt(),
+                    c.lastIp());
+        }
+    }
+
+    /** {@code eventPath}: ruta que se configura en el reloj; solo se muestra al crear o renovar la clave. */
+    public record ClockWithPath(ClockResponse clock, String eventPath) {
+        static ClockWithPath from(TimeClockUseCase.WithToken w) {
+            return new ClockWithPath(ClockResponse.from(w.clock()), "/api/v1/clock-events/" + w.token());
         }
     }
 
@@ -57,8 +63,13 @@ public class TimeClockController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ClockResponse create(@Valid @RequestBody ClockRequest r) {
-        return ClockResponse.from(clocks.create(TenantContext.require(), r.toData()));
+    public ClockWithPath create(@Valid @RequestBody ClockRequest r) {
+        return ClockWithPath.from(clocks.create(TenantContext.require(), r.toData()));
+    }
+
+    @PostMapping("/{id}/rotate-token")
+    public ClockWithPath rotateToken(@PathVariable UUID id) {
+        return ClockWithPath.from(clocks.rotateToken(TenantContext.require(), id));
     }
 
     @PutMapping("/{id}")

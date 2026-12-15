@@ -13,14 +13,17 @@ import { WorkSiteOption } from '../../../core/directory/directory-options.servic
 import { AlertComponent } from '../../../core/ui/alert.component';
 import { LoadingBarComponent } from '../../../core/ui/loading-bar.component';
 import { localizedProblem } from '../../../core/ui/problem-detail';
-import { TimeClock, TimeClockService } from './time-clock.service';
+import { TimeClock, TimeClockService, TimeClockWithPath } from './time-clock.service';
 
 export interface TimeClockFormData {
   clock?: TimeClock;
   sites: WorkSiteOption[];
 }
 
-/** Alta o edición de un reloj (Drawer). Un número de serie repetido se queda abierto con el motivo. */
+/**
+ * Alta o edición de un reloj (Drawer). Al dar de alta se cierra con la ruta de eventos para que el
+ * listado la muestre una vez; al editar, con {@code true}.
+ */
 @Component({
   selector: 'app-time-clock-form',
   standalone: true,
@@ -53,11 +56,6 @@ export interface TimeClockFormData {
           <mat-hint>{{ 'timeClocks.nameHint' | transloco }}</mat-hint>
         </mat-form-field>
         <mat-form-field appearance="outline">
-          <mat-label>{{ 'timeClocks.serial' | transloco }}</mat-label>
-          <input matInput formControlName="serialNumber" maxlength="64" autocomplete="off" required class="nx-text-code" />
-          <mat-hint>{{ 'timeClocks.serialHint' | transloco }}</mat-hint>
-        </mat-form-field>
-        <mat-form-field appearance="outline">
           <mat-label>{{ 'timeClocks.site' | transloco }}</mat-label>
           <mat-select formControlName="workSiteId" required>
             @for (s of data.sites; track s.id) { <mat-option [value]="s.id">{{ s.name }}</mat-option> }
@@ -82,11 +80,10 @@ export class TimeClockFormComponent {
   private readonly service = inject(TimeClockService);
   private readonly transloco = inject(TranslocoService);
   protected readonly data = inject<TimeClockFormData>(MAT_DIALOG_DATA);
-  protected readonly ref = inject(MatDialogRef<TimeClockFormComponent, boolean>);
+  protected readonly ref = inject(MatDialogRef<TimeClockFormComponent, TimeClockWithPath | true>);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     name: [this.data.clock?.name ?? '', Validators.required],
-    serialNumber: [this.data.clock?.serialNumber ?? '', Validators.required],
     workSiteId: [this.data.clock?.workSiteId ?? '', Validators.required],
     allowedIps: [(this.data.clock?.allowedIps ?? []).join(', ')],
     active: [this.data.clock?.active ?? true],
@@ -103,20 +100,22 @@ export class TimeClockFormComponent {
     const v = this.form.getRawValue();
     const request = {
       name: v.name.trim(),
-      serialNumber: v.serialNumber.trim(),
       workSiteId: v.workSiteId,
       allowedIps: v.allowedIps.split(/[\s,;]+/).filter(Boolean),
       active: v.active,
     };
     this.saving.set(true);
     this.error.set(null);
-    const call = this.data.clock ? this.service.update(this.data.clock.id, request) : this.service.create(request);
-    call.subscribe({
-      next: () => this.ref.close(true),
-      error: (err) => {
+    const done = {
+      error: (err: unknown) => {
         this.error.set(localizedProblem(this.transloco, err, 'timeClocks.saveError'));
         this.saving.set(false);
       },
-    });
+    };
+    if (this.data.clock) {
+      this.service.update(this.data.clock.id, request).subscribe({ ...done, next: () => this.ref.close(true) });
+    } else {
+      this.service.create(request).subscribe({ ...done, next: (created) => this.ref.close(created) });
+    }
   }
 }

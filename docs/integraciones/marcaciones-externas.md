@@ -2,36 +2,44 @@
 
 Cómo registrar marcaciones de asistencia desde otro sistema usando `client_id` y `client_secret`. La decisión de diseño está en [ADR-013](../iteracion-02-arquitectura/adr/ADR-013-credenciales-de-sistema.md).
 
-## Relojes ZKTeco y compatibles (ADMS)
+## Relojes Hikvision (reconocimiento facial)
 
-Si el reloj tiene la opción **ADMS**, **Cloud Server** o **Servidor en la nube**, no hace falta credencial ni JSON. La decisión de diseño está en [ADR-014](../iteracion-02-arquitectura/adr/ADR-014-relojes-zkteco-adms.md).
+Terminales como el DS-K1T342MFWX-E1 mandan cada reconocimiento por **ISAPI "HTTP Listening"**. No hace falta credencial ni JSON propio. La decisión de diseño está en [ADR-014](../iteracion-02-arquitectura/adr/ADR-014-relojes-hikvision-isapi.md).
 
 1. **En el portal**, en **Relojes checadores**, pulsa **Nuevo reloj** y captura:
-   - el **número de serie**, que aparece en *Menú → Información del sistema* o en la etiqueta trasera;
-   - el **centro de trabajo**: las marcas se registran ahí y la hora del reloj se interpreta en su zona horaria;
+   - el **nombre**;
+   - el **centro de trabajo**: las marcas se registran ahí;
    - las **IPs permitidas**, opcionales pero recomendadas: la IP pública desde la que sale el reloj.
-2. **En el reloj**, en *Comunicación → Servidor en la nube (ADMS)*, configura:
-   - **dirección del servidor**: el dominio de Nexus;
-   - **puerto**: 443 si el modelo soporta HTTPS, si no 80;
-   - **proxy**: desactivado.
-3. Da de alta a cada persona en el reloj con su **código de empleado de Nexus** como número de usuario (PIN).
-4. Comprueba en el portal que el reloj aparezca como **Conectado** con su último contacto.
 
-**El tipo de marca se deduce de la jornada**, así que basta con poner el dedo:
+   Al guardar se muestra **una sola vez** la URL del reloj, que lleva una clave secreta. Si se pierde, usa **Renovar URL**.
+2. **En la página web del reloj**, en *Configuración → Red → Configuración avanzada → HTTP Listening*, configura:
+   - **destino**: el dominio de Nexus;
+   - **puerto**: 443;
+   - **protocolo**: HTTPS;
+   - **URL**: la ruta `/api/v1/clock-events/…` que mostró el portal.
+3. Da de alta a cada persona en el reloj con su **código de empleado de Nexus** como *ID de empleado*.
+4. Haz una prueba de rostro y comprueba en el portal que el reloj aparezca como **Conectado**.
+
+**Qué se registra:**
+- Solo los eventos con persona identificada (`AccessControllerEvent`, `majorEventType` 5, con `employeeNoString`).
+- Los latidos y los intentos fallidos se ignoran.
+- La foto no se guarda.
+
+**El tipo de marca se deduce de la jornada:**
 - la primera marca es ENTRADA;
 - la siguiente es SALIDA;
 - si la persona está en descanso, la siguiente es FIN de descanso.
 
-Las teclas de descanso del reloj (estado 2 y 3) registran el inicio y el fin del descanso.
+Los estados de descanso del reloj (`breakOut`, `breakIn`) registran el descanso.
 
 **Reglas:**
 - Las marcas pasan las mismas reglas que las de esta API: horario, secuencia, contratos y retardo con aprobación.
 - Llevan las banderas `EXTERNAL_SOURCE`, `TIME_CLOCK` y `EVENT_TYPE_INFERRED`.
-- Si el reloj reenvía, no se duplican.
-- El reloj debe tener la hora sincronizada.
+- Los reintentos no duplican.
+- Mantén la hora del reloj sincronizada (NTP).
 - Si pasa más de 72 h sin conexión, esas marcas se descartan.
 
-**Seguridad:** el protocolo ADMS no lleva contraseña; el reloj solo se identifica con su número de serie. Fija las IPs permitidas y desactiva el reloj al retirarlo.
+**Seguridad:** la URL es la contraseña del reloj. No la compartas, fija las IPs permitidas y renuévala si se filtra o retiras el reloj.
 
 ## Relojes y dispositivos con cabecera fija
 

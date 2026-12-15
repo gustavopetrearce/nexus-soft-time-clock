@@ -7,21 +7,21 @@ import java.util.UUID;
 
 public interface TimeClockRepositoryPort {
 
-    /** Por número de serie, sin importar mayúsculas y de cualquier empresa: el reloj no dice cuál es la suya. */
-    Optional<TimeClock> findBySerial(String serialNumber);
+    /** Por el SHA-256 de la clave de su URL, de cualquier empresa: el reloj no dice cuál es la suya. */
+    Optional<TimeClock> findByTokenHash(String tokenHash);
 
     Optional<TimeClock> find(UUID tenantId, UUID id);
 
     List<TimeClock> findByTenant(UUID tenantId);
 
-    boolean serialTaken(String serialNumber, UUID exceptId);
-
-    void insert(TimeClock clock);
+    void insert(TimeClock clock, String tokenHash);
 
     void update(TimeClock clock);
 
+    void replaceToken(UUID tenantId, UUID id, String tokenHash);
+
     void delete(UUID tenantId, UUID id);
 
-    /** Último contacto; escribe como mucho una vez por minuto (el reloj consulta cada pocos segundos). */
+    /** Último contacto; escribe como mucho una vez por minuto por reloj. */
     void touch(UUID id, String ip);
 }

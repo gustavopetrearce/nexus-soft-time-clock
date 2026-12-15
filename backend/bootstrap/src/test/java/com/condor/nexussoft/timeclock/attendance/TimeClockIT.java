@@ -2,14 +2,17 @@ package com.condor.nexussoft.timeclock.attendance;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.condor.nexussoft.timeclock.identity.domain.port.out.PasswordHasherPort;
 import com.condor.nexussoft.timeclock.support.PostgisIntegrationTest;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -17,7 +20,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,19 +27,20 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockPart;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * Reloj ZKTeco por ADMS (V49) con seguridad, SQL y reglas de asistencia reales: el reloj solo se
- * identifica por número de serie, sus horas son locales del centro y el tipo de marca se deduce.
+ * Reloj Hikvision por ISAPI "HTTP Listening" (V49) con seguridad, SQL y reglas de asistencia
+ * reales: el reloj solo se identifica por la clave de su URL y el tipo de marca se deduce.
  */
 @AutoConfigureMockMvc
 class TimeClockIT extends PostgisIntegrationTest {
 
     private static final String PASSWORD = "secret-123";
     private static final ZoneId MX = ZoneId.of("America/Mexico_City");
-    private static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter ISAPI = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
     private static final String CLOCK_IP = "10.0.0.5";
 
     @Autowired private MockMvc mvc;
@@ -51,7 +54,6 @@ class TimeClockIT extends PostgisIntegrationTest {
     private UUID employeeId;
     private String employeeCode;
     private UUID siteId;
-    private String serial;
 
     @BeforeEach
     void seed() {
@@ -70,42 +72,44 @@ class TimeClockIT extends PostgisIntegrationTest {
         jdbc.update("INSERT INTO work_sites (id, tenant_id, code, name, location) "
                 + "VALUES (?, ?, ?, 'Planta', ST_SetSRID(ST_MakePoint(-99.13, 19.43), 4326)::geography)",
                 siteId, tenantId, "S-" + suffix);
-        serial = "CQZ" + suffix.toUpperCase();
     }
 
     @Test
     void elRelojRegistraEntradaYSalida_deduciendoElTipo_ySinDuplicarAlReenviar() throws Exception {
         String admin = token();
-        mvc.perform(post("/api/v1/time-clocks").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("serialNumber", serial, "name", "Entrada principal",
-                                "workSiteId", siteId, "allowedIps", List.of(CLOCK_IP)))))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.active").value(true));
-
-        // Serie desconocida, o la correcta desde otra IP → 401 y nada más.
-        mvc.perform(fromClock(get("/iclock/cdata").param("SN", "OTRO-" + suffix), CLOCK_IP))
-                .andExpect(status().isUnauthorized());
-        mvc.perform(fromClock(get("/iclock/cdata").param("SN", serial), "10.0.0.99"))
-                .andExpect(status().isUnauthorized());
-
-        mvc.perform(fromClock(get("/iclock/cdata").param("SN", serial).param("options", "all"), CLOCK_IP))
-                .andExpect(status().isOk())
-                .andExpect(content().string(Matchers.startsWith("GET OPTION FROM: " + serial)));
+        JsonNode created = createClock(admin, List.of(CLOCK_IP));
+        String path = created.get("eventPath").asText();
+        assertThat(path).startsWith("/api/v1/clock-events/").hasSizeGreaterThan(50);
+        assertThat(jdbc.queryForObject("SELECT token_hash FROM time_clocks WHERE tenant_id = ?", String.class, tenantId))
+                .doesNotContain(path.substring(path.lastIndexOf('/') + 1)); // solo el hash
 
         Instant entrada = Instant.now().minus(3, ChronoUnit.HOURS).truncatedTo(ChronoUnit.SECONDS);
         Instant salida = entrada.plus(2, ChronoUnit.HOURS);
-        String body = String.join("\n",
-                employeeCode + "\t" + local(salida) + "\t0\t1\t0\t0",     // desordenadas a propósito
-                employeeCode + "\t" + local(entrada) + "\t0\t1\t0\t0",
-                "NO-EXISTE\t" + local(entrada) + "\t0\t1\t0\t0",
-                "basura");
-        for (int i = 0; i < 2; i++) { // el reenvío no duplica
-            mvc.perform(fromClock(post("/iclock/cdata").param("SN", serial).param("table", "ATTLOG")
-                            .contentType(MediaType.TEXT_PLAIN).content(body), CLOCK_IP))
-                    .andExpect(status().isOk())
-                    .andExpect(content().string("OK: 4"));
+
+        // Clave equivocada, o la correcta desde otra IP → 401.
+        mvc.perform(fromClock(post("/api/v1/clock-events/" + "x".repeat(43)), CLOCK_IP)
+                        .contentType(MediaType.APPLICATION_JSON).content(event(entrada, 1, "undefined")))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(fromClock(post(path), "10.0.0.99").contentType(MediaType.APPLICATION_JSON)
+                        .content(event(entrada, 1, "undefined")))
+                .andExpect(status().isUnauthorized());
+
+        // Entrada en JSON, dos veces (el reloj reintenta): una sola marca.
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(fromClock(post(path), CLOCK_IP).contentType(MediaType.APPLICATION_JSON)
+                            .content(event(entrada, 1, "undefined")))
+                    .andExpect(status().isOk());
         }
+        // Latido u otro evento sin persona: se acusa y no registra nada.
+        mvc.perform(fromClock(post(path), CLOCK_IP).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\":\"heartBeat\",\"dateTime\":\"" + ISAPI.format(salida.atZone(MX)) + "\"}"))
+                .andExpect(status().isOk());
+        // Salida en multipart con foto, como lo manda el reloj al capturar la imagen.
+        MockPart log = new MockPart("event_log", event(salida, 2, "checkOut").getBytes(StandardCharsets.UTF_8));
+        log.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+        MockPart foto = new MockPart("Picture", "cara.jpg", new byte[] {(byte) 0xFF, (byte) 0xD8, 1, 2});
+        foto.getHeaders().setContentType(MediaType.IMAGE_JPEG);
+        mvc.perform(fromClock(multipart(path).part(log, foto), CLOCK_IP)).andExpect(status().isOk());
 
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "SELECT event_type, status, server_time, validations_json::text AS v FROM attendance_records "
@@ -114,39 +118,68 @@ class TimeClockIT extends PostgisIntegrationTest {
         assertThat(rows).extracting(r -> r.get("status")).containsExactly("ACCEPTED", "ACCEPTED");
         assertThat(((java.sql.Timestamp) rows.get(0).get("server_time")).toInstant()).isEqualTo(entrada);
         assertThat((String) rows.get(0).get("v")).contains("TIME_CLOCK", "EVENT_TYPE_INFERRED", "timeClockId");
-
-        // Otros tipos de datos del reloj se acusan sin hacer nada; quedó su último contacto.
-        mvc.perform(fromClock(post("/iclock/cdata").param("SN", serial).param("table", "OPERLOG")
-                        .contentType(MediaType.TEXT_PLAIN).content("OPLOG 4\t0\t2026-12-15 08:00:00"), CLOCK_IP))
-                .andExpect(content().string("OK"));
         assertThat(jdbc.queryForObject("SELECT last_ip FROM time_clocks WHERE tenant_id = ?", String.class, tenantId))
                 .isEqualTo(CLOCK_IP);
+
+        // Renovar la clave: la vieja deja de valer.
+        String id = created.get("clock").get("id").asText();
+        String newPath = json.readTree(mvc.perform(post("/api/v1/time-clocks/" + id + "/rotate-token")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("eventPath").asText();
+        assertThat(newPath).isNotEqualTo(path);
+        mvc.perform(fromClock(post(path), CLOCK_IP).contentType(MediaType.APPLICATION_JSON)
+                        .content(event(salida, 3, "undefined")))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
-    void laSerieEsUnicaEntreEmpresas_yUnRelojInactivoNoEntra() throws Exception {
+    void relojInactivoNoEntra_yOtraEmpresaNoLoVe() throws Exception {
         String admin = token();
-        String created = mvc.perform(post("/api/v1/time-clocks").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("serialNumber", serial, "name", "Reloj",
-                                "workSiteId", siteId, "active", false))))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        assertThat(json.readTree(created).get("allowedIps")).isEmpty();
-        mvc.perform(fromClock(get("/iclock/getrequest").param("SN", serial), "1.2.3.4"))
+        JsonNode created = json.readTree(mvc.perform(post("/api/v1/time-clocks")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("name", "Reloj", "workSiteId", siteId, "active", false))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        assertThat(created.get("clock").get("allowedIps")).isEmpty();
+        mvc.perform(fromClock(post(created.get("eventPath").asText()), "1.2.3.4").contentType(MediaType.APPLICATION_JSON)
+                        .content(event(Instant.now(), 1, "undefined")))
                 .andExpect(status().isUnauthorized());
 
-        String sharedSerial = serial.toLowerCase();
-        seed(); // otra empresa
-        mvc.perform(post("/api/v1/time-clocks").header(HttpHeaders.AUTHORIZATION, "Bearer " + token())
+        String id = created.get("clock").get("id").asText();
+        UUID otherSite = siteId;
+        seed(); // otra empresa con su propio administrador
+        String other = token();
+        mvc.perform(get("/api/v1/time-clocks").header(HttpHeaders.AUTHORIZATION, "Bearer " + other))
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(put("/api/v1/time-clocks/" + id).header(HttpHeaders.AUTHORIZATION, "Bearer " + other)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("serialNumber", sharedSerial, "name", "Copia",
-                                "workSiteId", siteId))))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("TIME_CLOCK_SERIAL_TAKEN"));
+                        .content(json.writeValueAsString(Map.of("name", "X", "workSiteId", siteId))))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/time-clocks").header(HttpHeaders.AUTHORIZATION, "Bearer " + other)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("name", "X", "workSiteId", otherSite))))
+                .andExpect(status().isUnprocessableEntity()); // centro de otra empresa
     }
 
-    private static String local(Instant at) {
-        return LOCAL.format(at.atZone(MX));
+    /** Evento como lo manda el "HTTP Listening" de un terminal Hikvision (MinMoe). */
+    private String event(Instant at, int serialNo, String attendanceStatus) {
+        return """
+                {"ipAddress":"10.0.0.5","portNo":80,"protocol":"HTTP","macAddress":"bc:5e:33:00:00:01","channelID":1,
+                 "dateTime":"%s","activePostCount":1,"eventType":"AccessControllerEvent","eventState":"active",
+                 "eventDescription":"Access Controller Event",
+                 "AccessControllerEvent":{"deviceName":"Access Controller","majorEventType":5,"subEventType":75,
+                   "name":"Ada","cardReaderNo":1,"employeeNoString":"%s","serialNo":%d,"userType":"normal",
+                   "currentVerifyMode":"cardOrFaceOrFp","attendanceStatus":"%s","mask":"no","picturesNumber":1}}
+                """.formatted(ISAPI.format(at.atZone(MX)), employeeCode, serialNo, attendanceStatus);
+    }
+
+    private JsonNode createClock(String admin, List<String> ips) throws Exception {
+        return json.readTree(mvc.perform(post("/api/v1/time-clocks").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("name", "Entrada principal", "workSiteId", siteId,
+                                "allowedIps", ips))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.clock.active").value(true))
+                .andReturn().getResponse().getContentAsString());
     }
 
     private static MockHttpServletRequestBuilder fromClock(MockHttpServletRequestBuilder req, String ip) {

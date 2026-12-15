@@ -242,7 +242,6 @@
     "DEPARTMENT_MEMBER_NOT_FOUND": "Some employee does not exist or is inactive.",
     "LATE_DECISION_REQUIRED": "Approve or reject the late arrival: the employee's shift is on hold until it's decided.",
     "SHIFT_OVERLAP": "The shift was not assigned to anyone because it overlaps a shift they already have. Switch to Spanish to see who and when.",
-    "TIME_CLOCK_SERIAL_TAKEN": "That serial number is already registered.",
     "TIME_CLOCK_INVALID_IP": "Some IP is not valid."
   },
   "companies": {
@@ -1732,12 +1731,10 @@
   },
   "timeClocks": {
     "title": "Time clocks",
-    "subtitle": "ZKTeco and compatible physical clocks sending their punches via ADMS (cloud server).",
+    "subtitle": "Hikvision face recognition terminals sending their punches via ISAPI (HTTP Listening).",
     "new": "New clock",
     "edit": "Edit clock",
     "delete": "Delete",
-    "serial": "Serial number",
-    "serialHint": "Found in the clock menu (System info) or on the back label.",
     "nameHint": "To recognise it, e.g. \"Main entrance\".",
     "site": "Work site",
     "siteHint": "Its punches are registered at this site, in its time zone.",
@@ -1750,10 +1747,25 @@
     "lastSeen": "Last contact",
     "never": "Never",
     "empty": "No clocks yet",
-    "emptyHint": "Register the clock with its serial number and set this server address in it (ADMS).",
+    "emptyHint": "Register the clock and set in it the URL we show you (Configuration → Network → HTTP Listening).",
     "saved": "Clock saved.",
     "saveError": "The clock could not be saved.",
     "deleteTitle": "Delete clock {{name}}?",
-    "deleteMessage": "Punches already registered are kept; anything it sends afterwards is rejected."
+    "deleteMessage": "Punches already registered are kept; anything it sends afterwards is rejected.",
+    "rotate": "Renew URL",
+    "rotateTitle": "Renew the URL of clock {{name}}?",
+    "rotateMessage": "The current URL stops working immediately: until you change it on the clock, its punches won't arrive.",
+    "url": {
+      "title": "URL for clock {{name}}",
+      "titleRotated": "New URL for clock {{name}}",
+      "warning": "Copy it now: for security it is not shown again. If you lose it, renew it.",
+      "copy": "Copy URL",
+      "copied": "URL copied.",
+      "copyError": "Could not copy; select it and copy it by hand.",
+      "step1": "On the clock web page go to Configuration → Network → Advanced → HTTP Listening.",
+      "step2": "Destination: {{host}}, port 443, protocol HTTPS, URL {{path}}.",
+      "step3": "Add each person to the clock with their Nexus employee code as \"Employee ID\".",
+      "done": "Done"
+    }
   }
 }

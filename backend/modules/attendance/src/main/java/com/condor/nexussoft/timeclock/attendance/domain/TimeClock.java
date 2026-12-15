@@ -6,13 +6,12 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Reloj checador físico (V49). Se identifica solo por su número de serie: el protocolo ADMS de
- * ZKTeco no lleva contraseña, así que únicamente se aceptan relojes dados de alta y, si se
- * configuran, desde sus IPs permitidas. Sus marcas van al centro {@link #workSiteId} y su hora
- * local se interpreta en {@link #zone} (la del centro o, si no tiene, la de la empresa).
+ * Reloj checador físico (V49, Hikvision ISAPI). Manda sus eventos a una URL con clave secreta
+ * propia; sus marcas van al centro {@link #workSiteId}. {@link #zone} (la del centro o la de la
+ * empresa) se usa solo si el evento llega sin desfase horario.
  */
-public record TimeClock(UUID id, UUID tenantId, String serialNumber, String name, UUID workSiteId,
-                        List<String> allowedIps, boolean active, Instant lastSeenAt, String lastIp, ZoneId zone) {
+public record TimeClock(UUID id, UUID tenantId, String name, UUID workSiteId, List<String> allowedIps,
+                        boolean active, Instant lastSeenAt, String lastIp, ZoneId zone) {
 
     public TimeClock {
         allowedIps = allowedIps == null ? List.of() : List.copyOf(allowedIps);

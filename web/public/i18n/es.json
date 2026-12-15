@@ -242,7 +242,6 @@
     "DEPARTMENT_MEMBER_NOT_FOUND": "Algún colaborador no existe o está inactivo.",
     "LATE_DECISION_REQUIRED": "Aprueba o rechaza el retardo: la jornada del colaborador está detenida hasta que se decida.",
     "SHIFT_OVERLAP": "El turno se empalma con otro que el colaborador ya tiene.",
-    "TIME_CLOCK_SERIAL_TAKEN": "Ese número de serie ya está registrado.",
     "TIME_CLOCK_INVALID_IP": "Alguna IP no es válida."
   },
   "companies": {
@@ -1732,12 +1731,10 @@
   },
   "timeClocks": {
     "title": "Relojes checadores",
-    "subtitle": "Relojes físicos ZKTeco y compatibles que envían sus checadas por ADMS (servidor en la nube).",
+    "subtitle": "Relojes de reconocimiento facial Hikvision que envían sus checadas por ISAPI (HTTP Listening).",
     "new": "Nuevo reloj",
     "edit": "Editar reloj",
     "delete": "Eliminar",
-    "serial": "Número de serie",
-    "serialHint": "Está en el menú del reloj (Información del sistema) o en la etiqueta trasera.",
     "nameHint": "Para reconocerlo, p. ej. \"Entrada principal\".",
     "site": "Centro de trabajo",
     "siteHint": "Sus checadas se registran en este centro, con su zona horaria.",
@@ -1750,10 +1747,25 @@
     "lastSeen": "Último contacto",
     "never": "Nunca",
     "empty": "Aún no hay relojes",
-    "emptyHint": "Da de alta el reloj con su número de serie y configura en él la dirección de este servidor (ADMS).",
+    "emptyHint": "Da de alta el reloj y configura en él la URL que te mostramos (Configuración → Red → HTTP Listening).",
     "saved": "Reloj guardado.",
     "saveError": "No se pudo guardar el reloj.",
     "deleteTitle": "¿Eliminar el reloj {{name}}?",
-    "deleteMessage": "Sus checadas ya registradas se conservan; las que mande después se rechazarán."
+    "deleteMessage": "Sus checadas ya registradas se conservan; las que mande después se rechazarán.",
+    "rotate": "Renovar URL",
+    "rotateTitle": "¿Renovar la URL del reloj {{name}}?",
+    "rotateMessage": "La URL actual deja de funcionar al instante: hasta que la cambies en el reloj, sus checadas no llegarán.",
+    "url": {
+      "title": "URL del reloj {{name}}",
+      "titleRotated": "Nueva URL del reloj {{name}}",
+      "warning": "Cópiala ahora: por seguridad no se vuelve a mostrar. Si la pierdes, renuévala.",
+      "copy": "Copiar URL",
+      "copied": "URL copiada.",
+      "copyError": "No se pudo copiar; selecciónala y cópiala a mano.",
+      "step1": "En la página web del reloj entra a Configuración → Red → Configuración avanzada → HTTP Listening.",
+      "step2": "Destino: {{host}}, puerto 443, protocolo HTTPS, URL {{path}}.",
+      "step3": "Da de alta a cada persona en el reloj con su código de empleado de Nexus como \"ID de empleado\".",
+      "done": "Listo"
+    }
   }
 }

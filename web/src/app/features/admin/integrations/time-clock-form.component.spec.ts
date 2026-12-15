@@ -4,12 +4,13 @@ import { of } from 'rxjs';
 
 import { translocoTesting } from '../../../core/i18n/transloco-testing';
 import { TimeClockFormComponent } from './time-clock-form.component';
-import { TimeClock, TimeClockService } from './time-clock.service';
+import { TimeClockService, TimeClockWithPath } from './time-clock.service';
 
 describe('TimeClockFormComponent', () => {
-  it('limpia los datos y separa las IPs por coma, espacio o punto y coma', () => {
+  it('limpia los datos, separa las IPs y al crear devuelve la ruta para mostrarla', () => {
+    const created = { clock: { id: 'c-1' }, eventPath: '/api/v1/clock-events/abc' } as TimeClockWithPath;
     const service = jasmine.createSpyObj<TimeClockService>('TimeClockService', ['create', 'update']);
-    service.create.and.returnValue(of({} as TimeClock));
+    service.create.and.returnValue(of(created));
     const ref = jasmine.createSpyObj('MatDialogRef', ['close']);
     TestBed.configureTestingModule({
       imports: [translocoTesting()],
@@ -21,16 +22,15 @@ describe('TimeClockFormComponent', () => {
     });
     const c = TestBed.createComponent(TimeClockFormComponent).componentInstance as unknown as Record<string, any>;
 
-    c['form'].setValue({ name: ' Entrada ', serialNumber: ' CQZ123 ', workSiteId: 's-1', allowedIps: '10.0.0.5, 10.0.0.6;  2001:db8::1', active: true });
+    c['form'].setValue({ name: ' Entrada ', workSiteId: 's-1', allowedIps: '10.0.0.5, 10.0.0.6;  2001:db8::1', active: true });
     c['save']();
 
     expect(service.create).toHaveBeenCalledOnceWith({
       name: 'Entrada',
-      serialNumber: 'CQZ123',
       workSiteId: 's-1',
       allowedIps: ['10.0.0.5', '10.0.0.6', '2001:db8::1'],
       active: true,
     });
-    expect(ref.close).toHaveBeenCalledWith(true);
+    expect(ref.close).toHaveBeenCalledWith(created);
   });
 });

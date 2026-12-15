@@ -17,14 +17,15 @@ import { localizedProblem } from '../../../core/ui/problem-detail';
 import { ScrollDirective } from '../../../core/ui/scroll.directive';
 import { StatusChipComponent } from '../../../core/ui/status-chip.component';
 import { TimeClockFormComponent, TimeClockFormData } from './time-clock-form.component';
-import { TimeClock, TimeClockService } from './time-clock.service';
+import { TimeClockUrlDialogComponent, TimeClockUrlDialogData } from './time-clock-url-dialog.component';
+import { TimeClock, TimeClockService, TimeClockWithPath } from './time-clock.service';
 
-/** Más de esto sin reportar con el reloj activo = revisar su conexión (consulta cada pocos segundos). */
+/** Más de esto sin eventos ni latidos con el reloj activo = revisar su conexión. */
 const SILENT_AFTER_MS = 30 * 60 * 1000;
 
 /**
- * Relojes checadores físicos (ZKTeco ADMS, V49). Cada uno se da de alta por número de serie y
- * manda sus marcas a un centro; la columna de último contacto delata un reloj desconectado.
+ * Relojes checadores físicos (Hikvision ISAPI, V49). Cada uno tiene una URL con clave propia y manda
+ * sus marcas a un centro; la columna de último contacto delata un reloj desconectado.
  */
 @Component({
   selector: 'app-time-clocks',
@@ -61,7 +62,6 @@ const SILENT_AFTER_MS = 30 * 60 * 1000;
               <thead>
                 <tr>
                   <th scope="col">{{ 'common.name' | transloco }}</th>
-                  <th scope="col">{{ 'timeClocks.serial' | transloco }}</th>
                   <th scope="col">{{ 'timeClocks.site' | transloco }}</th>
                   <th scope="col">{{ 'common.status' | transloco }}</th>
                   <th scope="col" class="num">{{ 'timeClocks.lastSeen' | transloco }}</th>
@@ -72,7 +72,6 @@ const SILENT_AFTER_MS = 30 * 60 * 1000;
                 @for (c of clocks(); track c.id) {
                   <tr>
                     <td><span class="nx-trunc">{{ c.name }}</span></td>
-                    <td class="nx-text-code">{{ c.serialNumber }}</td>
                     <td>{{ siteName(c.workSiteId) }}</td>
                     <td>
                       @if (!c.active) {
@@ -87,6 +86,7 @@ const SILENT_AFTER_MS = 30 * 60 * 1000;
                     <td class="nx-col-acciones">
                       <span class="nx-acciones-fila">
                         <button mat-stroked-button type="button" [disabled]="busyId() === c.id" (click)="open(c)"><mat-icon>edit</mat-icon>{{ 'common.edit' | transloco }}</button>
+                        <button mat-stroked-button type="button" [disabled]="busyId() === c.id" (click)="rotate(c)"><mat-icon>autorenew</mat-icon>{{ 'timeClocks.rotate' | transloco }}</button>
                         <button mat-stroked-button type="button" [disabled]="busyId() === c.id" (click)="remove(c)"><mat-icon>delete</mat-icon>{{ 'timeClocks.delete' | transloco }}</button>
                       </span>
                     </td>
@@ -142,17 +142,52 @@ export class TimeClocksComponent {
   }
 
   protected open(clock?: TimeClock): void {
-    openDrawer<TimeClockFormComponent, TimeClockFormData, boolean>(this.dialog, TimeClockFormComponent, {
+    openDrawer<TimeClockFormComponent, TimeClockFormData, TimeClockWithPath | true>(this.dialog, TimeClockFormComponent, {
       ariaLabel: this.transloco.translate(clock ? 'timeClocks.edit' : 'timeClocks.new'),
       data: { clock, sites: this.sites() },
     })
       .afterClosed()
       .subscribe((saved) => {
-        if (saved) {
-          this.notify.success(this.transloco.translate('timeClocks.saved'));
-          this.reload();
-        }
+        if (!saved) return;
+        if (saved === true) this.notify.success(this.transloco.translate('timeClocks.saved'));
+        else this.showUrl(saved, false);
+        this.reload();
       });
+  }
+
+  /** Nueva clave: la anterior deja de valer al instante y hay que reconfigurar el reloj. */
+  protected rotate(clock: TimeClock): void {
+    this.dialog
+      .open(ConfirmDialogComponent, {
+        data: {
+          title: this.transloco.translate('timeClocks.rotateTitle', { name: clock.name }),
+          message: this.transloco.translate('timeClocks.rotateMessage'),
+          confirmText: this.transloco.translate('timeClocks.rotate'),
+          color: 'warn',
+        },
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.busyId.set(clock.id);
+        this.service.rotateToken(clock.id).subscribe({
+          next: (rotated) => {
+            this.busyId.set(null);
+            this.showUrl(rotated, true);
+          },
+          error: (err) => {
+            this.busyId.set(null);
+            this.notify.error(localizedProblem(this.transloco, err, 'errors.generic'));
+          },
+        });
+      });
+  }
+
+  private showUrl(w: TimeClockWithPath, rotated: boolean): void {
+    this.dialog.open<TimeClockUrlDialogComponent, TimeClockUrlDialogData>(TimeClockUrlDialogComponent, {
+      data: { name: w.clock.name, eventPath: w.eventPath, rotated },
+      disableClose: true,
+    });
   }
 
   protected remove(clock: TimeClock): void {
