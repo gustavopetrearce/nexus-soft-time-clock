@@ -1527,6 +1527,11 @@
     "notFoundHint": "Ask your administrator for the current QR screen link."
   },
   "beacons": {
+    "summaryRequired": "Required",
+    "summaryOptional": "Not required",
+    "summaryNone": "no beacons",
+    "summaryOne": "1 beacon",
+    "summaryMany": "{{count}} beacons",
     "title": "Bluetooth beacons",
     "text": "Optional. Install one or more Eddystone-UID beacons at the site and require the phone to detect one when clocking in. It is one more layer alongside the geofence, QR and selfie.",
     "require": "Require a beacon to clock in",
