@@ -81,7 +81,7 @@ class RegisterExternalAttendanceServiceTest {
     void setUp() {
         service = new RegisterExternalAttendanceService(integration, attendance, idempotency, sitePolicy,
                 schedulePolicy, eventTypeConfig, breakTypes, breakAllowance, companyPolicy, contractPolicy, events,
-                Clock.fixed(NOW, ZoneOffset.UTC),
+                new LateArrivalGate(companyPolicy, (t, u, w, a) -> false), Clock.fixed(NOW, ZoneOffset.UTC),
                 MAX_AGE_HOURS);
         lenient().when(integration.isClientActive(tenantId, clientId)).thenReturn(true);
         lenient().when(breakAllowance.find(any(), any(), any(), any()))
@@ -93,7 +93,7 @@ class RegisterExternalAttendanceServiceTest {
                 .thenReturn(Optional.of(new Collaborator(userId, Eligibility.ELIGIBLE)));
         lenient().when(sitePolicy.isActive(tenantId, siteId)).thenReturn(true);
         lenient().when(companyPolicy.find(tenantId)).thenReturn(
-                new CompanyPolicyPort.CompanyPolicy(null, false, false, OPEN_SHIFT_HOURS, false));
+                new CompanyPolicyPort.CompanyPolicy(null, false, false, OPEN_SHIFT_HOURS, false, false));
         lenient().when(schedulePolicy.check(any(), any(), any(), any(), any()))
                 .thenReturn(SchedulePolicyPort.ScheduleDecision.noSchedule());
         lenient().when(eventTypeConfig.findByTenant(tenantId)).thenReturn(Map.of());

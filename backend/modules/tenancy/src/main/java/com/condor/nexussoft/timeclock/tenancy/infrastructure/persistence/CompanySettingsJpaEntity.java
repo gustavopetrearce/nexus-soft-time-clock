@@ -43,6 +43,9 @@ public class CompanySettingsJpaEntity {
     @Column(name = "siteless_attendance_enabled")
     private boolean sitelessAttendanceEnabled = false;
 
+    @Column(name = "require_late_approval")
+    private boolean requireLateApproval = true;
+
     protected CompanySettingsJpaEntity() {
     }
 
@@ -100,5 +103,13 @@ public class CompanySettingsJpaEntity {
 
     public void setSitelessAttendanceEnabled(boolean v) {
         this.sitelessAttendanceEnabled = v;
+    }
+
+    public boolean isRequireLateApproval() {
+        return requireLateApproval;
+    }
+
+    public void setRequireLateApproval(boolean v) {
+        this.requireLateApproval = v;
     }
 }

@@ -37,7 +37,7 @@ public class IncidentController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         UUID tenantId = TenantContext.require();
-        Paged<Incident> result = incidents.list(tenantId, status, page, size);
+        Paged<Incident> result = incidents.list(tenantId, currentUserId(), status, page, size);
         List<UUID> userIds = result.items().stream().map(Incident::userId).distinct().toList();
         Map<UUID, String> names = userNames.namesByUserId(tenantId, userIds);
         return PageResponse.of(result.items().stream()

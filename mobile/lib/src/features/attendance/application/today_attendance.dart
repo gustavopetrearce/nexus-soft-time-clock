@@ -76,6 +76,11 @@ class TodayAttendance {
   /// Evento más reciente de hoy, contando la cola local.
   String? get lastEventType => _pendingIsLatest ? lastPending!.eventType : lastRecord?.eventType;
 
+  /// La entrada de hoy llegó con retardo y espera la aprobación del supervisor (V47): el servidor
+  /// rechaza cualquier otra marca hasta que se decida, así que no se ofrecen.
+  bool get awaitingLateApproval =>
+      !_pendingIsLatest && lastRecord?.eventType == 'ENTRADA' && lastRecord?.status == 'PENDING_REVIEW';
+
   /// Hay un descanso iniciado sin cerrar.
   bool get breakOpen => lastEventType == 'INICIO_DESCANSO';
 

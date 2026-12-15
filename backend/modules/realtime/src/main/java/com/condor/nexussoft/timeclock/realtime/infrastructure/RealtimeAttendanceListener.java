@@ -29,7 +29,7 @@ public class RealtimeAttendanceListener {
         // no admite nulos. El campo se omite —el mapa del portal ya lo trata como opcional— porque
         // esa marca no tiene chincheta que encender.
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("type", "ACCEPTED");
+        payload.put("type", e.pendingApproval() ? "PENDING_REVIEW" : "ACCEPTED");
         payload.put("attendanceId", e.attendanceId().toString());
         payload.put("userId", e.userId().toString());
         if (e.workSiteId() != null) {

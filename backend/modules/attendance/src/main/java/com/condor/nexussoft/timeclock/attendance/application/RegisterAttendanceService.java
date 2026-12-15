@@ -55,6 +55,7 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
     private final ContractPolicyPort contractPolicy;
     private final AttendanceEventPublisherPort events;
     private final BeaconCheckPort beaconCheck;
+    private final LateArrivalGate lateGate;
     private final Clock clock;
 
     /**
@@ -82,6 +83,7 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
                                      ContractPolicyPort contractPolicy,
                                      AttendanceEventPublisherPort events,
                                      BeaconCheckPort beaconCheck,
+                                     LateArrivalGate lateGate,
                                      Clock clock,
                                      @Value("${attendance.offline.max-age-hours:72}") long offlineMaxAgeHours,
                                      @Value("${attendance.default-gps-accuracy-max-m:50}")
@@ -102,6 +104,7 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
         this.contractPolicy = contractPolicy;
         this.events = events;
         this.beaconCheck = beaconCheck;
+        this.lateGate = lateGate;
         this.clock = clock;
         this.offlineMaxAgeHours = offlineMaxAgeHours;
         this.defaultGpsAccuracyMaxM = defaultGpsAccuracyMaxM;
@@ -286,14 +289,14 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
 
         // 3.5) Secuencia coherente de la jornada (RN-12): entrada/salida emparejadas en el mismo
         //       centro (HU-11 CA1), sin dobles descansos ni eventos fuera de orden (HU-12 CA2).
+        Optional<AttendanceSequenceValidator.LastEvent> last = Optional.empty();
         if (reason == null) {
             // La jornada abierta caduca: sin cota, una ENTRADA sin su SALIDA bloquearía al
             // colaborador para siempre (INVALID_SEQUENCE en cada intento posterior), porque nada
             // cierra las jornadas huérfanas. Ventana deslizante —no día natural— para no partir en
             // dos un turno nocturno.
             Instant since = now.minus(company.openShiftMaxHours(), ChronoUnit.HOURS);
-            Optional<AttendanceSequenceValidator.LastEvent> last =
-                    attendance.findLastAcceptedEvent(tenantId, userId, since);
+            last = attendance.findLastAcceptedEvent(tenantId, userId, since);
             reason = AttendanceSequenceValidator.validate(last, eventType, cmd.workSiteId()).orElse(null);
             if (eventType == AttendanceEventType.FIN_DESCANSO) {
                 breakTypeId = BreakTypePolicy.resolve(eventType, null, List.of(), last, false).breakTypeId();
@@ -344,7 +347,16 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
             flags.add("LATE");
         }
 
-        AttendanceStatus status = reason == null ? AttendanceStatus.ACCEPTED : AttendanceStatus.REJECTED;
+        // 4.1) Con retardo, la ENTRADA espera la aprobación del supervisor (V47): queda PENDING_REVIEW,
+        //      no cuenta como asistencia y congela la jornada hasta que se decida.
+        boolean pendingApproval = lateMinutes > 0
+                && lateGate.requiresApproval(tenantId, userId, cmd.workSiteId(), effectiveTime, last,
+                        schedule.shiftId(), lateMinutes);
+        if (pendingApproval) {
+            flags.add("LATE_PENDING_APPROVAL");
+        }
+        AttendanceStatus status = reason != null ? AttendanceStatus.REJECTED
+                : pendingApproval ? AttendanceStatus.PENDING_REVIEW : AttendanceStatus.ACCEPTED;
 
         // La evidencia verificada se persiste aunque el registro se rechace por otro motivo: es la
         // prueba de un intento real (útil para incidencias) y hace exacta la regla de huérfanos.
@@ -357,7 +369,8 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
                 reason == null ? null : reason.name(), now, distance, flags, lateMinutes);
         idempotency.save(tenantId, cmd.operationUuid(), result);
 
-        publishEvent(record, reason, lateMinutes, outOfWindow, noSchedule, contract.outOfValidity(), now);
+        publishEvent(record, reason, lateMinutes, outOfWindow, noSchedule, contract.outOfValidity(), pendingApproval,
+                now);
         return result;
     }
 
@@ -387,11 +400,12 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
     }
 
     private void publishEvent(AttendanceRecord record, RejectionReason reason, int lateMinutes,
-                              boolean outOfWindow, boolean noSchedule, boolean outOfContract, Instant now) {
-        if (record.isAccepted()) {
+                              boolean outOfWindow, boolean noSchedule, boolean outOfContract,
+                              boolean pendingApproval, Instant now) {
+        if (reason == null) {
             events.publish(AttendanceRegistered.of(record.tenantId(), record.id(), record.userId(),
                     record.workSiteId(), record.eventType().name(), lateMinutes, outOfWindow, noSchedule,
-                    record.projectId(), outOfContract, now));
+                    record.projectId(), outOfContract, pendingApproval, now));
         } else {
             events.publish(AttendanceRejected.of(record.tenantId(), record.id(), record.userId(),
                     reason.name(), now));

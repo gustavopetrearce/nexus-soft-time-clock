@@ -7,7 +7,7 @@ import { AuthStore } from '../../core/auth/auth.store';
 
 export interface AttendanceEvent {
   /** `CANCELLED`: una marca ya aceptada se canceló después (mismo `attendanceId`). */
-  type: 'ACCEPTED' | 'REJECTED' | 'CANCELLED';
+  type: 'ACCEPTED' | 'PENDING_REVIEW' | 'REJECTED' | 'CANCELLED';
   attendanceId: string;
   userId: string;
   workSiteId?: string;

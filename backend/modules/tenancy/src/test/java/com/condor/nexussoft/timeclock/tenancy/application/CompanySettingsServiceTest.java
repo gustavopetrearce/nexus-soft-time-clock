@@ -31,7 +31,7 @@ class CompanySettingsServiceTest {
     }
 
     private CompanySettingsUseCase.UpdateCommand command(Integer accuracy, String action, boolean siteless) {
-        return new CompanySettingsUseCase.UpdateCommand(accuracy, true, false, true, action, siteless);
+        return new CompanySettingsUseCase.UpdateCommand(accuracy, true, false, true, action, siteless, null);
     }
 
     /** Sin fila de configuración el tenant opera con los defaults del esquema, no con un 404. */

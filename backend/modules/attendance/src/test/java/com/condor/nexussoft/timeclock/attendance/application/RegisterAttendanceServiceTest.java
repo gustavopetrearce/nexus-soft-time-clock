@@ -45,6 +45,7 @@ class RegisterAttendanceServiceTest {
     @Mock ContractPolicyPort contractPolicy;
     @Mock AttendanceEventPublisherPort events;
     @Mock BeaconCheckPort beaconCheck;
+    @Mock LatePermitPort latePermits;
 
     RegisterAttendanceService service;
 
@@ -63,7 +64,7 @@ class RegisterAttendanceServiceTest {
         service = new RegisterAttendanceService(attendance, idempotency, qrValidation,
                 geofenceCheck, fraudCheck, deviceRecognition, sitePolicy, schedulePolicy,
                 eventTypeConfig, breakTypes, breakAllowance, evidenceStorage, companyPolicy, contractPolicy, events,
-                beaconCheck, clock,
+                beaconCheck, new LateArrivalGate(companyPolicy, latePermits), clock,
                 OFFLINE_MAX_AGE_HOURS,
                 DEFAULT_GPS_ACCURACY_MAX_M);
         lenient().when(contractPolicy.check(any(), any(), any(), any()))
@@ -71,7 +72,7 @@ class RegisterAttendanceServiceTest {
         lenient().when(breakAllowance.find(any(), any(), any(), any()))
                 .thenReturn(BreakAllowancePolicy.Allowance.unrestricted());
         lenient().when(companyPolicy.find(tenantId)).thenReturn(
-                new CompanyPolicyPort.CompanyPolicy(null, false, false, OPEN_SHIFT_HOURS, false));
+                new CompanyPolicyPort.CompanyPolicy(null, false, false, OPEN_SHIFT_HOURS, false, false));
         // Por defecto el dispositivo es reconocido (device binding no interfiere). Lenient: el caso de
         // idempotencia corta antes de llegar a la validación de dispositivo.
         lenient().when(deviceRecognition.resolve(any(), any(), any(), any(), any(), any()))
@@ -854,6 +855,49 @@ class RegisterAttendanceServiceTest {
         assertThat(result.flags()).contains("LATE");
     }
 
+    @Test
+    void entrada_conRetardo_yAprobacionExigida_quedaPendienteYSePublicaComoPendiente() {
+        baseStubsWithPolicy(WorkSitePolicyPort.SitePolicy.permissive());
+        withinWindowStub(12);
+        when(companyPolicy.find(tenantId)).thenReturn(
+                new CompanyPolicyPort.CompanyPolicy(null, false, false, OPEN_SHIFT_HOURS, false, true));
+
+        AttendanceResult result = service.register(tenantId, userId, cmd("ENTRADA"));
+
+        assertThat(result.status()).isEqualTo("PENDING_REVIEW");
+        assertThat(result.rejectionReason()).isNull();
+        assertThat(result.flags()).contains("LATE", "LATE_PENDING_APPROVAL");
+        assertThat(publishedRegistered().pendingApproval()).isTrue();
+        assertThat(publishedRegistered().minutesLate()).isEqualTo(12);
+    }
+
+    @Test
+    void entrada_conRetardo_yPermisoDeEntradaTarde_seAceptaSinEsperar() {
+        baseStubsWithPolicy(WorkSitePolicyPort.SitePolicy.permissive());
+        withinWindowStub(12);
+        when(companyPolicy.find(tenantId)).thenReturn(
+                new CompanyPolicyPort.CompanyPolicy(null, false, false, OPEN_SHIFT_HOURS, false, true));
+        when(latePermits.hasApprovedLateArrival(eq(tenantId), eq(userId), any(), any())).thenReturn(true);
+
+        AttendanceResult result = service.register(tenantId, userId, cmd("ENTRADA"));
+
+        assertThat(result.status()).isEqualTo("ACCEPTED");
+        assertThat(result.flags()).contains("LATE").doesNotContain("LATE_PENDING_APPROVAL");
+    }
+
+    @Test
+    void conEntradaPendienteDeAprobacion_noSeAdmiteDescansoNiSalida() {
+        baseStubsWithPolicy(WorkSitePolicyPort.SitePolicy.permissive());
+        withinWindowStub(0);
+        when(attendance.findLastAcceptedEvent(eq(tenantId), eq(userId), any())).thenReturn(Optional.of(
+                new LastEvent(AttendanceEventType.ENTRADA, siteId, null, true)));
+
+        assertThat(service.register(tenantId, userId, cmd("INICIO_DESCANSO")).rejectionReason())
+                .isEqualTo("LATE_APPROVAL_PENDING");
+        assertThat(service.register(tenantId, userId, cmd("SALIDA")).rejectionReason())
+                .isEqualTo("LATE_APPROVAL_PENDING");
+    }
+
     /**
      * El turno que decidió la ventana queda grabado en la marca: sin él, un retardo no es auditable
      * —no se puede saber contra qué inicio se midió— y el reporte no puede partir el día por turno.
@@ -954,7 +998,7 @@ class RegisterAttendanceServiceTest {
     /** La empresa tiene habilitado el registro sin centro. */
     private void sitelessEnabledStub() {
         when(companyPolicy.find(tenantId)).thenReturn(
-                new CompanyPolicyPort.CompanyPolicy(null, false, false, OPEN_SHIFT_HOURS, true));
+                new CompanyPolicyPort.CompanyPolicy(null, false, false, OPEN_SHIFT_HOURS, true, false));
     }
 
     /** MarcaciÃ³n sin centro: {@code workSiteId} nulo y el QR de empresa correspondiente. */

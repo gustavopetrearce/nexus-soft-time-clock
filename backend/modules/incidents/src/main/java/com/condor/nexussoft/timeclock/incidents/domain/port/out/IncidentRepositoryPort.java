@@ -15,8 +15,11 @@ public interface IncidentRepositoryPort {
 
     Optional<Incident> findByIdAndTenant(UUID id, UUID tenantId);
 
-    /** {@code status} nulo = todas. */
-    Paged<Incident> findByTenant(UUID tenantId, String status, int page, int size);
+    /**
+     * {@code status} nulo = todas. {@code scope}: supervisor al que se recorta por departamento (V46);
+     * nulo = sin recorte.
+     */
+    Paged<Incident> findByTenant(UUID tenantId, String status, UUID scope, int page, int size);
 
     List<Incident> findOpenByRelatedAttendance(UUID tenantId, UUID attendanceId);
 }

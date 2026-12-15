@@ -238,7 +238,8 @@
     "DEPARTMENT_SUPERVISOR_REQUIRED": "Asigna un supervisor al departamento.",
     "DEPARTMENT_SUPERVISOR_INVALID": "El supervisor debe ser un usuario activo que apruebe vacaciones o permisos.",
     "DEPARTMENT_SUPERVISOR_IS_MEMBER": "El supervisor no puede ser parte del personal que supervisa.",
-    "DEPARTMENT_MEMBER_NOT_FOUND": "Algún colaborador no existe o está inactivo."
+    "DEPARTMENT_MEMBER_NOT_FOUND": "Algún colaborador no existe o está inactivo.",
+    "LATE_DECISION_REQUIRED": "Aprueba o rechaza el retardo: la jornada del colaborador está detenida hasta que se decida."
   },
   "companies": {
     "title": "Empresas",
@@ -887,6 +888,8 @@
       "gpsText": "Un registro con precisión peor que este umbral se rechaza. Entre 5 y 500 metros.",
       "siteless": "Permitir registro sin centro de trabajo",
       "sitelessText": "Para personal sin sede fija. Se ficha con un QR de empresa: la ubicación se guarda pero <b>no se compara con ninguna geocerca</b>, y la foto pasa a ser obligatoria aunque esté desactivada arriba. El camino con centro sigue funcionando igual.",
+      "lateApproval": "Aprobar los retardos",
+      "lateApprovalText": "Una entrada con retardo no cuenta como asistencia hasta que la apruebe el supervisor del departamento del colaborador (o RR. HH.). Mientras tanto no puede registrar descansos ni salida. Con un permiso de entrada tarde aprobado, la entrada cuenta directamente.",
       "save": "Guardar políticas",
       "loadError": "No se pudieron cargar las políticas de registro.",
       "saved": "Políticas de registro guardadas.",
@@ -964,7 +967,9 @@
       "INVALID_BREAK_TYPE": "Tipo de descanso no válido",
       "BREAK_ALREADY_USED": "Descanso ya usado hoy",
       "BREAK_NOT_ALLOWED_FOR_SHIFT": "Descanso no permitido en el turno",
-      "BEACON_NOT_DETECTED": "No se detectó el beacon del centro"
+      "BEACON_NOT_DETECTED": "No se detectó el beacon del centro",
+      "LATE_APPROVAL_PENDING": "Tu entrada con retardo espera la aprobación de tu supervisor",
+      "LATE_NOT_APPROVED": "El supervisor no aprobó la entrada con retardo"
     }
   },
   "attendanceEvents": {
@@ -1143,6 +1148,7 @@
       "REJECTED": "Rechazar",
       "RESOLVED": "Resolver"
     },
+    "lateDecisionHint": "Aprobar: la entrada cuenta como asistencia y el colaborador puede seguir registrando. Rechazar: la entrada no cuenta.",
     "note": "Nota",
     "notOpen": "Esta incidencia ya no está abierta. Abre la siguiente.",
     "nextOpened": "Siguiente incidencia: {{type}} de {{name}}.",

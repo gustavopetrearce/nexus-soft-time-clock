@@ -2,6 +2,10 @@ package com.condor.nexussoft.timeclock.incidents.application;
 
 import com.condor.nexussoft.timeclock.incidents.domain.Incident;
 import com.condor.nexussoft.timeclock.incidents.domain.port.in.IncidentManagementUseCase;
+import com.condor.nexussoft.timeclock.attendance.domain.port.in.LateArrivalDecisionUseCase;
+import com.condor.nexussoft.timeclock.incidents.domain.port.out.IncidentScopePort;
+import com.condor.nexussoft.timeclock.shared.domain.AuthorizationException;
+import com.condor.nexussoft.timeclock.shared.domain.DomainException;
 import com.condor.nexussoft.timeclock.incidents.domain.port.out.IncidentRepositoryPort;
 import com.condor.nexussoft.timeclock.shared.domain.Paged;
 import com.condor.nexussoft.timeclock.shared.domain.ResourceNotFoundException;
@@ -17,17 +21,22 @@ import java.util.UUID;
 public class IncidentService implements IncidentManagementUseCase {
 
     private final IncidentRepositoryPort incidents;
+    private final IncidentScopePort scope;
+    private final LateArrivalDecisionUseCase lateArrivals;
     private final Clock clock;
 
-    public IncidentService(IncidentRepositoryPort incidents, Clock clock) {
+    public IncidentService(IncidentRepositoryPort incidents, IncidentScopePort scope,
+                           LateArrivalDecisionUseCase lateArrivals, Clock clock) {
         this.incidents = incidents;
+        this.scope = scope;
+        this.lateArrivals = lateArrivals;
         this.clock = clock;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Paged<Incident> list(UUID tenantId, String status, int page, int size) {
-        return incidents.findByTenant(tenantId, status, page, size);
+    public Paged<Incident> list(UUID tenantId, UUID actorId, String status, int page, int size) {
+        return incidents.findByTenant(tenantId, status, scope.listScope(tenantId, actorId), page, size);
     }
 
     @Override
@@ -35,8 +44,29 @@ public class IncidentService implements IncidentManagementUseCase {
     public Incident resolve(UUID tenantId, UUID incidentId, String status, String note, UUID resolverId) {
         Incident incident = incidents.findByIdAndTenant(incidentId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Incidencia", incidentId));
-        incident.resolve(Incident.Status.valueOf(status), note, resolverId, clock.instant());
+        if (!scope.covers(tenantId, resolverId, incident.userId())) {
+            throw new AuthorizationException("DEPARTMENT_SCOPE",
+                    "Solo el supervisor del departamento del colaborador puede resolver esta incidencia.");
+        }
+        Incident.Status newStatus = Incident.Status.valueOf(status);
+        incident.resolve(newStatus, note, resolverId, clock.instant());
+        if (incident.type() == Incident.Type.RETARDO && incident.relatedAttendanceId() != null) {
+            decideLateEntry(tenantId, incident.relatedAttendanceId(), newStatus);
+        }
         return incidents.update(incident);
+    }
+
+    /**
+     * La ENTRADA con retardo sigue la decisión del RETARDO (V47). Si ya no estaba pendiente (retardos
+     * anteriores a V47, o una marca cancelada) no hay nada que decidir y la incidencia se cierra igual.
+     */
+    private void decideLateEntry(UUID tenantId, UUID attendanceId, Incident.Status decision) {
+        if (decision == Incident.Status.APPROVED || decision == Incident.Status.REJECTED) {
+            lateArrivals.decide(tenantId, attendanceId, decision == Incident.Status.APPROVED);
+        } else if (lateArrivals.isPending(tenantId, attendanceId)) {
+            throw new DomainException("LATE_DECISION_REQUIRED",
+                    "Aprueba o rechaza el retardo: la jornada del colaborador está detenida hasta que se decida.");
+        }
     }
 
     @Override
