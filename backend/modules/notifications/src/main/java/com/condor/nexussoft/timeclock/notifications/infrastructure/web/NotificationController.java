@@ -5,13 +5,18 @@ import com.condor.nexussoft.timeclock.notifications.domain.port.in.NotificationU
 import com.condor.nexussoft.timeclock.platform.tenant.TenantContext;
 import com.condor.nexussoft.timeclock.platform.web.PageResponse;
 import com.condor.nexussoft.timeclock.shared.domain.Paged;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 /** Notificaciones del usuario autenticado (RF-27). */
@@ -25,12 +30,16 @@ public class NotificationController {
         this.notifications = notifications;
     }
 
-    public record NotificationResponse(UUID id, String channel, String type, String title,
-                                       String body, String status) {
+    public record NotificationResponse(UUID id, String channel, String type, String title, String body,
+                                       String status, boolean read, String link, Instant createdAt) {
         static NotificationResponse from(Notification n) {
-            return new NotificationResponse(n.id(), n.channel().name(), n.type(),
-                    n.title(), n.body(), n.status().name());
+            return new NotificationResponse(n.id(), n.channel().name(), n.type(), n.title(), n.body(),
+                    n.status().name(), n.read(), n.link(), n.createdAt());
         }
+    }
+
+    private static UUID me() {
+        return UUID.fromString(SecurityContextHolder.getContext().getAuthentication().getName());
     }
 
     @GetMapping("/me")
@@ -38,9 +47,28 @@ public class NotificationController {
     public PageResponse<NotificationResponse> myNotifications(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        UUID userId = UUID.fromString(SecurityContextHolder.getContext().getAuthentication().getName());
-        Paged<Notification> result = notifications.list(TenantContext.require(), userId, page, size);
+        Paged<Notification> result = notifications.list(TenantContext.require(), me(), page, size);
         return PageResponse.of(result.items().stream().map(NotificationResponse::from).toList(),
                 result.page(), result.size(), result.total());
+    }
+
+    @GetMapping("/me/unread-count")
+    @PreAuthorize("isAuthenticated()")
+    public Map<String, Long> unreadCount() {
+        return Map.of("unread", notifications.unreadCount(TenantContext.require(), me()));
+    }
+
+    @PostMapping("/{id}/read")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Void> markRead(@PathVariable UUID id) {
+        return notifications.markRead(TenantContext.require(), me(), id)
+                ? ResponseEntity.noContent().build()
+                : ResponseEntity.notFound().build();
+    }
+
+    @PostMapping("/me/read-all")
+    @PreAuthorize("isAuthenticated()")
+    public Map<String, Integer> markAllRead() {
+        return Map.of("updated", notifications.markAllRead(TenantContext.require(), me()));
     }
 }

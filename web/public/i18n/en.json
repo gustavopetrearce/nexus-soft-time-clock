@@ -1195,8 +1195,30 @@
       "ATTENDANCE_REJECTED": {
         "title": "Attendance rejected",
         "body": "Your attendance record was rejected: {{reason}}"
+      },
+      "PERMIT_REQUESTED": {
+        "title": "New leave request"
+      },
+      "VACATION_REQUESTED": {
+        "title": "New vacation request"
+      },
+      "VACATION_CANCELLATION_REQUESTED": {
+        "title": "Vacation cancellation to review"
+      },
+      "ATTENDANCE_SUSPICIOUS": {
+        "title": "Suspicious clock-in"
+      },
+      "OVERTIME_APPROVED": {
+        "title": "Your overtime was approved"
+      },
+      "OVERTIME_REJECTED": {
+        "title": "Your overtime was rejected"
       }
-    }
+    },
+    "subtitle": "Requests to review, decisions on your requests and clock-in alerts.",
+    "markAllRead": "Mark all as read",
+    "open": "Open",
+    "unreadBadge": "{{count}} unread"
   },
   "map": {
     "reconnecting": "Reconnecting…",
