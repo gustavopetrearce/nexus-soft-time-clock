@@ -1352,7 +1352,7 @@
       "sheet": "Incapacidades",
       "kpi": {
         "total": "Incapacidades",
-        "days": "Días aprobados"
+        "approved": "Solicitudes aprobadas"
       },
       "notes": "Motivo (observaciones)"
     },

@@ -1352,7 +1352,7 @@
       "sheet": "Sick leave",
       "kpi": {
         "total": "Sick leaves",
-        "days": "Approved days"
+        "approved": "Approved requests"
       },
       "notes": "Reason (notes)"
     },
