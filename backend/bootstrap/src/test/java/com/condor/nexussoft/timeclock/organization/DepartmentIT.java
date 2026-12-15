@@ -105,6 +105,24 @@ class DepartmentIT extends PostgisIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM shift_assignments WHERE tenant_id = ?",
                 Integer.class, tenantId)).isZero();
 
+        // Ada ya tiene vespertino lunes a viernes: se empalma lunes y martes de 14:00 a 16:00 → 409 con el
+        // detalle, y no se asigna ni a Otto.
+        UUID vespertino = UUID.randomUUID();
+        UUID previa = UUID.randomUUID();
+        jdbc.update("INSERT INTO shifts (id, tenant_id, schedule_id, name, start_time, end_time) "
+                + "VALUES (?, ?, ?, 'Vespertino', '14:00', '22:00')", vespertino, tenantId, schedule);
+        jdbc.update("INSERT INTO shift_assignments (id, tenant_id, user_id, shift_id, valid_from, weekdays) "
+                + "VALUES (?, ?, ?, ?, '2027-01-04', 31)", previa, tenantId, adaId, vespertino);
+        send(post(bulk), hr, Map.of("userIds", ids, "shiftId", shift,
+                "validFrom", "2027-01-04", "weekdays", List.of("MONDAY", "TUESDAY")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SHIFT_OVERLAP"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString(
+                        "Ada Lovelace ya tiene «Vespertino» (14:00–22:00, desde 04/01/2027): se empalma lun, mar de 14:00 a 16:00")));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM shift_assignments WHERE tenant_id = ?",
+                Integer.class, tenantId)).isOne();
+        jdbc.update("DELETE FROM shift_assignments WHERE id = ?", previa);
+
         send(post(bulk), hr, Map.of("userIds", ids, "shiftId", shift,
                 "validFrom", "2027-01-04", "weekdays", List.of("MONDAY", "TUESDAY")))
                 .andExpect(status().isCreated())

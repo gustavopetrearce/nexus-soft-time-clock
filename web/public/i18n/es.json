@@ -239,7 +239,8 @@
     "DEPARTMENT_SUPERVISOR_INVALID": "El supervisor debe ser un usuario activo que apruebe vacaciones o permisos.",
     "DEPARTMENT_SUPERVISOR_IS_MEMBER": "El supervisor no puede ser parte del personal que supervisa.",
     "DEPARTMENT_MEMBER_NOT_FOUND": "Algún colaborador no existe o está inactivo.",
-    "LATE_DECISION_REQUIRED": "Aprueba o rechaza el retardo: la jornada del colaborador está detenida hasta que se decida."
+    "LATE_DECISION_REQUIRED": "Aprueba o rechaza el retardo: la jornada del colaborador está detenida hasta que se decida.",
+    "SHIFT_OVERLAP": "El turno se empalma con otro que el colaborador ya tiene."
   },
   "companies": {
     "title": "Empresas",

@@ -109,8 +109,7 @@ public class DepartmentService implements DepartmentManagementUseCase {
     }
 
     private void checkSupervisor(UUID tenantId, UUID supervisorId) {
-        boolean eligible = departments.supervisorOptions(tenantId).stream().anyMatch(p -> p.id().equals(supervisorId));
-        if (!eligible) {
+        if (!departments.isEligibleSupervisor(tenantId, supervisorId)) {
             throw new DomainException("DEPARTMENT_SUPERVISOR_INVALID",
                     "El supervisor debe ser un usuario activo que apruebe vacaciones o permisos.");
         }

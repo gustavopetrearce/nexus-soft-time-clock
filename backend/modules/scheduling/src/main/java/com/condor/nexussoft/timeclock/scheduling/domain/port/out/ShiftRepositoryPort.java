@@ -1,5 +1,6 @@
 package com.condor.nexussoft.timeclock.scheduling.domain.port.out;
 
+import java.util.Collection;
 import com.condor.nexussoft.timeclock.scheduling.domain.Shift;
 
 import java.util.List;
@@ -15,4 +16,6 @@ public interface ShiftRepositoryPort {
     Optional<Shift> findByIdAndTenant(UUID id, UUID tenantId);
 
     List<Shift> findByScheduleAndTenant(UUID scheduleId, UUID tenantId);
+
+    List<Shift> findByIdsAndTenant(Collection<UUID> ids, UUID tenantId);
 }

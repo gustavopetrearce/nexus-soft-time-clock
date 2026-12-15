@@ -1,3 +1,5 @@
+import { registerLocaleData } from '@angular/common';
+import localeEs from '@angular/common/locales/es';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
@@ -9,6 +11,9 @@ import { OvertimeApprovalsComponent, formatMinutes } from './overtime-approvals.
 import { PendingOvertimeStore } from './pending-overtime.store';
 
 describe('OvertimeApprovalsComponent · bandeja de tiempo extra', () => {
+  // Las fechas salen en español: sin esto solo pasa si otra prueba ya registró el locale.
+  beforeAll(() => registerLocaleData(localeEs));
+
   const row = (id: string, payable: number): OvertimeApproval => ({
     entryRecordId: id, userId: 'u-' + id, employeeNumber: 'E-' + id, employeeName: 'Persona ' + id,
     workCenter: 'Planta', workDate: '2026-08-24', entryAt: '2026-08-24T09:00:00Z', exitAt: '2026-08-24T19:30:00Z',

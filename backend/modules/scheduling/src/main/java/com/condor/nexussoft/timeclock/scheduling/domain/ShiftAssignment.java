@@ -76,6 +76,32 @@ public class ShiftAssignment {
         return weeks % everyWeeks == 0;
     }
 
+    /**
+     * Días de la semana en que las dos asignaciones pueden regir a la vez: vigencias que se tocan,
+     * días en común y semanas de rotación que coinciden. Vacío = nunca coinciden.
+     * ponytail: no revisa si la semana común cae dentro del tramo compartido de vigencias; con
+     * vigencias de semanas o más, coincide.
+     */
+    public Set<DayOfWeek> sharedDays(ShiftAssignment o) {
+        if ((validTo != null && validTo.isBefore(o.validFrom)) || (o.validTo != null && o.validTo.isBefore(validFrom))) {
+            return Set.of();
+        }
+        // Semanas activas: w ≡ inicio (mod cada); dos rotaciones coinciden si la diferencia de
+        // inicios es múltiplo del MCD de sus periodos.
+        long offset = ChronoUnit.WEEKS.between(monday(validFrom), monday(o.validFrom));
+        if (offset % gcd(everyWeeks, o.everyWeeks) != 0) {
+            return Set.of();
+        }
+        Set<DayOfWeek> days = EnumSet.allOf(DayOfWeek.class);
+        if (!weekdays.isEmpty()) days.retainAll(weekdays);
+        if (!o.weekdays.isEmpty()) days.retainAll(o.weekdays);
+        return days;
+    }
+
+    private static int gcd(int a, int b) {
+        return b == 0 ? a : gcd(b, a % b);
+    }
+
     private static LocalDate monday(LocalDate d) {
         return d.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }

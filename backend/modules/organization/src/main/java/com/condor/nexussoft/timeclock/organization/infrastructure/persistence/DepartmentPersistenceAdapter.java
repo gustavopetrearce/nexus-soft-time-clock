@@ -115,15 +115,27 @@ public class DepartmentPersistenceAdapter implements DepartmentRepositoryPort {
                 Map.of("tenant", tenantId, "dep", departmentId, "user", userId));
     }
 
+    /** Activo, del tenant y con un rol que aprueba vacaciones o permisos. */
+    private static final String ELIGIBLE = """
+             u.tenant_id = :tenant and u.is_platform_admin = false and u.status <> 'INACTIVE'
+               and exists (select 1 from user_roles ur
+                           join role_permissions rp on rp.role_id = ur.role_id
+                           join permissions p on p.id = rp.permission_id
+                           where ur.user_id = u.id and p.code in ('vacation:approve','permit:manage'))""";
+
+    /** Tope del selector, como los demás catálogos (DirectoryOptionsQuery.MAX_LIMIT). */
+    private static final int MAX_OPTIONS = 500;
+
     @Override
     public List<Person> supervisorOptions(UUID tenantId) {
-        return jdbc.query(PERSON + " " + """
-                 where u.tenant_id = :tenant and u.is_platform_admin = false and u.status <> 'INACTIVE'
-                   and exists (select 1 from user_roles ur
-                               join role_permissions rp on rp.role_id = ur.role_id
-                               join permissions p on p.id = rp.permission_id
-                               where ur.user_id = u.id and p.code in ('vacation:approve','permit:manage'))
-                 order by full_name""", Map.of("tenant", tenantId), DepartmentPersistenceAdapter::person);
+        return jdbc.query(PERSON + " where " + ELIGIBLE + " order by full_name limit " + MAX_OPTIONS,
+                Map.of("tenant", tenantId), DepartmentPersistenceAdapter::person);
+    }
+
+    @Override
+    public boolean isEligibleSupervisor(UUID tenantId, UUID userId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from users u where u.id = :user and "
+                + ELIGIBLE + ")", Map.of("tenant", tenantId, "user", userId), Boolean.class));
     }
 
     private static MapSqlParameterSource params(Department d) {

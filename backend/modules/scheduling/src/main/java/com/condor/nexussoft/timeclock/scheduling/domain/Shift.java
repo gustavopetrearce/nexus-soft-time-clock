@@ -90,6 +90,28 @@ public class Shift {
     }
 
     public WorkdayType workdayType() { return workdayType; }
+
+    /**
+     * Tramo en que dos turnos se enciman el mismo día, en minutos desde la medianoche ({@code [inicio, fin)},
+     * el fin puede pasar de 1440 si cruza la medianoche); {@code null} si no se enciman. También cuenta
+     * la parte que un turno nocturno invade del día siguiente.
+     * ponytail: esa invasión se compara contra los mismos días en común, no contra el día siguiente.
+     */
+    public int[] overlapWith(Shift o) {
+        for (int shift : new int[] {0, 1440, -1440}) {
+            int start = Math.max(startMinute(), o.startMinute() + shift);
+            int end = Math.min(endMinute(), o.endMinute() + shift);
+            if (start < end) return new int[] {start, end};
+        }
+        return null;
+    }
+
+    private int startMinute() { return startTime.getHour() * 60 + startTime.getMinute(); }
+
+    private int endMinute() {
+        int end = endTime.getHour() * 60 + endTime.getMinute();
+        return crossesMidnight || end <= startMinute() ? end + 1440 : end;
+    }
     public boolean breaksRestricted() { return breaksRestricted; }
     public Set<UUID> allowedBreakTypeIds() { return allowedBreakTypeIds; }
 

@@ -1,5 +1,6 @@
 package com.condor.nexussoft.timeclock.scheduling.infrastructure.persistence;
 
+import java.util.Collection;
 import com.condor.nexussoft.timeclock.scheduling.domain.Shift;
 import com.condor.nexussoft.timeclock.scheduling.domain.port.out.ShiftRepositoryPort;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -81,6 +82,12 @@ public class ShiftPersistenceAdapter implements ShiftRepositoryPort {
         return new ShiftJpaEntity(s.id(), s.tenantId(), s.scheduleId(), s.name(), s.startTime(), s.endTime(),
                 s.crossesMidnight(), s.breakMinutes(), s.lateToleranceMin(), s.earlyToleranceMin(),
                 s.windowBeforeMin(), s.windowAfterMin());
+    }
+
+    @Override
+    public List<Shift> findByIdsAndTenant(Collection<UUID> ids, UUID tenantId) {
+        return ids.isEmpty() ? List.of()
+                : shiftRepo.findByIdInAndTenantId(ids, tenantId).stream().map(this::toShift).toList();
     }
 
     private Shift toShift(ShiftJpaEntity e) {

@@ -92,7 +92,7 @@ interface ShiftOption extends Shift {
         <div class="nx-form__grid">
           <mat-form-field appearance="outline">
             <mat-label>{{ 'scheduling.addDepartment' | transloco }}</mat-label>
-            <mat-select [value]="null" (selectionChange)="addDepartment($event.value)">
+            <mat-select (selectionChange)="addDepartment($event.value); $event.source.writeValue(null)">
               @for (d of departments(); track d.id) { <mat-option [value]="d.id">{{ d.name }}</mat-option> }
             </mat-select>
             <mat-hint>{{ 'scheduling.addDepartmentHint' | transloco }}</mat-hint>
