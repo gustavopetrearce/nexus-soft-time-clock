@@ -5,10 +5,11 @@ import com.condor.nexussoft.timeclock.notifications.domain.port.in.NotificationU
 import com.condor.nexussoft.timeclock.notifications.domain.port.out.NotificationRepositoryPort;
 import com.condor.nexussoft.timeclock.notifications.domain.port.out.PushSenderPort;
 import com.condor.nexussoft.timeclock.shared.domain.Paged;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.condor.nexussoft.timeclock.shared.domain.UserNotice;
 
 import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class NotificationService implements NotificationUseCase {
@@ -32,6 +33,24 @@ public class NotificationService implements NotificationUseCase {
             notification.markFailed();
         }
         notifications.save(notification);
+    }
+
+    @Override
+    @Transactional
+    public void record(UserNotice notice) {
+        notifications.save(Notification.inApp(notice));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long unreadCount(UUID tenantId, UUID userId) {
+        return notifications.countUnread(tenantId, userId);
+    }
+
+    @Override
+    @Transactional
+    public void markAllRead(UUID tenantId, UUID userId) {
+        notifications.markAllRead(tenantId, userId);
     }
 
     @Override

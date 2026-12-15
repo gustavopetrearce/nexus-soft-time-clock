@@ -247,6 +247,22 @@ class PermitIT extends PostgisIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"resolution\":\"REJECTED\",\"note\":\"cierre de mes\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("REJECTED"));
+
+        // Cada decisión llega a la bandeja del colaborador, la más reciente primero; al abrirla se leen.
+        String inbox = "/api/v1/notifications/me";
+        mvc.perform(get(inbox + "/unread-count").header(HttpHeaders.AUTHORIZATION, "Bearer " + emp))
+                .andExpect(jsonPath("$.count").value(2));
+        mvc.perform(get(inbox).header(HttpHeaders.AUTHORIZATION, "Bearer " + emp))
+                .andExpect(jsonPath("$.content[0].type").value("PERMIT_REJECTED"))
+                .andExpect(jsonPath("$.content[0].body").value("Tu permiso del 25/11/2026 fue rechazado. Nota: cierre de mes"))
+                .andExpect(jsonPath("$.content[1].type").value("PERMIT_APPROVED"));
+        mvc.perform(post(inbox + "/read").header(HttpHeaders.AUTHORIZATION, "Bearer " + emp))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(inbox + "/unread-count").header(HttpHeaders.AUTHORIZATION, "Bearer " + emp))
+                .andExpect(jsonPath("$.count").value(0));
+        mvc.perform(get(inbox + "/unread-count").header(HttpHeaders.AUTHORIZATION, "Bearer " + sup))
+                .andExpect(jsonPath("$.count").value(0));
+
         mvc.perform(post(me).header(HttpHeaders.AUTHORIZATION, "Bearer " + emp)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("type", "ABSENCE", "reason", "PERSONAL",

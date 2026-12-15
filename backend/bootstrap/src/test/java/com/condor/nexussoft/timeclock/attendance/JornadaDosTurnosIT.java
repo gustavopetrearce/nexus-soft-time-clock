@@ -256,6 +256,8 @@ class JornadaDosTurnosIT extends PostgisIntegrationTest {
         incidencias.resolve(tenantId, retardo, "APPROVED", "Tráfico", supervisor);
         assertThat(jdbc.queryForObject("SELECT status FROM attendance_records WHERE id = ?",
                 String.class, entrada.recordId())).isEqualTo("ACCEPTED");
+        assertThat(jdbc.queryForList("SELECT type FROM notifications WHERE tenant_id = ? AND user_id = ?",
+                String.class, tenantId, userId)).contains("LATE_APPROVED");
         aceptado(17, 0, "SALIDA", sitioA);
 
         // Volver a entrar al mismo turno no es otro retardo que aprobar.

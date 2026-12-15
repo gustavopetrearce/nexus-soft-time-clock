@@ -10,4 +10,8 @@ public interface NotificationRepositoryPort {
     Notification save(Notification notification);
 
     Paged<Notification> findByUser(UUID tenantId, UUID userId, int page, int size);
+
+    long countUnread(UUID tenantId, UUID userId);
+
+    void markAllRead(UUID tenantId, UUID userId);
 }

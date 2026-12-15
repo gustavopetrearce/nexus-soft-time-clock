@@ -16,4 +16,9 @@ export class NotificationsService {
     const params = new HttpParams().set('page', page).set('size', size);
     return this.http.get<PageResponse<AppNotification>>(`${this.base}/me`, { params });
   }
+
+  /** Marca como leídas todas las del usuario. */
+  markAllRead(): Observable<void> {
+    return this.http.post<void>(`${this.base}/me/read`, null);
+  }
 }

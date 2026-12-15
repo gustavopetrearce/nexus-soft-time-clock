@@ -1,21 +1,23 @@
 package com.condor.nexussoft.timeclock.incidents.application;
 
+import com.condor.nexussoft.timeclock.attendance.domain.port.in.LateArrivalDecisionUseCase;
 import com.condor.nexussoft.timeclock.incidents.domain.Incident;
 import com.condor.nexussoft.timeclock.incidents.domain.port.in.IncidentManagementUseCase;
-import com.condor.nexussoft.timeclock.attendance.domain.port.in.LateArrivalDecisionUseCase;
+import com.condor.nexussoft.timeclock.incidents.domain.port.out.IncidentRepositoryPort;
 import com.condor.nexussoft.timeclock.incidents.domain.port.out.IncidentScopePort;
 import com.condor.nexussoft.timeclock.shared.domain.AuthorizationException;
 import com.condor.nexussoft.timeclock.shared.domain.DomainException;
-import com.condor.nexussoft.timeclock.incidents.domain.port.out.IncidentRepositoryPort;
 import com.condor.nexussoft.timeclock.shared.domain.Paged;
 import com.condor.nexussoft.timeclock.shared.domain.ResourceNotFoundException;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.condor.nexussoft.timeclock.shared.domain.UserNotice;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class IncidentService implements IncidentManagementUseCase {
@@ -23,13 +25,15 @@ public class IncidentService implements IncidentManagementUseCase {
     private final IncidentRepositoryPort incidents;
     private final IncidentScopePort scope;
     private final LateArrivalDecisionUseCase lateArrivals;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public IncidentService(IncidentRepositoryPort incidents, IncidentScopePort scope,
-                           LateArrivalDecisionUseCase lateArrivals, Clock clock) {
+                           LateArrivalDecisionUseCase lateArrivals, ApplicationEventPublisher events, Clock clock) {
         this.incidents = incidents;
         this.scope = scope;
         this.lateArrivals = lateArrivals;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -52,6 +56,15 @@ public class IncidentService implements IncidentManagementUseCase {
         incident.resolve(newStatus, note, resolverId, clock.instant());
         if (incident.type() == Incident.Type.RETARDO && incident.relatedAttendanceId() != null) {
             decideLateEntry(tenantId, incident.relatedAttendanceId(), newStatus);
+        }
+        if (incident.type() == Incident.Type.RETARDO
+                && (newStatus == Incident.Status.APPROVED || newStatus == Incident.Status.REJECTED)) {
+            boolean ok = newStatus == Incident.Status.APPROVED;
+            events.publishEvent(new UserNotice(tenantId, incident.userId(), ok ? "LATE_APPROVED" : "LATE_REJECTED",
+                    ok ? "Retardo aprobado" : "Retardo rechazado",
+                    UserNotice.withNote("Tu entrada con retardo " + UserNotice.period(incident.incidentDate(), null)
+                            + (ok ? " fue aprobada: ya cuenta como asistencia." : " fue rechazada: no cuenta como asistencia."),
+                            note)));
         }
         return incidents.update(incident);
     }

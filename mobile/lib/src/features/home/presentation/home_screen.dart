@@ -11,6 +11,7 @@ import '../../attendance/application/attendance_controller.dart';
 import '../../attendance/application/today_attendance.dart';
 import '../../attendance/presentation/attendance_l10n.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../notifications/data/notification_repository.dart';
 import '../../profile/data/profile_repository.dart';
 
 /// Inicio (P03): saludo con el último registro del día, accesos a las funciones del colaborador
@@ -21,6 +22,7 @@ class HomeScreen extends ConsumerWidget {
   Future<void> _reload(WidgetRef ref) async {
     ref.invalidate(myProfileProvider);
     ref.invalidate(todayAttendanceProvider);
+    ref.invalidate(unreadNoticesProvider);
     try {
       await ref.read(myProfileProvider.future);
     } catch (_) {
@@ -40,6 +42,7 @@ class HomeScreen extends ConsumerWidget {
     // carga, falla o el usuario no tiene el permiso, el acceso no aparece.
     final canApprove = ref.watch(meProvider).maybeWhen(data: (me) => me.canAdminister, orElse: () => false);
     final canApprovePermits = ref.watch(meProvider).maybeWhen(data: (me) => me.canApprovePermits, orElse: () => false);
+    final unread = ref.watch(unreadNoticesProvider).valueOrNull ?? 0;
     final brightness = Theme.of(context).brightness;
     final loading = profile.isLoading || today.isLoading;
 
@@ -53,6 +56,19 @@ class HomeScreen extends ConsumerWidget {
         title: Text(l10n.homeTitle),
         actions: [
           const LanguageButton(),
+          IconButton(
+            icon: Badge(
+              isLabelVisible: unread > 0,
+              label: Text('$unread'),
+              child: const Icon(Icons.notifications_outlined),
+            ),
+            tooltip: l10n.notificationsTitle,
+            onPressed: () async {
+              ref.invalidate(myNoticesProvider);
+              await context.push('/notifications');
+              ref.invalidate(unreadNoticesProvider);
+            },
+          ),
           IconButton(
             icon: Icon(brightness == Brightness.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
             tooltip: brightness == Brightness.dark ? l10n.themeToLight : l10n.themeToDark,

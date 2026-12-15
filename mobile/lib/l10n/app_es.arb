@@ -391,6 +391,8 @@
   "homeSanctionsTitle": "Mis sanciones",
   "homeSanctionsSubtitle": "Amonestaciones, actas y suspensiones",
   "sanctionsEmpty": "No tienes sanciones registradas.",
+  "notificationsTitle": "Notificaciones",
+  "notificationsEmpty": "No tienes notificaciones.",
   "sanctionStatusActive": "Vigente",
   "sanctionStatusVoided": "Anulada",
   "sanctionTypeVerbalWarning": "Amonestación verbal",

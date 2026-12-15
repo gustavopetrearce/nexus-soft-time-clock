@@ -11,6 +11,7 @@ import '../../attendance/application/today_attendance.dart';
 import '../../attendance/data/attendance_sync_service.dart';
 import '../../attendance/data/break_type_service.dart';
 import '../../attendance/data/event_type_service.dart';
+import '../../notifications/data/notification_repository.dart';
 import '../../permits/data/permit_repository.dart';
 import '../../profile/data/profile_repository.dart';
 import '../../sanctions/data/sanction_repository.dart';
@@ -130,6 +131,8 @@ class AuthController extends Notifier<AuthState> {
     ref.invalidate(myVacationsProvider);
     ref.invalidate(myPermitsProvider);
     ref.invalidate(mySanctionsProvider);
+    ref.invalidate(myNoticesProvider);
+    ref.invalidate(unreadNoticesProvider);
     ref.invalidate(enabledIntermediateEventTypesProvider);
     ref.invalidate(attendanceControllerProvider);
     ref.invalidate(todayAttendanceProvider);

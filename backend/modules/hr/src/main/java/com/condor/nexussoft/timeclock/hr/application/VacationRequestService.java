@@ -8,8 +8,10 @@ import com.condor.nexussoft.timeclock.hr.domain.VacationStatus;
 import com.condor.nexussoft.timeclock.hr.domain.port.in.VacationRequestUseCase;
 import com.condor.nexussoft.timeclock.hr.domain.port.out.DepartmentScopePort;
 import com.condor.nexussoft.timeclock.hr.domain.port.out.VacationPolicyRepositoryPort;
-import com.condor.nexussoft.timeclock.shared.domain.AuthorizationException;
 import com.condor.nexussoft.timeclock.hr.domain.port.out.VacationRequestRepositoryPort;
+import com.condor.nexussoft.timeclock.shared.domain.AuthorizationException;
+import com.condor.nexussoft.timeclock.shared.domain.UserNotice;
+
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -18,6 +20,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,19 +41,21 @@ public class VacationRequestService implements VacationRequestUseCase {
     private final VacationRequestRepositoryPort requests;
     private final VacationPolicyRepositoryPort policies;
     private final DepartmentScopePort scope;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     @Autowired
     public VacationRequestService(VacationRequestRepositoryPort requests, VacationPolicyRepositoryPort policies,
-                                  DepartmentScopePort scope) {
-        this(requests, policies, scope, Clock.systemDefaultZone());
+                                  DepartmentScopePort scope, ApplicationEventPublisher events) {
+        this(requests, policies, scope, events, Clock.systemDefaultZone());
     }
 
     VacationRequestService(VacationRequestRepositoryPort requests, VacationPolicyRepositoryPort policies,
-                           DepartmentScopePort scope, Clock clock) {
+                           DepartmentScopePort scope, ApplicationEventPublisher events, Clock clock) {
         this.requests = requests;
         this.policies = policies;
         this.scope = scope;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -108,7 +113,14 @@ public class VacationRequestService implements VacationRequestUseCase {
         if (r.status() != VacationStatus.PENDING) {
             throw new IllegalStateException("La solicitud ya fue resuelta.");
         }
-        return requests.save(r.resolve(c.approve(), c.resolvedBy(), trimToNull(c.note()), OffsetDateTime.now(ZoneOffset.UTC)));
+        VacationRequest saved = requests.save(r.resolve(c.approve(), c.resolvedBy(), trimToNull(c.note()),
+                OffsetDateTime.now(ZoneOffset.UTC)));
+        events.publishEvent(new UserNotice(saved.tenantId(), saved.userId(),
+                c.approve() ? "VACATION_APPROVED" : "VACATION_REJECTED",
+                c.approve() ? "Vacaciones aprobadas" : "Vacaciones rechazadas",
+                UserNotice.withNote("Tus vacaciones " + UserNotice.period(saved.startDate(), saved.endDate())
+                        + (c.approve() ? " fueron aprobadas." : " fueron rechazadas."), c.note())));
+        return saved;
     }
 
     @Override
@@ -145,8 +157,14 @@ public class VacationRequestService implements VacationRequestUseCase {
         if (!r.cancellationPending()) {
             throw new IllegalStateException("No hay una solicitud de cancelación por resolver.");
         }
-        return requests.save(r.resolveCancellation(c.accept(), c.resolvedBy(), trimToNull(c.note()),
-                OffsetDateTime.now(ZoneOffset.UTC)));
+        VacationRequest saved = requests.save(r.resolveCancellation(c.accept(), c.resolvedBy(),
+                trimToNull(c.note()), OffsetDateTime.now(ZoneOffset.UTC)));
+        events.publishEvent(new UserNotice(saved.tenantId(), saved.userId(),
+                c.accept() ? "VACATION_CANCELLATION_ACCEPTED" : "VACATION_CANCELLATION_DENIED",
+                c.accept() ? "Cancelación de vacaciones aceptada" : "Cancelación de vacaciones rechazada",
+                UserNotice.withNote("La cancelación de tus vacaciones " + UserNotice.period(saved.startDate(), saved.endDate())
+                        + (c.accept() ? " fue aceptada." : " fue rechazada: siguen en pie."), c.note())));
+        return saved;
     }
 
     /** Solo el supervisor del departamento del colaborador (o quien no tiene recorte) decide sus vacaciones. */

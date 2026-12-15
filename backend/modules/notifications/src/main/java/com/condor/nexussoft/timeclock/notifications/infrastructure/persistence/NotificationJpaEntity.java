@@ -4,7 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -33,6 +33,10 @@ public class NotificationJpaEntity {
     @Column(nullable = false)
     private String status;
 
+    /** Lo pone la base (default now()). */
+    @Column(name = "created_at", insertable = false, updatable = false)
+    private Instant createdAt;
+
     protected NotificationJpaEntity() {
     }
 
@@ -56,4 +60,5 @@ public class NotificationJpaEntity {
     public String getTitle() { return title; }
     public String getBody() { return body; }
     public String getStatus() { return status; }
+    public Instant getCreatedAt() { return createdAt; }
 }

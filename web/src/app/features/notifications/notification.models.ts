@@ -6,4 +6,5 @@ export interface AppNotification {
   title: string;
   body: string;
   status: string;
+  createdAt?: string;
 }

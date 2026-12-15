@@ -45,7 +45,7 @@ class TenantIsolationTest {
     @Test
     void vacaciones_paraColaboradorDeOtroTenant_noSeEncuentra() {
         when(requests.isTenantUser(tenant, foreignEmployee)).thenReturn(false);
-        VacationRequestService service = new VacationRequestService(requests, policies, DepartmentScopePort.unrestricted());
+        VacationRequestService service = new VacationRequestService(requests, policies, DepartmentScopePort.unrestricted(), e -> { });
 
         assertThatThrownBy(() -> service.create(new CreateCommand(tenant, foreignEmployee, MON, MON, null, foreignEmployee)))
                 .isInstanceOf(NoSuchElementException.class);
@@ -57,7 +57,7 @@ class TenantIsolationTest {
         when(requests.isTenantUser(tenant, ownEmployee)).thenReturn(true);
         when(policies.findByTenant(tenant)).thenReturn(Optional.empty());
         when(requests.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        VacationRequestService service = new VacationRequestService(requests, policies, DepartmentScopePort.unrestricted());
+        VacationRequestService service = new VacationRequestService(requests, policies, DepartmentScopePort.unrestricted(), e -> { });
 
         VacationRequest r = service.create(new CreateCommand(tenant, ownEmployee, MON, MON, null, ownEmployee));
 

@@ -14,6 +14,8 @@ import com.condor.nexussoft.timeclock.hr.domain.port.out.DepartmentScopePort;
 import com.condor.nexussoft.timeclock.hr.domain.port.out.PermitRepositoryPort;
 import com.condor.nexussoft.timeclock.hr.domain.port.out.VacationPolicyRepositoryPort;
 import com.condor.nexussoft.timeclock.shared.domain.AuthorizationException;
+import com.condor.nexussoft.timeclock.shared.domain.UserNotice;
+
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -21,6 +23,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,11 +52,14 @@ public class PermitService implements PermitUseCase {
     private final PermitRepositoryPort permits;
     private final VacationPolicyRepositoryPort policies;
     private final DepartmentScopePort scope;
+    private final ApplicationEventPublisher events;
 
-    public PermitService(PermitRepositoryPort permits, VacationPolicyRepositoryPort policies, DepartmentScopePort scope) {
+    public PermitService(PermitRepositoryPort permits, VacationPolicyRepositoryPort policies, DepartmentScopePort scope,
+                         ApplicationEventPublisher events) {
         this.permits = permits;
         this.policies = policies;
         this.scope = scope;
+        this.events = events;
     }
 
     @Override
@@ -112,7 +118,11 @@ public class PermitService implements PermitUseCase {
                 payDecided ? c.payStatus() : PayStatus.PENDING_REVIEW,
                 payDecided ? c.grantedBy() : null, payDecided ? now : null, null,
                 null, null, null, null, now);
-        return permits.save(permit);
+        Permit saved = permits.save(permit);
+        events.publishEvent(new UserNotice(saved.tenantId(), saved.userId(), "INCAPACITY_REGISTERED",
+                "Incapacidad registrada", "RR. HH. registró tu incapacidad "
+                        + UserNotice.period(saved.startDate(), saved.endDate()) + "."));
+        return saved;
     }
 
     @Override
@@ -198,8 +208,14 @@ public class PermitService implements PermitUseCase {
         if (c.approve() && permits.overlaps(c.tenantId(), p.userId(), p.type(), p.startDate(), p.endDate())) {
             throw new IllegalStateException("El colaborador ya tiene un permiso aprobado que se traslapa con el periodo.");
         }
-        return permits.save(p.resolve(c.approve(), c.resolvedBy(), trimToNull(c.note()),
+        Permit saved = permits.save(p.resolve(c.approve(), c.resolvedBy(), trimToNull(c.note()),
                 OffsetDateTime.now(ZoneOffset.UTC)));
+        events.publishEvent(new UserNotice(saved.tenantId(), saved.userId(),
+                c.approve() ? "PERMIT_APPROVED" : "PERMIT_REJECTED",
+                c.approve() ? "Permiso aprobado" : "Permiso rechazado",
+                UserNotice.withNote("Tu permiso " + UserNotice.period(saved.startDate(), saved.endDate())
+                        + (c.approve() ? " fue aprobado." : " fue rechazado."), c.note())));
+        return saved;
     }
 
     @Override

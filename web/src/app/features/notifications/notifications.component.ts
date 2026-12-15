@@ -4,6 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { TranslocoPipe } from '@jsverse/transloco';
 
+import { AppDatePipe } from '../../core/i18n/app-date.pipe';
 import { PAGE_SIZE_OPTIONS, pageSizePreference } from '../../core/ui/catalog';
 import { EmptyStateComponent } from '../../core/ui/empty-state.component';
 import { LoadingBarComponent } from '../../core/ui/loading-bar.component';
@@ -15,6 +16,9 @@ import { NotificationsService } from './notifications.service';
 const ICON_BY_TYPE: readonly [RegExp, string][] = [
   [/REJECT/, 'report_problem'],
   [/VACATION/, 'beach_access'],
+  [/PERMIT/, 'event_busy'],
+  [/INCAPACITY/, 'personal_injury'],
+  [/LATE/, 'schedule'],
   [/INCIDENT/, 'check_circle'],
 ];
 
@@ -27,7 +31,7 @@ import { rejectionLabel } from '../incidents/incident.labels';
 @Component({
   selector: 'app-notifications',
   standalone: true,
-  imports: [MatButtonModule, MatIconModule, MatPaginatorModule, TranslocoPipe, EmptyStateComponent, LoadingBarComponent, PageHeaderComponent],
+  imports: [AppDatePipe, MatButtonModule, MatIconModule, MatPaginatorModule, TranslocoPipe, EmptyStateComponent, LoadingBarComponent, PageHeaderComponent],
   styles: [
     `
       .nx-lista { margin: var(--nx-space-0); }
@@ -57,6 +61,9 @@ import { rejectionLabel } from '../incidents/incident.labels';
                   @if (n.status !== 'READ') { <span class="nx-sr-only">· {{ 'notifications.unread' | transloco }}</span> }
                 </span>
                 <span class="nx-lista__secundario">{{ body(n) }}</span>
+                @if (n.createdAt) {
+                  <span class="nx-lista__secundario nx-text-numeric">{{ n.createdAt | appDate: 'dd/MM/yyyy HH:mm' }}</span>
+                }
               </div>
             </li>
           }
@@ -96,6 +103,8 @@ export class NotificationsComponent {
         this.notifications.set(result.content);
         this.total.set(result.totalElements);
         this.loading.set(false);
+        // Se muestran como llegaron (las no leídas en negritas) y se marcan leídas para la próxima vez.
+        if (result.content.some((n) => n.status !== 'READ')) this.service.markAllRead().subscribe();
       },
       error: () => {
         this.error.set(true);

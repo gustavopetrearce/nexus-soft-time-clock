@@ -1,5 +1,8 @@
 package com.condor.nexussoft.timeclock.notifications.domain;
 
+import com.condor.nexussoft.timeclock.shared.domain.UserNotice;
+
+import java.time.Instant;
 import java.util.UUID;
 
 /** Notificación a un usuario. Canal PUSH/EMAIL/INAPP; ciclo PENDING→SENT/FAILED/READ. */
@@ -17,9 +20,16 @@ public class Notification {
     private final String title;
     private final String body;
     private Status status;
+    private final Instant createdAt;
 
     public Notification(UUID id, UUID tenantId, UUID userId, Channel channel, String type,
                         String title, String body, Status status) {
+        this(id, tenantId, userId, channel, type, title, body, status, null);
+    }
+
+    public Notification(UUID id, UUID tenantId, UUID userId, Channel channel, String type,
+                        String title, String body, Status status, Instant createdAt) {
+        this.createdAt = createdAt;
         this.id = id;
         this.tenantId = tenantId;
         this.userId = userId;
@@ -33,6 +43,12 @@ public class Notification {
     public static Notification forRejectedAttendance(UUID tenantId, UUID userId, String reason) {
         return new Notification(UUID.randomUUID(), tenantId, userId, Channel.PUSH, "ATTENDANCE_REJECTED",
                 "Registro rechazado", "Tu registro de asistencia fue rechazado: " + reason, Status.PENDING);
+    }
+
+    /** Aviso en la bandeja de la app (web y móvil): se da por entregado al guardarse. */
+    public static Notification inApp(UserNotice notice) {
+        return new Notification(UUID.randomUUID(), notice.tenantId(), notice.userId(), Channel.INAPP, notice.type(),
+                notice.title(), notice.body(), Status.SENT);
     }
 
     public void markSent() {
@@ -51,4 +67,5 @@ public class Notification {
     public String title() { return title; }
     public String body() { return body; }
     public Status status() { return status; }
+    public Instant createdAt() { return createdAt; }
 }

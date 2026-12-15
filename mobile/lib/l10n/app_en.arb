@@ -356,6 +356,8 @@
   "homeSanctionsTitle": "My sanctions",
   "homeSanctionsSubtitle": "Warnings, records and suspensions",
   "sanctionsEmpty": "You have no sanctions recorded.",
+  "notificationsTitle": "Notifications",
+  "notificationsEmpty": "You have no notifications.",
   "sanctionStatusActive": "In effect",
   "sanctionStatusVoided": "Voided",
   "sanctionTypeVerbalWarning": "Verbal warning",
