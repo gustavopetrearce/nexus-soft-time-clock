@@ -10,5 +10,5 @@ description: Docker, NGINX, Redis, MinIO, observabilidad y CI/CD.
 - Desarrollo local: `docker compose -f infra/docker-compose.yml config` y `up -d --build` cuando proceda. No uses down -v ni borres volúmenes sin autorización.
 - Mantén TLS, rutas API/WebSocket, Redis, MinIO y métricas compatibles. No expongas servicios internos ni secretos.
 - Comunica builds y pruebas realmente ejecutados. No despliegues automáticamente por editar documentación ni agregues flujos de aprobación o certificación.
-- `infra/nginx/iclock.conf` se incluye en los dos servidores y también en el puerto 80 con TLS, porque los relojes sin HTTPS lo necesitan. Al tocar NGINX valida ambos modos con `nginx -t` en un contenedor `nginx:alpine` (hosts `backend`, `web`, `minio` con `--add-host`; certificado autofirmado para TLS).
+- Al tocar NGINX valida ambos modos con `nginx -t` en un contenedor `nginx:alpine` (hosts `backend`, `web`, `minio` con `--add-host`; certificado autofirmado sustituyendo `__TLS_CERT__`/`__TLS_KEY__` para TLS). Una ruta que filtra por IP necesita su propio `location ^~` con `X-Forwarded-For $remote_addr`.
 - Fuentes: infra/, .github/workflows/ y docs/iteracion-13-produccion/.
