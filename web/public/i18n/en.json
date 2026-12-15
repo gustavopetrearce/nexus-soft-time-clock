@@ -596,8 +596,21 @@
       "statusTitle": "Site status",
       "statusActiveText": "Only active work sites allow recording attendance.",
       "statusInactiveText": "This site does not allow clock-ins until it is active.",
-      "geofenceText": "Set the clock-in radius and generate the access QR code.",
-      "goToGeofence": "Go to geofence and QR",
+      "geofenceText": "Clock-in radius, fixed or rotating QR code, Bluetooth beacons and overtime rules.",
+      "goToGeofence": "Set up geofence, QR and more",
+      "nextStepsTitle": "After saving",
+      "nextStepsText": "After saving you set the geofence and generate the QR code to print:",
+      "nextGeofence": "Geofence: allowed radius to clock in",
+      "nextQr": "QR code to print or show on a screen",
+      "nextBeacons": "Bluetooth beacons (optional)",
+      "nextOvertime": "Overtime rules for the site",
+      "accessTitle": "Access and overtime",
+      "accessNewText": "Optional. Applied when the site is created; you can change it later.",
+      "accessEditText": "Each section is saved with its own button.",
+      "draftPartial": "Site created, but part of the access or overtime settings was not saved. Check them when editing the site.",
+      "overtimeInvalid": "Check the overtime rule values.",
+      "saveAndContinue": "Save and continue",
+      "createdContinue": "Site created. Now set up the geofence, QR code, beacons and overtime.",
       "loadError": "Could not load the work site.",
       "updated": "Site updated.",
       "created": "Site created.",
@@ -640,6 +653,7 @@
     "rotate": "Rotate QR",
     "show": "Show",
     "print": "Print",
+    "printError": "Could not prepare printing. Use “Download” and print the image.",
     "noQr": "No QR has been generated yet.",
     "rotateTitle": "Rotate the QR for {{site}}?",
     "rotateMessage": "The current QR will stop working. You'll need to show or print the new one.",
@@ -1285,8 +1299,30 @@
       },
       "LATE_REJECTED": {
         "title": "Late arrival rejected"
+      },
+      "PERMIT_REQUESTED": {
+        "title": "New leave request"
+      },
+      "VACATION_REQUESTED": {
+        "title": "New vacation request"
+      },
+      "VACATION_CANCELLATION_REQUESTED": {
+        "title": "Vacation cancellation to review"
+      },
+      "ATTENDANCE_SUSPICIOUS": {
+        "title": "Suspicious clock-in"
+      },
+      "OVERTIME_APPROVED": {
+        "title": "Your overtime was approved"
+      },
+      "OVERTIME_REJECTED": {
+        "title": "Your overtime was rejected"
       }
-    }
+    },
+    "subtitle": "Requests to review, decisions on your requests and clock-in alerts.",
+    "markAllRead": "Mark all as read",
+    "open": "Open",
+    "unreadBadge": "{{count}} unread"
   },
   "map": {
     "reconnecting": "Reconnecting…",
@@ -1381,6 +1417,7 @@
     "arrivalTime": "Authorized arrival time",
     "departureTime": "Authorized departure time",
     "payAction": "Pay",
+    "payLater": "Decide later",
     "cancelAction": "Cancel permit",
     "empty": "No permits recorded.",
     "payDecided": "Pay decision saved.",
@@ -1441,7 +1478,7 @@
       "sheet": "Sick leave",
       "kpi": {
         "total": "Sick leaves",
-        "days": "Approved days"
+        "approved": "Approved requests"
       },
       "notes": "Reason (notes)"
     },
@@ -1452,12 +1489,12 @@
     "approved": "Request approved.",
     "rejected": "Request rejected.",
     "approveDialog": {
-      "title": "Approve sick leave",
-      "message": "Once approved it justifies the absences in the period. HR decides on pay.",
+      "title": "Approve leave",
+      "message": "Once approved it justifies the absences or late arrivals in the period.",
       "submit": "Approve"
     },
     "rejectDialog": {
-      "title": "Reject sick leave",
+      "title": "Reject leave",
       "message": "The employee will see the request as rejected; explain why in the note.",
       "submit": "Reject"
     }
@@ -1616,6 +1653,11 @@
     "notFoundHint": "Ask your administrator for the current QR screen link."
   },
   "beacons": {
+    "summaryRequired": "Required",
+    "summaryOptional": "Not required",
+    "summaryNone": "no beacons",
+    "summaryOne": "1 beacon",
+    "summaryMany": "{{count}} beacons",
     "title": "Bluetooth beacons",
     "text": "Optional. Install one or more Eddystone-UID beacons at the site and require the phone to detect one when clocking in. It is one more layer alongside the geofence, QR and selfie.",
     "require": "Require a beacon to clock in",

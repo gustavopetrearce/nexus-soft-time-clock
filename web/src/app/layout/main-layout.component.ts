@@ -23,6 +23,7 @@ import { ScrollDirective } from '../core/ui/scroll.directive';
 import { roleLabel } from '../features/admin/roles/role.models';
 import { OpenIncidentsStore } from '../features/incidents/open-incidents.store';
 import { PendingOvertimeStore } from '../features/overtime-approvals/pending-overtime.store';
+import { UnreadNotificationsStore } from '../features/notifications/unread-notifications.store';
 import { ConnectionErrorComponent } from '../features/support/connection-error.component';
 
 interface NavItem {
@@ -200,7 +201,7 @@ const NAV: readonly NavGroup[] = [
                 [routerLinkActiveOptions]="{ exact: item.route === '/reports' || item.route === '/permits' }"
                 ariaCurrentWhenActive="page"
                 #rla="routerLinkActive"
-                [attr.aria-label]="badge(item) !== null ? ('layout.nav.' + item.key | transloco) + ', ' + ((item.key === 'overtimeApprovals' ? 'overtimeApprovals.pendingBadge' : 'incidents.pending') | transloco: { count: (badge(item) | appNumber) }) : null"
+                [attr.aria-label]="badge(item) !== null ? ('layout.nav.' + item.key | transloco) + ', ' + ((item.key === 'overtimeApprovals' ? 'overtimeApprovals.pendingBadge' : item.key === 'notifications' ? 'notifications.unreadBadge' : 'incidents.pending') | transloco: { count: (badge(item) | appNumber) }) : null"
               >
                 <mat-icon [fontSet]="rla.isActive ? 'material-icons' : 'material-icons-outlined'">{{ item.icon }}</mat-icon>
                 <span class="nx-nav__label">{{ 'layout.nav.' + item.key | transloco }}</span>
@@ -286,6 +287,7 @@ export class MainLayoutComponent {
   protected readonly connection = inject(ConnectionStore);
   private readonly openIncidents = inject(OpenIncidentsStore);
   private readonly pendingOvertime = inject(PendingOvertimeStore);
+  private readonly unreadNotifications = inject(UnreadNotificationsStore);
 
   private readonly drawer = viewChild.required<MatSidenav>('drawer');
   private readonly menuButton = viewChild.required('menuButton', { read: ElementRef<HTMLElement> });
@@ -312,6 +314,9 @@ export class MainLayoutComponent {
         // Tiempo extra por aprobar (V44), con el mismo criterio: solo con permiso para decidirlo.
         if (this.store.user() && this.store.hasPermission('overtime:approve')) this.pendingOvertime.refresh();
         else this.pendingOvertime.clear();
+        // Avisos sin leer: cualquier usuario con sesión.
+        if (this.store.user()) this.unreadNotifications.refresh();
+        else this.unreadNotifications.clear();
       },
       { allowSignalWrites: true },
     );
@@ -327,6 +332,7 @@ export class MainLayoutComponent {
       )
       .subscribe(() => {
         this.connection.reset();
+        if (this.store.user()) this.unreadNotifications.refresh();
         if (this.drawer().opened) {
           void this.drawer()
             .close()
@@ -340,6 +346,7 @@ export class MainLayoutComponent {
     const n =
       item.key === 'incidents' ? this.openIncidents.count()
       : item.key === 'overtimeApprovals' ? this.pendingOvertime.count()
+      : item.key === 'notifications' ? this.unreadNotifications.count()
       : null;
     return n ? n : null;
   }

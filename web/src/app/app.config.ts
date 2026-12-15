@@ -2,6 +2,7 @@ import { APP_INITIALIZER, ApplicationConfig, provideZoneChangeDetection, isDevMo
 import { provideRouter } from '@angular/router';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { MatPaginatorIntl } from '@angular/material/paginator';
 import { provideServiceWorker } from '@angular/service-worker';
@@ -32,6 +33,9 @@ export const appConfig: ApplicationConfig = {
     }),
     // Íconos Material Icons Outlined por defecto (DS/04); el relleno queda para estados activos.
     { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-icons-outlined' } },
+    // Los mensajes de ayuda y de error de los campos ocupan el alto que necesitan: un texto de dos
+    // líneas ya no se encima con el campo de abajo.
+    { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { subscriptSizing: 'dynamic' } },
     { provide: MatPaginatorIntl, useClass: TranslocoPaginatorIntl },
     {
       provide: APP_INITIALIZER,

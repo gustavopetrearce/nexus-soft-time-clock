@@ -5,7 +5,11 @@ import com.condor.nexussoft.timeclock.shared.domain.UserNotice;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Notificación a un usuario. Canal PUSH/EMAIL/INAPP; ciclo PENDING→SENT/FAILED/READ. */
+/**
+ * Notificación a un usuario. Canal PUSH/EMAIL/INAPP; ciclo PENDING→SENT/FAILED y READ cuando el
+ * usuario la abre. {@code link} es la ruta del portal donde se atiende (p. ej. {@code /permits});
+ * {@code ref} agrupa avisos repetidos (p. ej. el colaborador de un registro sospechoso).
+ */
 public class Notification {
 
     public enum Channel { PUSH, EMAIL, INAPP }
@@ -19,17 +23,13 @@ public class Notification {
     private final String type;
     private final String title;
     private final String body;
-    private Status status;
+    private final String link;
+    private final String ref;
     private final Instant createdAt;
+    private Status status;
 
-    public Notification(UUID id, UUID tenantId, UUID userId, Channel channel, String type,
-                        String title, String body, Status status) {
-        this(id, tenantId, userId, channel, type, title, body, status, null);
-    }
-
-    public Notification(UUID id, UUID tenantId, UUID userId, Channel channel, String type,
-                        String title, String body, Status status, Instant createdAt) {
-        this.createdAt = createdAt;
+    public Notification(UUID id, UUID tenantId, UUID userId, Channel channel, String type, String title,
+                        String body, String link, String ref, Instant createdAt, Status status) {
         this.id = id;
         this.tenantId = tenantId;
         this.userId = userId;
@@ -37,18 +37,27 @@ public class Notification {
         this.type = type;
         this.title = title;
         this.body = body;
+        this.link = link;
+        this.ref = ref;
+        this.createdAt = createdAt;
         this.status = status;
     }
 
-    public static Notification forRejectedAttendance(UUID tenantId, UUID userId, String reason) {
-        return new Notification(UUID.randomUUID(), tenantId, userId, Channel.PUSH, "ATTENDANCE_REJECTED",
-                "Registro rechazado", "Tu registro de asistencia fue rechazado: " + reason, Status.PENDING);
+    public static Notification create(UUID tenantId, UUID userId, Channel channel, String type, String title,
+                                      String body, String link, String ref) {
+        return new Notification(UUID.randomUUID(), tenantId, userId, channel, type, title, body, link, ref,
+                Instant.now(), Status.PENDING);
     }
 
-    /** Aviso en la bandeja de la app (web y móvil): se da por entregado al guardarse. */
+    public static Notification forRejectedAttendance(UUID tenantId, UUID userId, String reason) {
+        return create(tenantId, userId, Channel.PUSH, "ATTENDANCE_REJECTED", "Registro rechazado",
+                "Tu registro de asistencia fue rechazado: " + reason, null, null);
+    }
+
+    /** Aviso de algo suyo que se decidió (UserNotice): queda en la bandeja y se da por entregado. */
     public static Notification inApp(UserNotice notice) {
         return new Notification(UUID.randomUUID(), notice.tenantId(), notice.userId(), Channel.INAPP, notice.type(),
-                notice.title(), notice.body(), Status.SENT);
+                notice.title(), notice.body(), null, null, Instant.now(), Status.SENT);
     }
 
     public void markSent() {
@@ -59,6 +68,10 @@ public class Notification {
         this.status = Status.FAILED;
     }
 
+    public boolean read() {
+        return status == Status.READ;
+    }
+
     public UUID id() { return id; }
     public UUID tenantId() { return tenantId; }
     public UUID userId() { return userId; }
@@ -66,6 +79,8 @@ public class Notification {
     public String type() { return type; }
     public String title() { return title; }
     public String body() { return body; }
-    public Status status() { return status; }
+    public String link() { return link; }
+    public String ref() { return ref; }
     public Instant createdAt() { return createdAt; }
+    public Status status() { return status; }
 }

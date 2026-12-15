@@ -17,8 +17,15 @@ export class NotificationsService {
     return this.http.get<PageResponse<AppNotification>>(`${this.base}/me`, { params });
   }
 
-  /** Marca como leídas todas las del usuario. */
+  unreadCount(): Observable<{ count: number }> {
+    return this.http.get<{ count: number }>(`${this.base}/me/unread-count`);
+  }
+
+  markRead(id: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/${id}/read`, {});
+  }
+
   markAllRead(): Observable<void> {
-    return this.http.post<void>(`${this.base}/me/read`, null);
+    return this.http.post<void>(`${this.base}/me/read`, {});
   }
 }

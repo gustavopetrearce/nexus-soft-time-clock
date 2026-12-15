@@ -153,10 +153,11 @@ const PHASE_TONE: Record<PermitPhase, string> = { UPCOMING: 'OPEN', IN_PROGRESS:
             <span class="nx-kpi__concepto nx-kpi__concepto--brand"><mat-icon fontSet="material-icons-outlined" aria-hidden="true">personal_injury</mat-icon></span>
             <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ totals().count | appNumber }}</span></span>
           </button>
-          <button type="button" class="nx-kpi nx-kpi--info nx-kpi--link" (click)="payFilter('')">
-            <span class="nx-kpi__label">{{ 'permits.incapacities.kpi.days' | transloco }}</span>
-            <span class="nx-kpi__concepto nx-kpi__concepto--info"><mat-icon fontSet="material-icons-outlined" aria-hidden="true">event</mat-icon></span>
-            <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ totals().days | appNumber }}</span></span>
+          <button type="button" class="nx-kpi nx-kpi--info nx-kpi--link" [class.nx-kpi--activo]="approvedActive()"
+                  [attr.aria-pressed]="approvedActive()" (click)="approvedFilter()" data-testid="kpi-approved">
+            <span class="nx-kpi__label">{{ 'permits.incapacities.kpi.approved' | transloco }}</span>
+            <span class="nx-kpi__concepto nx-kpi__concepto--info"><mat-icon fontSet="material-icons-outlined" aria-hidden="true">task_alt</mat-icon></span>
+            <span class="nx-kpi__fila"><span class="nx-kpi__valor nx-text-numeric">{{ totals().approved | appNumber }}</span></span>
           </button>
           <button type="button" class="nx-kpi nx-kpi--success nx-kpi--link" [class.nx-kpi--activo]="payActive('WITH_PAY')" [attr.aria-pressed]="payActive('WITH_PAY')" (click)="payFilter('WITH_PAY')">
             <span class="nx-kpi__label">{{ 'permits.payStatus.WITH_PAY' | transloco }}</span>
@@ -281,7 +282,7 @@ export class IncapacitiesComponent {
     return rows.slice(start, start + size);
   });
 
-  /** Totales de lo filtrado; los días solo de permisos aprobados (un cancelado no ausenta a nadie). */
+  /** Totales de lo filtrado: cuántas hay y cuántas solicitudes están aprobadas. */
   protected readonly totals = computed(() => {
     const rows = this.filtered();
     const active = rows.filter((p) => p.status === 'APPROVED');
@@ -289,7 +290,7 @@ export class IncapacitiesComponent {
     const byPay = this.matching({ ...this.value(), payStatus: '' }).filter((p) => p.status === 'APPROVED');
     return {
       count: rows.length,
-      days: active.reduce((sum, p) => sum + p.days, 0),
+      approved: active.length,
       withPay: byPay.filter((p) => p.payStatus === 'WITH_PAY').length,
       withoutPay: byPay.filter((p) => p.payStatus === 'WITHOUT_PAY').length,
       pending: byPay.filter((p) => p.payStatus === 'PENDING_REVIEW').length,
@@ -345,6 +346,16 @@ export class IncapacitiesComponent {
   protected payFilter(pay: PayStatus | ''): void {
     const off = pay === '' || this.payActive(pay);
     this.form.patchValue(off ? { payStatus: '', status: '' } : { payStatus: pay, status: 'APPROVED' });
+  }
+
+  /** «Solicitudes aprobadas»: filtra por aprobadas; otro clic lo quita. */
+  protected approvedFilter(): void {
+    this.form.patchValue(this.approvedActive() ? { payStatus: '', status: '' } : { payStatus: '', status: 'APPROVED' });
+  }
+
+  protected approvedActive(): boolean {
+    const f = this.value();
+    return f.status === 'APPROVED' && !f.payStatus;
   }
 
   protected payActive(pay: PayStatus): boolean {

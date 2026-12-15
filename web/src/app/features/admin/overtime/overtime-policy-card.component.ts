@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject, input, signal } from '@angular/core';
+import { Component, computed, DestroyRef, OnInit, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
@@ -61,10 +61,10 @@ import { OvertimeService } from './overtime.service';
   template: `
     <section class="nx-panel" [attr.aria-label]="'overtime.title' | transloco">
       <h2 class="nx-text-heading-4">{{ 'overtime.title' | transloco }}</h2>
-      <p class="nx-text-small nx-sec">{{ (workSiteId() ? 'overtime.siteText' : 'overtime.text') | transloco }}</p>
+      <p class="nx-text-small nx-sec">{{ (siteMode() ? 'overtime.siteText' : 'overtime.text') | transloco }}</p>
 
       @if (loaded()) {
-        @if (workSiteId() && inherited() && !customizing()) {
+        @if (siteMode() && inherited() && !customizing()) {
           <p class="nx-text-small" data-testid="overtime-inherited">{{ 'overtime.inherited' | transloco }}</p>
           <div class="actions">
             <button mat-stroked-button type="button" (click)="customizing.set(true)" data-testid="overtime-customize">
@@ -72,7 +72,7 @@ import { OvertimeService } from './overtime.service';
             </button>
           </div>
         } @else {
-          @if (workSiteId() && !inherited()) {
+          @if (siteMode() && !inherited()) {
             <span class="nx-chip nx-chip--info">{{ 'overtime.ownRules' | transloco }}</span>
           }
           <form [formGroup]="form" (ngSubmit)="save()" novalidate>
@@ -174,14 +174,16 @@ import { OvertimeService } from './overtime.service';
             }
 
             <div class="actions">
-              <button mat-flat-button color="primary" type="submit" [disabled]="busy() || form.invalid"
-                      data-testid="overtime-save">
-                {{ 'common.save' | transloco }}
-              </button>
-              @if (workSiteId() && inherited()) {
+              @if (!draft()) {
+                <button mat-flat-button color="primary" type="submit" [disabled]="busy() || form.invalid"
+                        data-testid="overtime-save">
+                  {{ 'common.save' | transloco }}
+                </button>
+              }
+              @if (siteMode() && inherited()) {
                 <button mat-button type="button" (click)="cancelCustomize()">{{ 'common.cancel' | transloco }}</button>
               }
-              @if (workSiteId() && !inherited()) {
+              @if (siteMode() && !inherited()) {
                 <button mat-button type="button" [disabled]="busy()" (click)="inherit()" data-testid="overtime-inherit">
                   {{ 'overtime.useCompany' | transloco }}
                 </button>
@@ -196,6 +198,13 @@ import { OvertimeService } from './overtime.service';
 export class OvertimePolicyCardComponent implements OnInit {
   /** Sin centro: reglas de la empresa. */
   readonly workSiteId = input<string | null>(null);
+  /**
+   * Borrador (alta de centro): parte de las reglas de la empresa, no guarda y el formulario del
+   * centro aplica {@link pendingPolicy} al crearlo.
+   */
+  readonly draft = input(false);
+  /** Reglas de un centro (ya creado o en alta): se heredan o se personalizan. */
+  protected readonly siteMode = computed(() => !!this.workSiteId() || this.draft());
 
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(OvertimeService);
@@ -265,7 +274,19 @@ export class OvertimePolicyCardComponent implements OnInit {
     this.customizing.set(false);
   }
 
+  /** Reglas propias elegidas en borrador; nulo = hereda las de la empresa. */
+  pendingPolicy(): OvertimePolicy | null {
+    if (!this.customizing() || this.form.invalid) return null;
+    return { ...this.form.getRawValue(), eligible: this.eligible().map(({ kind, refId }) => ({ kind, refId })) };
+  }
+
+  /** En borrador, ¿personalizó con valores inválidos? */
+  invalidDraft(): boolean {
+    return this.customizing() && this.form.invalid;
+  }
+
   protected save(): void {
+    if (this.draft()) return;
     if (this.form.invalid) return;
     const policy: OvertimePolicy = {
       ...this.form.getRawValue(),
@@ -313,6 +334,8 @@ export class OvertimePolicyCardComponent implements OnInit {
     const fail = (e: unknown) => this.notify.error(localizedProblem(this.transloco, e, 'overtime.loadError'));
     if (siteId) {
       this.service.site(siteId).subscribe({ next: (s) => this.applySite(s), error: fail });
+    } else if (this.draft()) {
+      this.service.company().subscribe({ next: (p) => this.applySite({ policy: p, inherited: true } as SiteOvertimePolicy), error: fail });
     } else {
       this.service.company().subscribe({ next: (p) => this.apply(p), error: fail });
     }
