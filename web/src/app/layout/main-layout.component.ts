@@ -66,6 +66,7 @@ const NAV: readonly NavGroup[] = [
       { route: '/people', icon: 'groups', key: 'people', permission: 'user:manage' },
       { route: '/companies', icon: 'business', key: 'companies', permission: 'company:manage' },
       { route: '/work-sites', icon: 'location_on', key: 'workSites', permission: 'worksite:manage' },
+      { route: '/departments', icon: 'corporate_fare', key: 'departments', permission: 'department:manage' },
       { route: '/projects', icon: 'work', key: 'projects', permission: 'project:manage' },
       { route: '/contracts', icon: 'badge', key: 'contracts', permission: 'contract:manage' },
       { route: '/integrations', icon: 'vpn_key', key: 'apiClients', permission: 'integration:manage' },

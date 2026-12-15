@@ -14,10 +14,11 @@ import java.util.UUID;
 /** Permisos: solicitud del colaborador, alta de incapacidades por el personal, resolución, cancelación y goce (RR. HH.). */
 public interface PermitUseCase {
 
-    PagedResult<Permit> search(UUID tenantId, PermitFilter filter, int page, int size);
+    /** @param actorId quien consulta: el listado se recorta a su alcance por departamento (V46). */
+    PagedResult<Permit> search(UUID tenantId, UUID actorId, PermitFilter filter, int page, int size);
 
     /** Lista completa (acotada) para reportes que se exportan en el cliente, p. ej. incapacidades. */
-    List<Permit> report(UUID tenantId, PermitFilter filter);
+    List<Permit> report(UUID tenantId, UUID actorId, PermitFilter filter);
 
     /** Permisos de un colaborador (su vista "mis permisos"). */
     List<Permit> listForUser(UUID tenantId, UUID userId);

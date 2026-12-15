@@ -8,10 +8,11 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Query;
+import java.util.HashMap;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -21,6 +22,9 @@ public class VacationRequestPersistenceAdapter implements VacationRequestReposit
 
     private final VacationRequestJpaRepository repository;
     private final EmployeeDirectoryQuery directory;
+
+    @PersistenceContext
+    private EntityManager em;
 
     public VacationRequestPersistenceAdapter(VacationRequestJpaRepository repository, EmployeeDirectoryQuery directory) {
         this.repository = repository;
@@ -34,21 +38,34 @@ public class VacationRequestPersistenceAdapter implements VacationRequestReposit
 
     @Override
     public PagedResult<VacationRequest> search(UUID tenantId, VacationStatus status, boolean cancellationPending,
-                                               String search, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        VacationRequest.CancellationStatus pending = VacationRequest.CancellationStatus.PENDING;
-        Page<VacationRequestJpaEntity> result;
-        if (cancellationPending) {
-            result = status == null
-                    ? repository.findByTenantIdAndCancelRequestStatus(tenantId, pending, pageable)
-                    : repository.findByTenantIdAndStatusAndCancelRequestStatus(tenantId, status, pending, pageable);
-        } else {
-            result = status == null
-                    ? repository.findByTenantId(tenantId, pageable)
-                    : repository.findByTenantIdAndStatus(tenantId, status, pageable);
+                                               String search, UUID scope, int page, int size) {
+        Map<String, Object> params = new HashMap<>();
+        StringBuilder where = new StringBuilder(" where v.tenant_id = :tenant");
+        params.put("tenant", tenantId);
+        if (status != null) {
+            where.append(" and v.status = :status");
+            params.put("status", status.name());
         }
-        List<VacationRequest> content = result.getContent().stream().map(VacationRequestPersistenceAdapter::toDomain).toList();
-        return new PagedResult<>(content, result.getTotalElements(), page, size);
+        if (cancellationPending) {
+            where.append(" and v.cancel_request_status = :cancel");
+            params.put("cancel", VacationRequest.CancellationStatus.PENDING.name());
+        }
+        if (scope != null) {
+            where.append(DepartmentScopeQuery.condition("v.user_id"));
+            params.put("scope", scope);
+        }
+        Query count = em.createNativeQuery("select count(*) from vacation_requests v" + where);
+        params.forEach(count::setParameter);
+        long total = ((Number) count.getSingleResult()).longValue();
+
+        Query q = em.createNativeQuery("select v.* from vacation_requests v" + where + " order by v.created_at desc",
+                VacationRequestJpaEntity.class);
+        params.forEach(q::setParameter);
+        q.setFirstResult(page * size);
+        q.setMaxResults(size);
+        @SuppressWarnings("unchecked")
+        List<VacationRequestJpaEntity> rows = q.getResultList();
+        return new PagedResult<>(rows.stream().map(VacationRequestPersistenceAdapter::toDomain).toList(), total, page, size);
     }
 
     @Override

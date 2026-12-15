@@ -36,9 +36,9 @@ public class PermitPersistenceAdapter implements PermitRepositoryPort {
     }
 
     @Override
-    public PagedResult<Permit> search(UUID tenantId, PermitFilter filter, int page, int size) {
+    public PagedResult<Permit> search(UUID tenantId, PermitFilter filter, UUID scope, int page, int size) {
         Map<String, Object> params = new HashMap<>();
-        String where = where(tenantId, filter, params);
+        String where = where(tenantId, filter, scope, params);
         Query count = em.createNativeQuery("select count(*) from permits p join users u on u.id = p.user_id " + where);
         params.forEach(count::setParameter);
         long total = ((Number) count.getSingleResult()).longValue();
@@ -52,9 +52,9 @@ public class PermitPersistenceAdapter implements PermitRepositoryPort {
     }
 
     @Override
-    public List<Permit> findAll(UUID tenantId, PermitFilter filter, int limit) {
+    public List<Permit> findAll(UUID tenantId, PermitFilter filter, UUID scope, int limit) {
         Map<String, Object> params = new HashMap<>();
-        String where = where(tenantId, filter, params);
+        String where = where(tenantId, filter, scope, params);
         Query q = em.createNativeQuery("select p.* from permits p join users u on u.id = p.user_id " + where
                 + " order by p.start_date desc, u.first_name, u.last_name", PermitJpaEntity.class);
         params.forEach(q::setParameter);
@@ -63,9 +63,13 @@ public class PermitPersistenceAdapter implements PermitRepositoryPort {
     }
 
     /** Cláusula WHERE con los filtros presentes; los valores van siempre como parámetros. */
-    private static String where(UUID tenantId, PermitFilter f, Map<String, Object> params) {
+    private static String where(UUID tenantId, PermitFilter f, UUID scope, Map<String, Object> params) {
         StringBuilder sb = new StringBuilder("where p.tenant_id = :tenant");
         params.put("tenant", tenantId);
+        if (scope != null) {
+            sb.append(DepartmentScopeQuery.condition("p.user_id"));
+            params.put("scope", scope);
+        }
         if (f.type() != null) {
             sb.append(" and p.type = :type");
             params.put("type", f.type().name());

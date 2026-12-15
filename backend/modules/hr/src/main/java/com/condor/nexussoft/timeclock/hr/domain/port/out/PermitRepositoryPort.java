@@ -10,9 +10,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface PermitRepositoryPort {
-    PagedResult<Permit> search(UUID tenantId, PermitFilter filter, int page, int size);
+    /** @param scope aprobador al que se recorta el listado por departamento; {@code null} = sin recorte. */
+    PagedResult<Permit> search(UUID tenantId, PermitFilter filter, UUID scope, int page, int size);
 
-    List<Permit> findAll(UUID tenantId, PermitFilter filter, int limit);
+    List<Permit> findAll(UUID tenantId, PermitFilter filter, UUID scope, int limit);
 
     List<Permit> findByUser(UUID tenantId, UUID userId);
 

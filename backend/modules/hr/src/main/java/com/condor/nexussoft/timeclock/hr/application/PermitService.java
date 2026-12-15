@@ -10,6 +10,7 @@ import com.condor.nexussoft.timeclock.hr.domain.PermitStatus;
 import com.condor.nexussoft.timeclock.hr.domain.PermitType;
 import com.condor.nexussoft.timeclock.hr.domain.VacationPolicy;
 import com.condor.nexussoft.timeclock.hr.domain.port.in.PermitUseCase;
+import com.condor.nexussoft.timeclock.hr.domain.port.out.DepartmentScopePort;
 import com.condor.nexussoft.timeclock.hr.domain.port.out.PermitRepositoryPort;
 import com.condor.nexussoft.timeclock.hr.domain.port.out.VacationPolicyRepositoryPort;
 import com.condor.nexussoft.timeclock.shared.domain.AuthorizationException;
@@ -47,22 +48,26 @@ public class PermitService implements PermitUseCase {
 
     private final PermitRepositoryPort permits;
     private final VacationPolicyRepositoryPort policies;
+    private final DepartmentScopePort scope;
 
-    public PermitService(PermitRepositoryPort permits, VacationPolicyRepositoryPort policies) {
+    public PermitService(PermitRepositoryPort permits, VacationPolicyRepositoryPort policies, DepartmentScopePort scope) {
         this.permits = permits;
         this.policies = policies;
+        this.scope = scope;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PagedResult<Permit> search(UUID tenantId, PermitFilter filter, int page, int size) {
-        return permits.search(tenantId, filter == null ? PermitFilter.none() : filter, page, size);
+    public PagedResult<Permit> search(UUID tenantId, UUID actorId, PermitFilter filter, int page, int size) {
+        return permits.search(tenantId, filter == null ? PermitFilter.none() : filter,
+                scope.listScope(tenantId, actorId), page, size);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<Permit> report(UUID tenantId, PermitFilter filter) {
-        return permits.findAll(tenantId, filter == null ? PermitFilter.none() : filter, REPORT_LIMIT);
+    public List<Permit> report(UUID tenantId, UUID actorId, PermitFilter filter) {
+        return permits.findAll(tenantId, filter == null ? PermitFilter.none() : filter,
+                scope.listScope(tenantId, actorId), REPORT_LIMIT);
     }
 
     @Override
@@ -91,6 +96,7 @@ public class PermitService implements PermitUseCase {
         if (c.userId() == null || !permits.isCollaborator(c.tenantId(), c.userId())) {
             throw new NoSuchElementException("Colaborador no encontrado.");
         }
+        requireScope(c.tenantId(), c.grantedBy(), c.userId());
         LocalDate start = c.startDate();
         LocalDate end = validPeriod(c.type(), start, c.endDate(), c.timeAt());
         if (permits.overlaps(c.tenantId(), c.userId(), c.type(), start, end)) {
@@ -185,6 +191,7 @@ public class PermitService implements PermitUseCase {
     @Transactional
     public Permit resolve(ResolveCommand c) {
         Permit p = load(c.tenantId(), c.permitId());
+        requireScope(c.tenantId(), c.resolvedBy(), p.userId());
         if (p.status() != PermitStatus.PENDING) {
             throw new IllegalStateException("La solicitud ya fue resuelta.");
         }
@@ -199,6 +206,7 @@ public class PermitService implements PermitUseCase {
     @Transactional
     public Permit cancel(CancelCommand c) {
         Permit p = load(c.tenantId(), c.permitId());
+        requireScope(c.tenantId(), c.cancelledBy(), p.userId());
         if (p.status() != PermitStatus.APPROVED) {
             throw new IllegalStateException(p.status() == PermitStatus.CANCELLED
                     ? "El permiso ya fue cancelado."
@@ -219,6 +227,14 @@ public class PermitService implements PermitUseCase {
         }
         return permits.save(p.decidePay(c.payStatus(), c.decidedBy(), trimToNull(c.note()),
                 OffsetDateTime.now(ZoneOffset.UTC)));
+    }
+
+    /** Solo el supervisor del departamento del colaborador (o quien no tiene recorte) gestiona sus permisos. */
+    private void requireScope(UUID tenantId, UUID actorId, UUID employeeId) {
+        if (!scope.covers(tenantId, actorId, employeeId)) {
+            throw new AuthorizationException("DEPARTMENT_SCOPE",
+                    "Solo el supervisor del departamento del colaborador puede gestionar sus permisos.");
+        }
     }
 
     private Permit load(UUID tenantId, UUID id) {

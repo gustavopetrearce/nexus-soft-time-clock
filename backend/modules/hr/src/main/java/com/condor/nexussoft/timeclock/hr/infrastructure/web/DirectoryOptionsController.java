@@ -29,7 +29,7 @@ public class DirectoryOptionsController {
     }
 
     @GetMapping("/employees")
-    @PreAuthorize("hasAnyAuthority('user:manage','permit:manage','vacation:manage','schedule:manage','contract:manage')")
+    @PreAuthorize("hasAnyAuthority('user:manage','permit:manage','vacation:manage','schedule:manage','contract:manage','department:manage')")
     public List<DirectoryOptionsQuery.Collaborator> employees(
             Authentication auth,
             @RequestParam(required = false) String search,

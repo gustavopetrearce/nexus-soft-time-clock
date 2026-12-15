@@ -88,6 +88,7 @@
       "people": "Personas",
       "companies": "Empresas",
       "workSites": "Centros de trabajo",
+      "departments": "Departamentos",
       "projects": "Proyectos",
       "apiClients": "Integraciones",
       "scheduling": "Horarios y turnos",
@@ -229,7 +230,15 @@
     "OVERTIME_NOT_FOUND": "Ese tiempo extra ya no está en la bandeja. Actualiza la lista.",
     "INVALID_OVERTIME_MINUTES": "Los minutos a aprobar no pueden ser más que el extra calculado.",
     "INVALID_OVERTIME_DECISION": "Revisa la selección e inténtalo de nuevo.",
-    "OVERTIME_RANGE_TOO_LONG": "Elige un periodo de máximo 62 días."
+    "OVERTIME_RANGE_TOO_LONG": "Elige un periodo de máximo 62 días.",
+    "DEPARTMENT_SCOPE": "Solo el supervisor del departamento del colaborador puede decidir esta solicitud.",
+    "DEPARTMENT_NAME_TAKEN": "Ya existe un departamento con ese nombre.",
+    "DEPARTMENT_NAME_REQUIRED": "El nombre del departamento es obligatorio.",
+    "DEPARTMENT_NAME_TOO_LONG": "El nombre del departamento es demasiado largo.",
+    "DEPARTMENT_SUPERVISOR_REQUIRED": "Asigna un supervisor al departamento.",
+    "DEPARTMENT_SUPERVISOR_INVALID": "El supervisor debe ser un usuario activo que apruebe vacaciones o permisos.",
+    "DEPARTMENT_SUPERVISOR_IS_MEMBER": "El supervisor no puede ser parte del personal que supervisa.",
+    "DEPARTMENT_MEMBER_NOT_FOUND": "Algún colaborador no existe o está inactivo."
   },
   "companies": {
     "title": "Empresas",
@@ -634,6 +643,27 @@
     "rotateTitle": "¿Rotar el QR de {{site}}?",
     "rotateMessage": "El QR actual dejará de funcionar. Tendrás que mostrar o imprimir el nuevo.",
     "expires": "Vence: {{date}}"
+  },
+  "departments": {
+    "title": "Departamentos",
+    "subtitle": "Áreas de la empresa con su supervisor y su personal. Solo el supervisor del departamento aprueba las vacaciones y permisos de su personal; administración y RR. HH. pueden aprobar los de todos.",
+    "search": "Buscar por nombre o supervisor",
+    "new": "Nuevo departamento",
+    "edit": "Editar departamento",
+    "supervisor": "Supervisor",
+    "supervisorHint": "Solo aparecen quienes aprueban vacaciones o permisos.",
+    "members": "Personal",
+    "membersHint": "Un colaborador pertenece a un solo departamento: si ya estaba en otro, se mueve a este.",
+    "empty": "Aún no hay departamentos.",
+    "emptyHint": "Mientras un colaborador no tenga departamento, cualquier supervisor puede aprobar sus solicitudes.",
+    "delete": "Eliminar «{{name}}»",
+    "deleteMessage": "Su personal queda sin departamento y sus solicitudes podrá aprobarlas cualquier supervisor.",
+    "deleteConfirm": "Eliminar",
+    "deleted": "Departamento eliminado.",
+    "deleteError": "No se pudo eliminar el departamento.",
+    "created": "Departamento creado.",
+    "updated": "Departamento actualizado.",
+    "saveError": "No se pudo guardar el departamento."
   },
   "projects": {
     "title": "Proyectos",

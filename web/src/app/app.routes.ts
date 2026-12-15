@@ -134,6 +134,14 @@ export const routes: Routes = [
         children: drawerChildRoutes(),
       },
       {
+        path: 'departments',
+        canActivate: [requirePermission('department:manage')],
+        loadComponent: () =>
+          import('./features/admin/departments/departments.component').then((m) => m.DepartmentsComponent),
+        // Alta y edición en drawer sobre el catálogo; /new y /:id/edit se conservan como su estado.
+        children: drawerChildRoutes(),
+      },
+      {
         path: 'scheduling',
         canActivate: [requirePermission('schedule:manage')],
         loadComponent: () =>

@@ -67,7 +67,7 @@ public class PermitController {
         PermitFilter filter = new PermitFilter(
                 parse(PermitType.class, type), parse(PermitReason.class, reason),
                 parse(PayStatus.class, payStatus), parse(PermitStatus.class, status), from, to, search);
-        PagedResult<Permit> result = useCase.search(CurrentUser.tenantId(auth), filter,
+        PagedResult<Permit> result = useCase.search(CurrentUser.tenantId(auth), CurrentUser.userId(auth), filter,
                 Math.max(0, page), Math.min(Math.max(1, size), 200));
         return PageResponse.of(toResponses(result.content()), result.page(), result.size(), result.totalElements());
     }
@@ -84,7 +84,7 @@ public class PermitController {
             Authentication auth) {
         PermitFilter filter = new PermitFilter(PermitType.ABSENCE, PermitReason.INCAPACIDAD,
                 parse(PayStatus.class, payStatus), parse(PermitStatus.class, status), from, to, search);
-        return toResponses(useCase.report(CurrentUser.tenantId(auth), filter));
+        return toResponses(useCase.report(CurrentUser.tenantId(auth), CurrentUser.userId(auth), filter));
     }
 
     @PostMapping
