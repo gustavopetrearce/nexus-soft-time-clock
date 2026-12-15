@@ -1,5 +1,7 @@
 package com.condor.nexussoft.timeclock.hr.application;
 
+import com.condor.nexussoft.timeclock.hr.domain.event.HrRequestEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import com.condor.nexussoft.timeclock.hr.domain.DayCounter;
 import com.condor.nexussoft.timeclock.hr.domain.PagedResult;
 import com.condor.nexussoft.timeclock.hr.domain.VacationPolicy;
@@ -20,7 +22,6 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,6 +58,13 @@ public class VacationRequestService implements VacationRequestUseCase {
         this.scope = scope;
         this.events = events;
         this.clock = clock;
+    }
+
+
+    private VacationRequest announce(VacationRequest r, String action, UUID actor, String note) {
+        events.publishEvent(new HrRequestEvent(r.tenantId(), "VACATION", action, r.id(), r.userId(), actor,
+                r.startDate(), r.endDate(), r.days(), null, null, note));
+        return r;
     }
 
     @Override
@@ -101,7 +109,9 @@ public class VacationRequestService implements VacationRequestUseCase {
                 status == VacationStatus.APPROVED ? "Aprobación automática (política sin aprobación)" : null,
                 null, status == VacationStatus.APPROVED ? now : null,
                 null, null, null, null, null, null, now);
-        return requests.save(request);
+        VacationRequest saved = requests.save(request);
+        // Con aprobación automática no hay nada que revisar: no se avisa a nadie.
+        return status == VacationStatus.PENDING ? announce(saved, "REQUESTED", c.userId(), saved.reason()) : saved;
     }
 
     @Override
@@ -145,7 +155,8 @@ public class VacationRequestService implements VacationRequestUseCase {
                     ? "Las vacaciones ya comenzaron; ya no se puede pedir su cancelación."
                     : "Solo se puede pedir la cancelación de una solicitud pendiente o aprobada.");
         }
-        return requests.save(r.requestCancellation(reason, OffsetDateTime.now(ZoneOffset.UTC)));
+        return announce(requests.save(r.requestCancellation(reason, OffsetDateTime.now(ZoneOffset.UTC))),
+                "CANCELLATION_REQUESTED", c.requestedBy(), reason);
     }
 
     @Override

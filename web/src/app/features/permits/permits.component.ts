@@ -12,7 +12,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { debounceTime, merge } from 'rxjs';
+import { debounceTime, merge, switchMap } from 'rxjs';
 
 import { AuthStore } from '../../core/auth/auth.store';
 import { AppDatePipe } from '../../core/i18n/app-date.pipe';
@@ -354,7 +354,7 @@ export class PermitsComponent {
   protected decide(p: Permit, mode: PermitDecisionMode): void {
     this.dialog
       .open<PermitDecisionDialogComponent, unknown, PermitDecision>(PermitDecisionDialogComponent, {
-        data: { mode, permit: p },
+        data: { mode, permit: p, canDecidePay: this.canDecidePay },
         width: '480px',
         maxWidth: '96vw',
       })
@@ -366,6 +366,11 @@ export class PermitsComponent {
         const call =
           mode === 'pay' && decision.payStatus
             ? this.service.decidePay(p.id, decision.payStatus, decision.note)
+            : mode === 'approve' && decision.payStatus
+              ? // Aprobar y decidir el goce en el mismo paso.
+                this.service.resolve(p.id, 'APPROVED', decision.note).pipe(
+                  switchMap(() => this.service.decidePay(p.id, decision.payStatus!, decision.note)),
+                )
             : mode === 'approve' || mode === 'reject'
               ? this.service.resolve(p.id, mode === 'approve' ? 'APPROVED' : 'REJECTED', decision.note)
               : this.service.cancel(p.id, decision.note);
