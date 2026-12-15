@@ -1,4 +1,6 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { Observable, concat, defer, of, toArray } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -21,6 +23,11 @@ import { StatusChipComponent } from '../../../core/ui/status-chip.component';
 import { timezoneOptions } from '../../../core/models/timezones';
 import { PolicyOverride, WorkSite } from './work-site.models';
 import { WorkSiteService } from './work-site.service';
+import { BeaconsCardComponent } from './geofence/beacons-card.component';
+import { GeofenceService } from './geofence/geofence.service';
+import { QrRotationCardComponent } from './geofence/qr-rotation-card.component';
+import { OvertimePolicyCardComponent } from '../overtime/overtime-policy-card.component';
+import { OvertimeService } from '../overtime/overtime.service';
 
 /**
  * P26 · Nuevo o editar centro (página con paneles laterales): código y nombre obligatorios, la
@@ -45,6 +52,9 @@ import { WorkSiteService } from './work-site.service';
     MapInlineComponent,
     StatusChipComponent,
     TranslocoPipe,
+    QrRotationCardComponent,
+    BeaconsCardComponent,
+    OvertimePolicyCardComponent,
   ],
   styles: [
     `
@@ -57,6 +67,9 @@ import { WorkSiteService } from './work-site.service';
       .consejo { display: flex; gap: var(--nx-space-gap-related); }
       .consejo p + p { color: var(--nx-color-text-secondary); }
       .titulo { display: flex; align-items: center; gap: var(--nx-space-gap-inline); flex-wrap: wrap; }
+      .izquierda { display: flex; flex-direction: column; gap: var(--nx-space-gap-group); min-width: 0; }
+      .izquierda > .nx-form__acciones { position: sticky; bottom: var(--nx-space-0); padding: var(--nx-space-4); border: var(--nx-border-width-default) solid var(--nx-color-border-default); border-radius: var(--nx-radius-lg); }
+      .seccion { margin: var(--nx-space-2) var(--nx-space-0) var(--nx-space-0); }
       .nx-form__acciones .nx-spin { margin-right: var(--nx-space-gap-inline); vertical-align: middle; }
       a[mat-stroked-button], button[mat-stroked-button] { align-self: flex-start; }
     `,
@@ -71,7 +84,8 @@ import { WorkSiteService } from './work-site.service';
       <app-empty-state tone="error" [message]="'common.loadError' | transloco" [description]="'common.loadErrorHint' | transloco" />
     } @else {
       <div class="nx-g-8-4 nx-form-lado">
-        <form class="nx-form" [formGroup]="form" (ngSubmit)="save()" novalidate aria-live="polite">
+        <div class="izquierda">
+        <form id="work-site-form" class="nx-form" [formGroup]="form" (ngSubmit)="save()" novalidate aria-live="polite">
           <h1 class="nx-text-heading-1">{{ (isEdit() ? 'workSites.edit' : 'workSites.new') | transloco }}</h1>
           @if (problem()) { <app-alert tone="error">{{ problem() }}</app-alert> }
           @if (missingLocation()) { <app-alert tone="error">{{ 'workSites.form.markLocation' | transloco }}</app-alert> }
@@ -140,14 +154,36 @@ import { WorkSiteService } from './work-site.service';
           </div>
           <button mat-stroked-button type="button" (click)="map.centerOnPoint()"><mat-icon>my_location</mat-icon>{{ 'workSites.form.centerMap' | transloco }}</button>
 
+        </form>
+
+        @if (canConfigure || canEditOvertime) {
+          <h2 class="nx-text-heading-3 seccion">{{ 'workSites.form.accessTitle' | transloco }}</h2>
+          <p class="nx-text-small nx-sec">{{ (isEdit() ? 'workSites.form.accessEditText' : 'workSites.form.accessNewText') | transloco }}</p>
+        }
+        @if (isEdit()) {
+          @if (site(); as s) {
+            @if (canConfigure) {
+              <app-qr-rotation-card [workSiteId]="s.id" [siteLabel]="s.name" />
+              <app-beacons-card [workSiteId]="s.id" [siteLabel]="s.name" />
+            }
+            @if (canEditOvertime) { <app-overtime-policy-card [workSiteId]="s.id" /> }
+          }
+        } @else {
+          @if (canConfigure) {
+            <app-qr-rotation-card [draft]="true" />
+            <app-beacons-card [draft]="true" />
+          }
+          @if (canEditOvertime) { <app-overtime-policy-card [draft]="true" /> }
+        }
+
           <div class="nx-form__acciones">
             <button mat-button type="button" (click)="cancel()"><mat-icon>close</mat-icon>{{ 'common.cancel' | transloco }}</button>
-            <button mat-flat-button type="submit" [disabled]="saving()" [attr.aria-busy]="saving()">
+            <button mat-flat-button type="submit" form="work-site-form" [disabled]="saving()" [attr.aria-busy]="saving()">
               @if (saving()) { <span class="nx-spin" aria-hidden="true"></span> } @else { <mat-icon>save</mat-icon> }
               {{ (isEdit() || !canConfigure ? 'common.save' : 'workSites.form.saveAndContinue') | transloco }}
             </button>
           </div>
-        </form>
+        </div>
 
         <div class="nx-pila">
           <section class="nx-panel">
@@ -162,15 +198,13 @@ import { WorkSiteService } from './work-site.service';
             </div>
           </section>
 
-          @if (!isEdit()) {
+          @if (!isEdit() && canConfigure) {
             <section class="nx-panel" data-testid="next-steps">
               <h2 class="nx-text-heading-4">{{ 'workSites.form.nextStepsTitle' | transloco }}</h2>
               <p class="nx-text-small nx-sec">{{ 'workSites.form.nextStepsText' | transloco }}</p>
               <ul class="nx-text-small siguientes">
                 <li><mat-icon aria-hidden="true">my_location</mat-icon>{{ 'workSites.form.nextGeofence' | transloco }}</li>
                 <li><mat-icon aria-hidden="true">qr_code_2</mat-icon>{{ 'workSites.form.nextQr' | transloco }}</li>
-                <li><mat-icon aria-hidden="true">bluetooth</mat-icon>{{ 'workSites.form.nextBeacons' | transloco }}</li>
-                <li><mat-icon aria-hidden="true">more_time</mat-icon>{{ 'workSites.form.nextOvertime' | transloco }}</li>
               </ul>
             </section>
           }
@@ -216,6 +250,13 @@ export class WorkSiteFormComponent {
   protected readonly siteId = this.route.snapshot.paramMap.get('id');
   /** Geocerca, QR, beacons y tiempo extra viven en la página de geocerca (geofence:manage). */
   protected readonly canConfigure = inject(AuthStore).hasPermission('geofence:manage');
+  /** Reglas de tiempo extra del centro (company:settings). */
+  protected readonly canEditOvertime = inject(AuthStore).hasPermission('company:settings');
+  private readonly geofence = inject(GeofenceService);
+  private readonly overtime = inject(OvertimeService);
+  private readonly qrDraft = viewChild(QrRotationCardComponent);
+  private readonly beaconsDraft = viewChild(BeaconsCardComponent);
+  private readonly overtimeDraft = viewChild(OvertimePolicyCardComponent);
   protected readonly isEdit = computed(() => !!this.siteId);
 
   protected readonly site = signal<WorkSite | null>(null);
@@ -328,7 +369,33 @@ export class WorkSiteFormComponent {
     });
   }
 
+  /**
+   * Aplica al centro recién creado lo elegido en las tarjetas en borrador, en orden. Emite si algo
+   * falló (el centro ya existe; lo que falte se ajusta al editarlo).
+   */
+  private applyDrafts(siteId: string): Observable<boolean> {
+    const steps: Observable<unknown>[] = [];
+    const rotation = this.qrDraft()?.pendingRotationSeconds() ?? null;
+    if (rotation) steps.push(defer(() => this.geofence.updateQrPolicy(siteId, rotation)));
+    const beacons = this.beaconsDraft()?.pendingBeacons() ?? [];
+    for (const b of beacons) steps.push(defer(() => this.geofence.addBeacon(siteId, b)));
+    if (beacons.length && this.beaconsDraft()?.pendingRequired()) {
+      steps.push(defer(() => this.geofence.setBeaconsRequired(siteId, true)));
+    }
+    const policy = this.overtimeDraft()?.pendingPolicy() ?? null;
+    if (policy) steps.push(defer(() => this.overtime.saveSite(siteId, policy)));
+    if (!steps.length) return of(false);
+    return concat(...steps.map((step) => step.pipe(map(() => false), catchError(() => of(true))))).pipe(
+      toArray(),
+      map((results) => results.some(Boolean)),
+    );
+  }
+
   protected save(): void {
+    if (this.overtimeDraft()?.invalidDraft()) {
+      this.problem.set(this.transloco.translate('workSites.form.overtimeInvalid'));
+      return;
+    }
     this.missingLocation.set(this.form.controls.latitude.value == null || this.form.controls.longitude.value == null);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -352,10 +419,13 @@ export class WorkSiteFormComponent {
       : this.service.create({ code: raw.code, ...common });
     request$.subscribe({
       next: (saved) => {
-        if (!this.siteId && this.canConfigure) {
-          // Alta: sigue directo con geocerca, QR, beacons y tiempo extra, que necesitan el centro ya creado.
-          this.notify.success(this.transloco.translate('workSites.form.createdContinue'));
-          void this.router.navigate(['/work-sites', saved.id, 'geofence']);
+        if (!this.siteId) {
+          // Alta: aplica lo elegido en QR, beacons y tiempo extra, que necesitan el centro ya creado.
+          this.applyDrafts(saved.id).subscribe((failed) => {
+            if (failed) this.notify.error(this.transloco.translate('workSites.form.draftPartial'));
+            else this.notify.success(this.transloco.translate(this.canConfigure ? 'workSites.form.createdContinue' : 'workSites.form.created'));
+            void this.router.navigate(this.canConfigure ? ['/work-sites', saved.id, 'geofence'] : ['/work-sites']);
+          });
           return;
         }
         this.notify.success(this.transloco.translate(this.siteId ? 'workSites.form.updated' : 'workSites.form.created'));

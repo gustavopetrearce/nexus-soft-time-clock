@@ -91,4 +91,37 @@ describe('BeaconsCardComponent · beacons Bluetooth por centro', () => {
       { namespaceId: 'EDD1EBEAC04E5DEFA017', instanceId: '0123456789AB', label: undefined });
     expect(el.querySelectorAll('[data-testid="beacon-row"]').length).toBe(1);
   });
+
+  it('en borrador (alta de centro) junta los beacons sin llamar al servidor', () => {
+    const service = jasmine.createSpyObj<GeofenceService>('GeofenceService', ['beacons', 'addBeacon', 'setBeaconsRequired']);
+    TestBed.configureTestingModule({
+      imports: [translocoTesting()],
+      providers: [{ provide: GeofenceService, useValue: service }, provideNoopAnimations()],
+    });
+    const fixture = TestBed.createComponent(BeaconsCardComponent);
+    fixture.componentRef.setInput('draft', true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLButtonElement>('[data-testid="beacons-toggle"]')!.click();
+    fixture.detectChanges();
+
+    const inputs = el.querySelectorAll<HTMLInputElement>('form input');
+    inputs[0].value = 'EDD1EBEAC04E5DEFA017';
+    inputs[0].dispatchEvent(new Event('input'));
+    inputs[1].value = '0123456789AB';
+    inputs[1].dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('form button[type="submit"]')!.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('[data-testid="beacon-required"] button')!.click();
+    fixture.detectChanges();
+
+    expect(service.beacons).not.toHaveBeenCalled();
+    expect(service.addBeacon).not.toHaveBeenCalled();
+    expect(el.querySelectorAll('[data-testid="beacon-row"]').length).toBe(1);
+    expect(fixture.componentInstance.pendingBeacons())
+      .toEqual([{ namespaceId: 'EDD1EBEAC04E5DEFA017', instanceId: '0123456789AB', label: undefined }]);
+    expect(fixture.componentInstance.pendingRequired()).toBeTrue();
+  });
 });
+
