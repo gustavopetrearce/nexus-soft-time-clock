@@ -15,6 +15,8 @@ export type PermitDecisionMode = 'pay' | 'cancel' | 'approve' | 'reject';
 
 export interface PermitDecisionData {
   mode: PermitDecisionMode;
+  /** Al aprobar, quien tiene {@code permit:pay} decide el goce en el mismo paso. */
+  canDecidePay?: boolean;
   permit: Permit;
 }
 
@@ -72,6 +74,15 @@ export interface PermitDecision {
         </mat-radio-group>
       } @else {
         <p class="nx-text-small" style="margin-bottom: var(--nx-space-4)">{{ 'permits.' + data.mode + 'Dialog.message' | transloco }}</p>
+        @if (data.mode === 'approve' && data.canDecidePay) {
+          <span class="nx-text-small-strong">{{ 'permits.pay' | transloco }}</span>
+          <mat-radio-group class="opciones" formControlName="payStatus" [attr.aria-label]="'permits.pay' | transloco"
+                           data-testid="approve-pay">
+            <mat-radio-button value="WITH_PAY">{{ 'permits.payStatus.WITH_PAY' | transloco }}</mat-radio-button>
+            <mat-radio-button value="WITHOUT_PAY">{{ 'permits.payStatus.WITHOUT_PAY' | transloco }}</mat-radio-button>
+            <mat-radio-button value="">{{ 'permits.payLater' | transloco }}</mat-radio-button>
+          </mat-radio-group>
+        }
       }
 
       <mat-form-field appearance="outline">

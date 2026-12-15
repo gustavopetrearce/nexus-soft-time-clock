@@ -1,5 +1,7 @@
 package com.condor.nexussoft.timeclock.hr.application;
 
+import com.condor.nexussoft.timeclock.hr.domain.event.HrRequestEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import com.condor.nexussoft.timeclock.hr.domain.DayCounter;
 import com.condor.nexussoft.timeclock.hr.domain.PagedResult;
 import com.condor.nexussoft.timeclock.hr.domain.PayStatus;
@@ -23,7 +25,6 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.UUID;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,6 +61,13 @@ public class PermitService implements PermitUseCase {
         this.policies = policies;
         this.scope = scope;
         this.events = events;
+    }
+
+
+    private Permit announce(Permit p, String action, UUID actor, String note) {
+        events.publishEvent(new HrRequestEvent(p.tenantId(), "PERMIT", action, p.id(), p.userId(), actor,
+                p.startDate(), p.endDate(), p.days(), p.type().name() + "/" + p.reason().name(), p.timeAt(), note));
+        return p;
     }
 
     @Override
@@ -151,12 +159,13 @@ public class PermitService implements PermitUseCase {
         }
         int days = countDays(c.tenantId(), c.type(), start, end);
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        return permits.save(new Permit(
+        Permit saved = permits.save(new Permit(
                 UUID.randomUUID(), c.tenantId(), c.userId(), c.type(), c.reason(), notes,
                 start, end, days, c.type() == PermitType.ABSENCE ? null : c.timeAt(),
                 PermitStatus.PENDING, null, null, null, null,
                 PayStatus.PENDING_REVIEW, null, null, null,
                 c.userId(), null, null, null, now));
+        return announce(saved, "REQUESTED", c.userId(), notes);
     }
 
     private static boolean isIncapacity(PermitType type, PermitReason reason) {
