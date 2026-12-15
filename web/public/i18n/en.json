@@ -1341,6 +1341,7 @@
     "rejection": "Rejected record",
     "live": "Live",
     "updated": "updated",
+    "filterSites": "Search work site",
     "search": {
       "label": "Search address or place",
       "placeholder": "Street, neighborhood, city…",
