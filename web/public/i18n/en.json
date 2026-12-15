@@ -853,6 +853,42 @@
       "all": "all breaks",
       "none": "no breaks",
       "only": "breaks: {{names}}"
+    },
+    "workday": {
+      "label": "Legal workday",
+      "none": "No legal cap (overtime against the shift)",
+      "DIURNA": "Day · 8 h",
+      "NOCTURNA": "Night · 7 h",
+      "MIXTA": "Mixed · 7.5 h",
+      "hint": "Mexican labor law (LFT art. 60-61). With a legal workday, time worked beyond its daily maximum counts as overtime even if the shift is longer."
+    },
+    "weekdays": {
+      "label": "Days it applies",
+      "hint": "With no days selected it applies every day (and the report expects Monday to Friday).",
+      "all": "Every day",
+      "short": {
+        "MONDAY": "Mon",
+        "TUESDAY": "Tue",
+        "WEDNESDAY": "Wed",
+        "THURSDAY": "Thu",
+        "FRIDAY": "Fri",
+        "SATURDAY": "Sat",
+        "SUNDAY": "Sun"
+      },
+      "long": {
+        "MONDAY": "Monday",
+        "TUESDAY": "Tuesday",
+        "WEDNESDAY": "Wednesday",
+        "THURSDAY": "Thursday",
+        "FRIDAY": "Friday",
+        "SATURDAY": "Saturday",
+        "SUNDAY": "Sunday"
+      }
+    },
+    "everyWeeks": {
+      "label": "Repeat every (weeks)",
+      "hint": "For rotating shifts: with 2 it applies every other week, from the start week. Assign the other shift starting the following week.",
+      "summary": "every {{n}} weeks"
     }
   },
   "settings": {

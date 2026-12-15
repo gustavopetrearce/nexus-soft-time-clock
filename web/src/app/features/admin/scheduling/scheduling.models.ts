@@ -22,6 +22,15 @@ export interface UpdateSchedule {
   status: ScheduleStatus;
 }
 
+/** Jornada legal (LFT art. 60-61, V48): con ella las extras se miden contra su máximo diario. */
+export type WorkdayType = 'DIURNA' | 'NOCTURNA' | 'MIXTA';
+
+export const WORKDAY_TYPES: WorkdayType[] = ['DIURNA', 'NOCTURNA', 'MIXTA'];
+
+/** Días ISO de la API (java.time.DayOfWeek), de lunes a domingo. */
+export const WEEKDAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
 export interface Shift {
   id: string;
   scheduleId: string;
@@ -37,6 +46,7 @@ export interface Shift {
   /** V38: el turno solo admite las categorías de `allowedBreakTypeIds` (ninguna = sin descansos). */
   breaksRestricted?: boolean;
   allowedBreakTypeIds?: string[];
+  workdayType?: WorkdayType | null;
 }
 
 export interface ShiftRequest {
@@ -51,6 +61,8 @@ export interface ShiftRequest {
   windowAfterMin?: number;
   breaksRestricted?: boolean;
   allowedBreakTypeIds?: string[];
+  /** Nulo = sin jornada legal: las extras van contra la duración del turno. */
+  workdayType?: WorkdayType | null;
 }
 
 export interface Assignment {
@@ -60,6 +72,9 @@ export interface Assignment {
   workSiteId?: string;
   validFrom: string;
   validTo?: string;
+  /** Vacío = todos los días. */
+  weekdays?: Weekday[];
+  everyWeeks?: number;
 }
 
 export interface AssignmentRequest {
@@ -68,4 +83,6 @@ export interface AssignmentRequest {
   workSiteId?: string;
   validFrom: string;
   validTo?: string;
+  weekdays?: Weekday[];
+  everyWeeks?: number;
 }

@@ -75,7 +75,7 @@ public class SchedulePolicyAdapter implements SchedulePolicyPort {
                     shift.startTime(), shift.endTime(), shift.crossesMidnight(), nowLocal)) {
                 // La vigencia se mide contra el día de la jornada, no contra el día del reloj: un
                 // turno nocturno fichado de madrugada pertenece al día en que arrancó.
-                if (!isEffectiveOn(a, occurrence.businessDate())) {
+                if (!a.appliesOn(occurrence.businessDate())) {
                     continue;
                 }
                 Candidate candidate = candidateFor(shift, occurrence, eventType, nowLocal);
@@ -131,12 +131,6 @@ public class SchedulePolicyAdapter implements SchedulePolicyPort {
             }
             return shiftId.compareTo(other.shiftId) < 0;
         }
-    }
-
-    private boolean isEffectiveOn(ShiftAssignment a, LocalDate date) {
-        boolean startedOk = !date.isBefore(a.validFrom());
-        boolean notEnded = a.validTo() == null || !date.isAfter(a.validTo());
-        return startedOk && notEnded;
     }
 
     /**

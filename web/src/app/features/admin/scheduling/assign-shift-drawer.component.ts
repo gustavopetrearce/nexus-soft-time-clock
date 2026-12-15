@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -19,7 +20,7 @@ import { NotificationService } from '../../../core/ui/notification.service';
 import { localizedProblem } from '../../../core/ui/problem-detail';
 import { ScrollDirective } from '../../../core/ui/scroll.directive';
 import { DirectoryOptionsService, EmployeeOption, WorkSiteOption, employeeLabel } from '../../../core/directory/directory-options.service';
-import { Assignment, Schedule, Shift } from './scheduling.models';
+import { Assignment, Schedule, Shift, WEEKDAYS, Weekday } from './scheduling.models';
 import { SchedulingService } from './scheduling.service';
 
 export interface AssignShiftData {
@@ -42,6 +43,7 @@ interface ShiftOption extends Shift {
   imports: [
     ReactiveFormsModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
@@ -111,6 +113,21 @@ interface ShiftOption extends Shift {
         </mat-form-field>
       </div>
 
+      <div class="nx-opciones">
+        <span class="nx-campo__label" id="dias-label">{{ 'scheduling.weekdays.label' | transloco }}</span>
+        <mat-button-toggle-group multiple formControlName="weekdays" aria-labelledby="dias-label" hideMultipleSelectionIndicator>
+          @for (d of weekdayOptions; track d) {
+            <mat-button-toggle [value]="d" [attr.aria-label]="'scheduling.weekdays.long.' + d | transloco">{{ 'scheduling.weekdays.short.' + d | transloco }}</mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+        <p class="nx-text-small nx-sec">{{ 'scheduling.weekdays.hint' | transloco }}</p>
+      </div>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'scheduling.everyWeeks.label' | transloco }}</mat-label>
+        <input matInput type="number" min="1" max="8" formControlName="everyWeeks" />
+        <mat-hint>{{ 'scheduling.everyWeeks.hint' | transloco }}</mat-hint>
+      </mat-form-field>
+
       <h3 class="nx-text-heading-4">{{ 'scheduling.assignments' | transloco }}</h3>
       @if (!form.controls.userId.value) {
         <app-empty-state icon="person" [message]="'scheduling.pickUser' | transloco" />
@@ -125,6 +142,7 @@ interface ShiftOption extends Shift {
                 <span class="nx-lista__secundario">
                   {{ siteLabel(a.workSiteId) }} ·
                   <span class="nx-text-numeric">{{ a.validFrom | appDate: 'dd/MM/yyyy' }} → {{ a.validTo ? (a.validTo | appDate: 'dd/MM/yyyy') : '—' }}</span>
+                  · {{ daysLabel(a) }}
                 </span>
               </div>
             </li>
@@ -167,7 +185,22 @@ export class AssignShiftDrawerComponent {
     workSiteId: [''],
     validFrom: ['', Validators.required],
     validTo: [''],
+    weekdays: [[] as Weekday[]],
+    everyWeeks: [1, [Validators.required, Validators.min(1), Validators.max(8)]],
   });
+
+  protected readonly weekdayOptions = WEEKDAYS;
+
+  /** "Lun, Mié · cada 2 semanas"; sin días, "Todos los días". */
+  protected daysLabel(a: Assignment): string {
+    const days = a.weekdays?.length
+      ? WEEKDAYS.filter((d) => a.weekdays!.includes(d))
+          .map((d) => this.transloco.translate('scheduling.weekdays.short.' + d))
+          .join(', ')
+      : this.transloco.translate('scheduling.weekdays.all');
+    const every = a.everyWeeks && a.everyWeeks > 1 ? ' · ' + this.transloco.translate('scheduling.everyWeeks.summary', { n: a.everyWeeks }) : '';
+    return days + every;
+  }
 
   private readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
   /** Fin vacío o igual o posterior al inicio (HIFI/08 R4). */
@@ -246,6 +279,8 @@ export class AssignShiftDrawerComponent {
         workSiteId: raw.workSiteId || undefined,
         validFrom: raw.validFrom,
         validTo: raw.validTo || undefined,
+        weekdays: raw.weekdays,
+        everyWeeks: raw.everyWeeks,
       })
       .subscribe({
         next: () => {

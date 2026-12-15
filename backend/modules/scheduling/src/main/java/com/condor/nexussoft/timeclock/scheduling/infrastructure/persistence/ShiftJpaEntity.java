@@ -51,6 +51,9 @@ public class ShiftJpaEntity {
     @Column(name = "breaks_restricted", nullable = false)
     private boolean breaksRestricted;
 
+    @Column(name = "workday_type")
+    private String workdayType;
+
     protected ShiftJpaEntity() {
     }
 
@@ -85,6 +88,8 @@ public class ShiftJpaEntity {
     public int getWindowAfterMin() { return windowAfterMin; }
     public boolean isBreaksRestricted() { return breaksRestricted; }
     public void setBreaksRestricted(boolean breaksRestricted) { this.breaksRestricted = breaksRestricted; }
+    public String getWorkdayType() { return workdayType; }
+    public void setWorkdayType(String workdayType) { this.workdayType = workdayType; }
 
     public void apply(String name, LocalTime startTime, LocalTime endTime, boolean crossesMidnight,
                       int breakMinutes, int lateToleranceMin, int earlyToleranceMin,
