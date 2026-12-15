@@ -65,7 +65,9 @@ export const ROTATION_OPTIONS = [15, 30, 60, 120] as const;
             <mat-hint>{{ 'qrRotation.everyHint' | transloco }}</mat-hint>
           </mat-form-field>
         }
-        <button mat-flat-button type="submit" [disabled]="busy() || !dirty()">{{ 'qrRotation.save' | transloco }}</button>
+        @if (!draft()) {
+          <button mat-flat-button type="submit" [disabled]="busy() || !dirty()">{{ 'qrRotation.save' | transloco }}</button>
+        }
       </form>
 
       @if (displayUrl(); as url) {
@@ -84,8 +86,11 @@ export const ROTATION_OPTIONS = [15, 30, 60, 120] as const;
   `,
 })
 export class QrRotationCardComponent implements OnInit {
-  readonly workSiteId = input.required<string>();
+  /** Centro ya creado; nulo en borrador. */
+  readonly workSiteId = input<string | null>(null);
   readonly siteLabel = input('');
+  /** Borrador (alta de centro): no guarda; el formulario del centro aplica la elección al crearlo. */
+  readonly draft = input(false);
 
   private readonly fb = inject(FormBuilder);
   private readonly geofence = inject(GeofenceService);
@@ -123,8 +128,16 @@ export class QrRotationCardComponent implements OnInit {
     this.form.valueChanges.subscribe(() => this.formValue.set(this.form.getRawValue()));
   }
 
+  /** Segundos de rotación elegidos en borrador; nulo = QR fijo. */
+  pendingRotationSeconds(): number | null {
+    const { mode, rotationSeconds } = this.form.getRawValue();
+    return mode === 'ROTATING' ? rotationSeconds : null;
+  }
+
   ngOnInit(): void {
-    this.geofence.qrPolicy(this.workSiteId()).subscribe({
+    const siteId = this.workSiteId();
+    if (this.draft() || !siteId) return;
+    this.geofence.qrPolicy(siteId).subscribe({
       next: (p) => this.apply(p),
       error: () => this.notify.error(this.transloco.translate('qrRotation.loadError')),
     });
@@ -133,7 +146,9 @@ export class QrRotationCardComponent implements OnInit {
   protected save(): void {
     const { mode, rotationSeconds } = this.form.getRawValue();
     this.busy.set(true);
-    this.geofence.updateQrPolicy(this.workSiteId(), mode === 'ROTATING' ? rotationSeconds : null).subscribe({
+    const siteId = this.workSiteId();
+    if (!siteId) return;
+    this.geofence.updateQrPolicy(siteId, mode === 'ROTATING' ? rotationSeconds : null).subscribe({
       next: (p) => {
         this.apply(p);
         this.busy.set(false);
@@ -161,7 +176,9 @@ export class QrRotationCardComponent implements OnInit {
       .subscribe((confirmed) => {
         if (!confirmed) return;
         this.busy.set(true);
-        this.geofence.regenerateDisplayKey(this.workSiteId()).subscribe({
+        const siteId = this.workSiteId();
+        if (!siteId) return;
+        this.geofence.regenerateDisplayKey(siteId).subscribe({
           next: (p) => {
             this.apply(p);
             this.busy.set(false);

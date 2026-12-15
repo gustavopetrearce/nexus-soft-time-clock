@@ -43,11 +43,27 @@ const INSTANCE = /^(0x)?[0-9a-fA-F\s:-]{12,30}$/;
       ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--nx-space-gap-related); }
       li { display: flex; align-items: center; justify-content: space-between; gap: var(--nx-space-gap-inline); }
       .nx-id { word-break: break-all; font-family: var(--nx-font-family-mono, monospace); }
+      .cab { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: var(--nx-space-gap-inline); cursor: pointer; border-radius: var(--nx-radius-sm); }
+      .cab:focus-visible { outline: 2px solid var(--nx-color-border-focus, var(--nx-color-action-primary)); outline-offset: 4px; }
+      .cab h2 { flex: 1; }
+      .cab mat-icon { transition: transform 150ms ease; }
+      .cab[aria-expanded='true'] mat-icon { transform: rotate(180deg); }
+      .cuerpo { display: flex; flex-direction: column; gap: var(--nx-space-gap-related); margin-top: var(--nx-space-3); }
     `,
   ],
   template: `
     <section class="nx-panel" [attr.aria-label]="'beacons.title' | transloco">
-      <h2 class="nx-text-heading-4">{{ 'beacons.title' | transloco }}</h2>
+      <button type="button" class="cab" [attr.aria-expanded]="open()" aria-controls="beacons-cuerpo"
+              (click)="open.set(!open())" data-testid="beacons-toggle">
+        <h2 class="nx-text-heading-4">{{ 'beacons.title' | transloco }}</h2>
+        @if (settings(); as s) {
+          <span class="nx-text-small nx-sec" data-testid="beacons-summary">{{ summary(s) }}</span>
+        }
+        <mat-icon aria-hidden="true">expand_more</mat-icon>
+      </button>
+
+      @if (open()) {
+      <div class="cuerpo" id="beacons-cuerpo">
       <p class="nx-text-small nx-sec">{{ 'beacons.text' | transloco }}</p>
 
       @if (settings(); as s) {
@@ -96,12 +112,17 @@ const INSTANCE = /^(0x)?[0-9a-fA-F\s:-]{12,30}$/;
           </button>
         </form>
       }
+      </div>
+      }
     </section>
   `,
 })
 export class BeaconsCardComponent implements OnInit {
-  readonly workSiteId = input.required<string>();
+  /** Centro ya creado; nulo en borrador. */
+  readonly workSiteId = input<string | null>(null);
   readonly siteLabel = input('');
+  /** Borrador (alta de centro): los beacons quedan en memoria y el formulario los da de alta al crear. */
+  readonly draft = input(false);
 
   private readonly fb = inject(FormBuilder);
   private readonly geofence = inject(GeofenceService);
@@ -110,6 +131,8 @@ export class BeaconsCardComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
 
   protected readonly busy = signal(false);
+  /** Cerrada por defecto: es opcional y ocupa mucho espacio; el encabezado muestra el resumen. */
+  protected readonly open = signal(false);
   protected readonly settings = signal<BeaconSettings | null>(null);
 
   protected readonly form = this.fb.nonNullable.group({
@@ -118,13 +141,35 @@ export class BeaconsCardComponent implements OnInit {
     label: this.fb.nonNullable.control(''),
   });
 
+  /** «Exigido · 2 beacons» / «No exigido · sin beacons». */
+  protected summary(s: BeaconSettings): string {
+    const t = (k: string, p?: Record<string, unknown>) => this.transloco.translate(k, p);
+    const count = s.beacons.length === 0 ? t('beacons.summaryNone')
+      : s.beacons.length === 1 ? t('beacons.summaryOne') : t('beacons.summaryMany', { count: s.beacons.length });
+    return t(s.required ? 'beacons.summaryRequired' : 'beacons.summaryOptional') + ' · ' + count;
+  }
+
   ngOnInit(): void {
     this.reload();
   }
 
+  /** Beacons capturados en borrador. */
+  pendingBeacons(): { namespaceId: string; instanceId: string; label?: string }[] {
+    return (this.settings()?.beacons ?? []).map((b) => ({ namespaceId: b.namespaceId, instanceId: b.instanceId, label: b.label || undefined }));
+  }
+
+  pendingRequired(): boolean {
+    return !!this.settings()?.required;
+  }
+
   protected toggleRequired(event: MatSlideToggleChange): void {
+    const siteId = this.workSiteId();
+    if (this.draft() || !siteId) {
+      this.settings.update((s) => (s ? { ...s, required: event.checked } : s));
+      return;
+    }
     this.busy.set(true);
-    this.geofence.setBeaconsRequired(this.workSiteId(), event.checked).subscribe({
+    this.geofence.setBeaconsRequired(siteId, event.checked).subscribe({
       next: (s) => {
         this.settings.set(s);
         this.busy.set(false);
@@ -141,8 +186,15 @@ export class BeaconsCardComponent implements OnInit {
   protected add(): void {
     if (this.form.invalid) return;
     const { namespaceId, instanceId, label } = this.form.getRawValue();
+    const siteId = this.workSiteId();
+    if (this.draft() || !siteId) {
+      const beacon: SiteBeacon = { id: crypto.randomUUID(), namespaceId, instanceId, label: label || null };
+      this.settings.update((s) => (s ? { ...s, beacons: [...s.beacons, beacon] } : s));
+      this.form.reset();
+      return;
+    }
     this.busy.set(true);
-    this.geofence.addBeacon(this.workSiteId(), { namespaceId, instanceId, label: label || undefined }).subscribe({
+    this.geofence.addBeacon(siteId, { namespaceId, instanceId, label: label || undefined }).subscribe({
       next: () => {
         this.form.reset();
         this.notify.success(this.transloco.translate('beacons.added'));
@@ -156,6 +208,15 @@ export class BeaconsCardComponent implements OnInit {
   }
 
   protected remove(beacon: SiteBeacon): void {
+    const siteId = this.workSiteId();
+    if (this.draft() || !siteId) {
+      this.settings.update((s) => {
+        if (!s) return s;
+        const beacons = s.beacons.filter((b) => b.id !== beacon.id);
+        return { ...s, beacons, required: beacons.length ? s.required : false };
+      });
+      return;
+    }
     this.dialog
       .open(ConfirmDialogComponent, {
         data: {
@@ -169,7 +230,7 @@ export class BeaconsCardComponent implements OnInit {
       .subscribe((confirmed) => {
         if (!confirmed) return;
         this.busy.set(true);
-        this.geofence.removeBeacon(this.workSiteId(), beacon.id).subscribe({
+        this.geofence.removeBeacon(siteId, beacon.id).subscribe({
           next: () => {
             this.notify.success(this.transloco.translate('beacons.removed'));
             this.reload();
@@ -183,7 +244,13 @@ export class BeaconsCardComponent implements OnInit {
   }
 
   private reload(): void {
-    this.geofence.beacons(this.workSiteId()).subscribe({
+    const siteId = this.workSiteId();
+    if (this.draft() || !siteId) {
+      this.settings.set({ workSiteId: '', required: false, beacons: [] });
+      this.busy.set(false);
+      return;
+    }
+    this.geofence.beacons(siteId).subscribe({
       next: (s) => {
         this.settings.set(s);
         this.busy.set(false);

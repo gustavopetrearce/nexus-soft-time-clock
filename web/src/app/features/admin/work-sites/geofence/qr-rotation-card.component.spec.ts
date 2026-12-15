@@ -56,4 +56,25 @@ describe('QrRotationCardComponent · QR rotativo por centro', () => {
     expect(service.updateQrPolicy).toHaveBeenCalledWith('s1', null);
     expect(el.querySelector('[data-testid="display-url"]')).toBeNull();
   });
+
+  it('en borrador (alta de centro) no consulta ni guarda: entrega lo elegido', () => {
+    const service = jasmine.createSpyObj<GeofenceService>('GeofenceService', ['qrPolicy', 'updateQrPolicy']);
+    TestBed.configureTestingModule({
+      imports: [translocoTesting()],
+      providers: [{ provide: GeofenceService, useValue: service }, provideNoopAnimations()],
+    });
+    const fixture = TestBed.createComponent(QrRotationCardComponent);
+    fixture.componentRef.setInput('draft', true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(service.qrPolicy).not.toHaveBeenCalled();
+    expect(el.querySelector('button[type="submit"]')).toBeNull();
+    expect(fixture.componentInstance.pendingRotationSeconds()).toBeNull();
+
+    el.querySelectorAll<HTMLButtonElement>('mat-button-toggle button')[1].click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.pendingRotationSeconds()).toBe(30);
+    expect(service.updateQrPolicy).not.toHaveBeenCalled();
+  });
 });

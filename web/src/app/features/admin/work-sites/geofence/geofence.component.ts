@@ -371,24 +371,52 @@ export class GeofenceComponent implements AfterViewInit, OnDestroy {
     this.dialog.open(this.qrGrande, { ariaLabel: this.siteLabel() });
   }
 
-  /** Imprime solo el QR, con el nombre del centro, en una ventana aparte. */
+  /**
+   * Imprime solo el QR, con el nombre del centro. Usa un iframe oculto en la misma página y no una
+   * ventana nueva: los bloqueadores de ventanas emergentes cerraban la ventana y el botón «no hacía
+   * nada». El iframe se quita al terminar.
+   */
   protected print(): void {
     const img = this.qrImage();
-    const win = img ? window.open('', '_blank', 'noopener=no') : null;
-    if (!win || !img) return;
-    const doc = win.document;
+    if (!img) return;
+    const frame = document.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    document.body.appendChild(frame);
+    const win = frame.contentWindow;
+    const doc = frame.contentDocument;
+    if (!win || !doc) {
+      frame.remove();
+      this.notify.error(this.transloco.translate('geofence.printError'));
+      return;
+    }
+    doc.open();
+    doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title></title></head>'
+      + '<body style="margin:0;padding:24px;font-family:sans-serif;text-align:center"></body></html>');
+    doc.close();
     doc.title = this.siteLabel();
     const heading = doc.createElement('h1');
     heading.textContent = this.siteLabel();
     const image = doc.createElement('img');
-    image.src = img;
     image.style.width = '60%';
-    doc.body.style.fontFamily = 'sans-serif';
-    doc.body.style.textAlign = 'center';
+    image.alt = this.siteLabel();
     doc.body.append(heading, image);
-    image.onload = () => {
+    let printed = false;
+    const go = () => {
+      if (printed) return;
+      printed = true;
+      win.focus();
       win.print();
-      win.close();
+      // El diálogo de impresión es modal en casi todos los navegadores; se quita el iframe después.
+      setTimeout(() => frame.remove(), 1000);
     };
+    image.onload = go;
+    image.onerror = () => {
+      frame.remove();
+      this.notify.error(this.transloco.translate('geofence.printError'));
+    };
+    image.src = img;
+    if (image.complete && image.naturalWidth > 0) go();
   }
+
 }
