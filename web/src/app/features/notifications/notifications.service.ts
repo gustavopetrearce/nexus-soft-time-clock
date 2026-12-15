@@ -17,15 +17,15 @@ export class NotificationsService {
     return this.http.get<PageResponse<AppNotification>>(`${this.base}/me`, { params });
   }
 
-  unreadCount(): Observable<{ unread: number }> {
-    return this.http.get<{ unread: number }>(`${this.base}/me/unread-count`);
+  unreadCount(): Observable<{ count: number }> {
+    return this.http.get<{ count: number }>(`${this.base}/me/unread-count`);
   }
 
   markRead(id: string): Observable<void> {
     return this.http.post<void>(`${this.base}/${id}/read`, {});
   }
 
-  markAllRead(): Observable<{ updated: number }> {
-    return this.http.post<{ updated: number }>(`${this.base}/me/read-all`, {});
+  markAllRead(): Observable<void> {
+    return this.http.post<void>(`${this.base}/me/read`, {});
   }
 }

@@ -30,13 +30,24 @@ public class RecipientDirectoryAdapter implements RecipientDirectoryPort {
                 JOIN role_permissions rp ON rp.role_id = ur.role_id
                 JOIN permissions p ON p.id = rp.permission_id AND p.code = ?
                 WHERE u.tenant_id = ? AND u.status = 'ACTIVE'
-                  AND u.id IS DISTINCT FROM ?
+                  AND u.id IS DISTINCT FROM CAST(? AS uuid)
                   AND (CAST(? AS uuid) IS NULL
                        OR NOT EXISTS (SELECT 1 FROM user_work_site_scope s WHERE s.user_id = u.id)
                        OR EXISTS (SELECT 1 FROM user_work_site_scope s
                                   WHERE s.user_id = u.id AND s.work_site_id = CAST(? AS uuid)))
+                  -- Departamentos (V46): si el colaborador tiene departamento, solo su supervisor
+                  -- (o quien administra departamentos) lo atiende.
+                  AND (CAST(? AS uuid) IS NULL
+                       OR NOT EXISTS (SELECT 1 FROM department_members dm WHERE dm.user_id = CAST(? AS uuid))
+                       OR EXISTS (SELECT 1 FROM department_members dm JOIN departments d ON d.id = dm.department_id
+                                  WHERE dm.user_id = CAST(? AS uuid) AND d.supervisor_user_id = u.id)
+                       OR EXISTS (SELECT 1 FROM user_roles ur2
+                                  JOIN role_permissions rp2 ON rp2.role_id = ur2.role_id
+                                  JOIN permissions p2 ON p2.id = rp2.permission_id AND p2.code = 'department:manage'
+                                  WHERE ur2.user_id = u.id))
                 LIMIT ?
-                """, UUID.class, permission, tenantId, excludeUserId, workSiteId, workSiteId, MAX_RECIPIENTS);
+                """, UUID.class, permission, tenantId, excludeUserId, workSiteId, workSiteId,
+                excludeUserId, excludeUserId, excludeUserId, MAX_RECIPIENTS);
     }
 
     @Override

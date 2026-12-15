@@ -58,7 +58,7 @@ class PermitServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PermitService(permits, policies, DepartmentScopePort.unrestricted());
+        service = new PermitService(permits, policies, DepartmentScopePort.unrestricted(), e -> { });
         when(permits.isCollaborator(tenant, employee)).thenReturn(true);
         when(policies.findByTenant(tenant)).thenReturn(Optional.empty());   // defaults: solo hábiles
         when(permits.save(any())).thenAnswer(inv -> inv.getArgument(0));

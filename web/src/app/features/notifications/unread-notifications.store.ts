@@ -10,7 +10,7 @@ export class UnreadNotificationsStore {
   readonly count = signal<number | null>(null);
 
   refresh(): void {
-    this.service.unreadCount().subscribe({ next: (r) => this.count.set(r.unread), error: () => void 0 });
+    this.service.unreadCount().subscribe({ next: (r) => this.count.set(r.count), error: () => void 0 });
   }
 
   set(n: number): void {

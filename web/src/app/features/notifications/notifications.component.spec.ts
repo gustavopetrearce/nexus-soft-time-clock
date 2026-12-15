@@ -25,7 +25,7 @@ describe('NotificationsComponent · avisos del usuario', () => {
       ['mine', 'markRead', 'markAllRead', 'unreadCount']);
     service.mine.and.returnValue(of({ content: items, totalElements: items.length, page: 0, size: 20, totalPages: 1 }));
     service.markRead.and.returnValue(of(undefined as void));
-    service.markAllRead.and.returnValue(of({ updated: 1 }));
+    service.markAllRead.and.returnValue(of(undefined as void));
     const store = jasmine.createSpyObj<UnreadNotificationsStore>('UnreadNotificationsStore', ['refresh', 'set', 'clear']);
     TestBed.configureTestingModule({
       imports: [translocoTesting()],

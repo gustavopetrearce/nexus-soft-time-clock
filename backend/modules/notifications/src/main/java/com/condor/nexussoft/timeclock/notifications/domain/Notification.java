@@ -1,5 +1,7 @@
 package com.condor.nexussoft.timeclock.notifications.domain;
 
+import com.condor.nexussoft.timeclock.shared.domain.UserNotice;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -50,6 +52,12 @@ public class Notification {
     public static Notification forRejectedAttendance(UUID tenantId, UUID userId, String reason) {
         return create(tenantId, userId, Channel.PUSH, "ATTENDANCE_REJECTED", "Registro rechazado",
                 "Tu registro de asistencia fue rechazado: " + reason, null, null);
+    }
+
+    /** Aviso de algo suyo que se decidió (UserNotice): queda en la bandeja y se da por entregado. */
+    public static Notification inApp(UserNotice notice) {
+        return new Notification(UUID.randomUUID(), notice.tenantId(), notice.userId(), Channel.INAPP, notice.type(),
+                notice.title(), notice.body(), null, null, Instant.now(), Status.SENT);
     }
 
     public void markSent() {

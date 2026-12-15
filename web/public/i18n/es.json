@@ -1237,6 +1237,33 @@
         "title": "Registro rechazado",
         "body": "Tu registro de asistencia fue rechazado: {{reason}}"
       },
+      "VACATION_APPROVED": {
+        "title": "Vacaciones aprobadas"
+      },
+      "VACATION_REJECTED": {
+        "title": "Vacaciones rechazadas"
+      },
+      "VACATION_CANCELLATION_ACCEPTED": {
+        "title": "Cancelación de vacaciones aceptada"
+      },
+      "VACATION_CANCELLATION_DENIED": {
+        "title": "Cancelación de vacaciones rechazada"
+      },
+      "PERMIT_APPROVED": {
+        "title": "Permiso aprobado"
+      },
+      "PERMIT_REJECTED": {
+        "title": "Permiso rechazado"
+      },
+      "INCAPACITY_REGISTERED": {
+        "title": "Incapacidad registrada"
+      },
+      "LATE_APPROVED": {
+        "title": "Retardo aprobado"
+      },
+      "LATE_REJECTED": {
+        "title": "Retardo rechazado"
+      },
       "PERMIT_REQUESTED": {
         "title": "Nueva solicitud de permiso"
       },

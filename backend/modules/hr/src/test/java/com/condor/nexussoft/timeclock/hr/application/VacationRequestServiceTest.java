@@ -55,7 +55,7 @@ class VacationRequestServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).plusHours(12).toInstant(), ZoneId.of("UTC"));
-        service = new VacationRequestService(requests, policies, DepartmentScopePort.unrestricted(), clock);
+        service = new VacationRequestService(requests, policies, DepartmentScopePort.unrestricted(), e -> { }, clock);
         when(requests.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 

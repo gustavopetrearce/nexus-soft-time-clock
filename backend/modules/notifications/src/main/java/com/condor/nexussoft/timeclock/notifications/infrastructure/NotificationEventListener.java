@@ -4,6 +4,7 @@ import com.condor.nexussoft.timeclock.attendance.domain.event.AttendanceRejected
 import com.condor.nexussoft.timeclock.hr.domain.event.HrRequestEvent;
 import com.condor.nexussoft.timeclock.notifications.domain.port.in.NotificationUseCase;
 import com.condor.nexussoft.timeclock.reporting.application.OvertimeDecided;
+import com.condor.nexussoft.timeclock.shared.domain.UserNotice;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
@@ -24,6 +25,12 @@ public class NotificationEventListener {
 
     public NotificationEventListener(NotificationUseCase notifications) {
         this.notifications = notifications;
+    }
+
+    /** En la misma transacción que la decisión: si esta se revierte, el aviso tampoco queda. */
+    @EventListener
+    public void onUserNotice(UserNotice notice) {
+        notifications.record(notice);
     }
 
     /** Llega por el outbox (ADR-005), ya confirmado el registro. */

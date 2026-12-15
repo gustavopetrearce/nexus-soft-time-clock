@@ -80,7 +80,7 @@ class NotificationsIT extends PostgisIntegrationTest {
         permits.resolve(new PermitUseCase.ResolveCommand(tenant, permit.id(), admin, true, "Adelante"));
         assertThat(inbox(ada)).singleElement().satisfies(n -> {
             assertThat(n.type()).isEqualTo("PERMIT_APPROVED");
-            assertThat(n.body()).contains("fue aprobada", "Nota: Adelante");
+            assertThat(n.body()).contains("fue aprobado", "Nota: Adelante");
         });
     }
 

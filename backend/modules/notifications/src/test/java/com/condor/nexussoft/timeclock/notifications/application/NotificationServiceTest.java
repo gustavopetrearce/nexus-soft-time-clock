@@ -6,6 +6,7 @@ import com.condor.nexussoft.timeclock.notifications.domain.port.out.Notification
 import com.condor.nexussoft.timeclock.notifications.domain.port.out.PushSenderPort;
 import com.condor.nexussoft.timeclock.notifications.domain.port.out.RecipientDirectoryPort;
 import com.condor.nexussoft.timeclock.reporting.application.OvertimeDecided;
+import com.condor.nexussoft.timeclock.shared.domain.UserNotice;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -102,17 +103,19 @@ class NotificationServiceTest {
     }
 
     @Test
-    void vacacionesResueltas_avisanAlColaborador_peroNoSiLasResolvioElMismo() {
+    void decisionesDelColaborador_lleganPorUserNotice_ySinDuplicado() {
+        // La resolución de hr ya no genera aviso aquí: lo da el UserNotice de la misma decisión.
         service.onHrRequest(new HrRequestEvent(tenant, "VACATION", "APPROVED", UUID.randomUUID(), ada, grace,
                 LUNES, LUNES.plusDays(4), 5, null, null, "Disfrútalas"));
+        verify(notifications, never()).save(any());
+
+        service.record(new UserNotice(tenant, ada, "VACATION_APPROVED", "Vacaciones aprobadas",
+                "Tus vacaciones del 24/08/2026 al 28/08/2026 fueron aprobadas. Nota: Disfrútalas"));
         Notification n = saved(1).get(0);
         assertThat(n.userId()).isEqualTo(ada);
-        assertThat(n.title()).isEqualTo("Tu solicitud de vacaciones fue aprobada");
-        assertThat(n.body()).contains("24/08/2026 al 28/08/2026 (5 días)", "Nota: Disfrútalas");
-
-        service.onHrRequest(new HrRequestEvent(tenant, "VACATION", "APPROVED", UUID.randomUUID(), ada, ada,
-                LUNES, LUNES, 1, null, null, null));
-        saved(1);
+        assertThat(n.channel()).isEqualTo(Notification.Channel.INAPP);
+        assertThat(n.status()).isEqualTo(Notification.Status.SENT);
+        assertThat(n.createdAt()).isNotNull();
     }
 
     @Test

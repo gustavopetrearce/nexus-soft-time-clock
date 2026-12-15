@@ -8,6 +8,7 @@ import com.condor.nexussoft.timeclock.notifications.domain.port.out.PushSenderPo
 import com.condor.nexussoft.timeclock.notifications.domain.port.out.RecipientDirectoryPort;
 import com.condor.nexussoft.timeclock.reporting.application.OvertimeDecided;
 import com.condor.nexussoft.timeclock.shared.domain.Paged;
+import com.condor.nexussoft.timeclock.shared.domain.UserNotice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,8 +25,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Avisos del sistema (RF-27). Al colaborador: registro rechazado, permiso o vacaciones resueltos y
- * tiempo extra decidido. A quien aprueba o supervisa: solicitudes nuevas de permisos y vacaciones,
+ * Avisos del sistema (RF-27). Al colaborador: registro rechazado, tiempo extra decidido y, por
+ * {@link UserNotice}, permisos, vacaciones, incapacidades y retardos decididos. A quien aprueba o supervisa: solicitudes nuevas de permisos y vacaciones,
  * y registros con señales de fraude de su gente. Cada aviso queda en la bandeja del usuario
  * (portal) y se intenta por push.
  */
@@ -71,6 +72,14 @@ public class NotificationService implements NotificationUseCase {
         for (UUID to : directory.holdersOf(tenantId, permission, workSiteId, exclude)) {
             deliver(Notification.create(tenantId, to, Notification.Channel.INAPP, type, title, body, link, null));
         }
+    }
+
+    // --- decisiones sobre algo del colaborador (UserNotice) ----------------------------------
+
+    @Override
+    @Transactional
+    public void record(UserNotice notice) {
+        notifications.save(Notification.inApp(notice));
     }
 
     // --- registros rechazados ---------------------------------------------------------------
@@ -137,21 +146,7 @@ public class NotificationService implements NotificationUseCase {
                     name(e.tenantId(), e.userId()) + " pide cancelar sus vacaciones · " + period
                             + (blank(e.note()) ? "." : ". Motivo: " + e.note()),
                     "/vacations");
-            case "APPROVED", "REJECTED", "CANCELLATION_ACCEPTED", "CANCELLATION_REJECTED" -> {
-                if (e.userId().equals(e.actorId())) return;
-                String verb = switch (e.action()) {
-                    case "APPROVED" -> "fue aprobada";
-                    case "REJECTED" -> "fue rechazada";
-                    case "CANCELLATION_ACCEPTED" -> "quedó cancelada, como pediste";
-                    default -> "no se canceló";
-                };
-                String subject = permit ? "Tu solicitud de " + lower(what) : "Tu solicitud de vacaciones";
-                toUser(e.tenantId(), e.userId(), (permit ? "PERMIT_" : "VACATION_") + e.action(),
-                        subject + " " + verb.split(",")[0],
-                        subject + " (" + period + ") " + verb + "."
-                                + (blank(e.note()) ? "" : " Nota: " + e.note()),
-                        null);
-            }
+            // Aprobado/rechazado/cancelado: el aviso al colaborador lo da UserNotice (record) desde hr.
             default -> { }
         }
     }

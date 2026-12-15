@@ -1237,6 +1237,33 @@
         "title": "Attendance rejected",
         "body": "Your attendance record was rejected: {{reason}}"
       },
+      "VACATION_APPROVED": {
+        "title": "Vacation approved"
+      },
+      "VACATION_REJECTED": {
+        "title": "Vacation rejected"
+      },
+      "VACATION_CANCELLATION_ACCEPTED": {
+        "title": "Vacation cancellation accepted"
+      },
+      "VACATION_CANCELLATION_DENIED": {
+        "title": "Vacation cancellation denied"
+      },
+      "PERMIT_APPROVED": {
+        "title": "Permit approved"
+      },
+      "PERMIT_REJECTED": {
+        "title": "Permit rejected"
+      },
+      "INCAPACITY_REGISTERED": {
+        "title": "Medical leave registered"
+      },
+      "LATE_APPROVED": {
+        "title": "Late arrival approved"
+      },
+      "LATE_REJECTED": {
+        "title": "Late arrival rejected"
+      },
       "PERMIT_REQUESTED": {
         "title": "New leave request"
       },

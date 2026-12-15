@@ -16,6 +16,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.is;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -247,6 +249,23 @@ class PermitIT extends PostgisIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"resolution\":\"REJECTED\",\"note\":\"cierre de mes\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("REJECTED"));
+
+        // Cada decisión llega a la bandeja del colaborador, la más reciente primero; al abrirla se leen.
+        String inbox = "/api/v1/notifications/me";
+        mvc.perform(get(inbox + "/unread-count").header(HttpHeaders.AUTHORIZATION, "Bearer " + emp))
+                .andExpect(jsonPath("$.count").value(2));
+        mvc.perform(get(inbox).header(HttpHeaders.AUTHORIZATION, "Bearer " + emp))
+                .andExpect(jsonPath("$.content[0].type").value("PERMIT_REJECTED"))
+                .andExpect(jsonPath("$.content[0].body").value("Tu permiso del 25/11/2026 fue rechazado. Nota: cierre de mes"))
+                .andExpect(jsonPath("$.content[1].type").value("PERMIT_APPROVED"));
+        mvc.perform(post(inbox + "/read").header(HttpHeaders.AUTHORIZATION, "Bearer " + emp))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(inbox + "/unread-count").header(HttpHeaders.AUTHORIZATION, "Bearer " + emp))
+                .andExpect(jsonPath("$.count").value(0));
+        // Al supervisor solo le llegan las solicitudes nuevas para revisar, no las decisiones del colaborador.
+        mvc.perform(get(inbox).header(HttpHeaders.AUTHORIZATION, "Bearer " + sup))
+                .andExpect(jsonPath("$.content[*].type", everyItem(is("PERMIT_REQUESTED"))));
+
         mvc.perform(post(me).header(HttpHeaders.AUTHORIZATION, "Bearer " + emp)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("type", "ABSENCE", "reason", "PERSONAL",

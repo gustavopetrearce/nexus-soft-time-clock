@@ -5,6 +5,7 @@ import com.condor.nexussoft.timeclock.notifications.domain.port.in.NotificationU
 import com.condor.nexussoft.timeclock.platform.tenant.TenantContext;
 import com.condor.nexussoft.timeclock.platform.web.PageResponse;
 import com.condor.nexussoft.timeclock.shared.domain.Paged;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -13,10 +14,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
-import java.util.Map;
 import java.util.UUID;
 
 /** Notificaciones del usuario autenticado (RF-27). */
@@ -52,10 +53,14 @@ public class NotificationController {
                 result.page(), result.size(), result.total());
     }
 
+    public record UnreadCount(long count) {
+    }
+
+    /** Para la cifra de la campana (web y móvil). */
     @GetMapping("/me/unread-count")
     @PreAuthorize("isAuthenticated()")
-    public Map<String, Long> unreadCount() {
-        return Map.of("unread", notifications.unreadCount(TenantContext.require(), me()));
+    public UnreadCount unreadCount() {
+        return new UnreadCount(notifications.unreadCount(TenantContext.require(), me()));
     }
 
     @PostMapping("/{id}/read")
@@ -66,9 +71,11 @@ public class NotificationController {
                 : ResponseEntity.notFound().build();
     }
 
-    @PostMapping("/me/read-all")
+    /** Marca como leídas todas las del usuario (al abrir la bandeja en el móvil, o «Marcar todas»). */
+    @PostMapping("/me/read")
     @PreAuthorize("isAuthenticated()")
-    public Map<String, Integer> markAllRead() {
-        return Map.of("updated", notifications.markAllRead(TenantContext.require(), me()));
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markAllRead() {
+        notifications.markAllRead(TenantContext.require(), me());
     }
 }

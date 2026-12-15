@@ -7,6 +7,7 @@ import com.condor.nexussoft.timeclock.incidents.domain.port.out.IncidentScopePor
 import com.condor.nexussoft.timeclock.shared.domain.AuthorizationException;
 import com.condor.nexussoft.timeclock.shared.domain.DomainException;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -33,13 +34,14 @@ class IncidentServiceTest {
     @Mock IncidentRepositoryPort incidents;
     @Mock IncidentScopePort scope;
     @Mock LateArrivalDecisionUseCase lateArrivals;
+    @Mock ApplicationEventPublisher events;
 
     final UUID tenantId = UUID.randomUUID();
     final Clock clock = Clock.fixed(Instant.parse("2026-07-21T12:00:00Z"), ZoneOffset.UTC);
 
     @Test
     void resolve_aprobandoUnaIncidenciaAbierta_fijaEstadoYResolutor() {
-        IncidentService service = new IncidentService(incidents, scope, lateArrivals, clock);
+        IncidentService service = new IncidentService(incidents, scope, lateArrivals, events, clock);
         UUID incidentId = UUID.randomUUID();
         UUID resolver = UUID.randomUUID();
         Incident open = new Incident(incidentId, tenantId, UUID.randomUUID(), Incident.Type.REGISTRO_RECHAZADO,
@@ -63,7 +65,7 @@ class IncidentServiceTest {
 
     @Test
     void resolve_retardoRechazado_rechazaLaEntradaPendiente() {
-        IncidentService service = new IncidentService(incidents, scope, lateArrivals, clock);
+        IncidentService service = new IncidentService(incidents, scope, lateArrivals, events, clock);
         UUID incidentId = UUID.randomUUID();
         UUID attendanceId = UUID.randomUUID();
         UUID supervisor = UUID.randomUUID();
@@ -79,7 +81,7 @@ class IncidentServiceTest {
 
     @Test
     void resolve_retardoPendienteComoResuelto_exigeDecidir() {
-        IncidentService service = new IncidentService(incidents, scope, lateArrivals, clock);
+        IncidentService service = new IncidentService(incidents, scope, lateArrivals, events, clock);
         UUID incidentId = UUID.randomUUID();
         UUID attendanceId = UUID.randomUUID();
         UUID supervisor = UUID.randomUUID();
@@ -95,7 +97,7 @@ class IncidentServiceTest {
 
     @Test
     void resolve_fueraDeSuDepartamento_esProhibido() {
-        IncidentService service = new IncidentService(incidents, scope, lateArrivals, clock);
+        IncidentService service = new IncidentService(incidents, scope, lateArrivals, events, clock);
         UUID incidentId = UUID.randomUUID();
         UUID otherSupervisor = UUID.randomUUID();
         Incident late = openLate(incidentId, UUID.randomUUID());
@@ -108,7 +110,7 @@ class IncidentServiceTest {
 
     @Test
     void openForRejectedAttendance_creaIncidenciaAbiertaDeTipoRechazo() {
-        IncidentService service = new IncidentService(incidents, scope, lateArrivals, clock);
+        IncidentService service = new IncidentService(incidents, scope, lateArrivals, events, clock);
         when(incidents.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         Incident result = service.openForRejectedAttendance(tenantId, UUID.randomUUID(),
@@ -121,7 +123,7 @@ class IncidentServiceTest {
 
     @Test
     void openForLateArrival_creaIncidenciaAbiertaDeTipoRetardo() {
-        IncidentService service = new IncidentService(incidents, scope, lateArrivals, clock);
+        IncidentService service = new IncidentService(incidents, scope, lateArrivals, events, clock);
         when(incidents.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         Incident result = service.openForLateArrival(tenantId, UUID.randomUUID(), UUID.randomUUID(), 12);
@@ -133,7 +135,7 @@ class IncidentServiceTest {
 
     @Test
     void closeForCancelledAttendance_resuelveLasAbiertasLigadasConLaCausa() {
-        IncidentService service = new IncidentService(incidents, scope, lateArrivals, clock);
+        IncidentService service = new IncidentService(incidents, scope, lateArrivals, events, clock);
         UUID attendanceId = UUID.randomUUID();
         UUID supervisor = UUID.randomUUID();
         Incident retardo = new Incident(UUID.randomUUID(), tenantId, UUID.randomUUID(), Incident.Type.RETARDO,
