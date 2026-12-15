@@ -1,8 +1,13 @@
 package com.condor.nexussoft.timeclock.notifications.domain;
 
+import java.time.Instant;
 import java.util.UUID;
 
-/** Notificación a un usuario. Canal PUSH/EMAIL/INAPP; ciclo PENDING→SENT/FAILED/READ. */
+/**
+ * Notificación a un usuario. Canal PUSH/EMAIL/INAPP; ciclo PENDING→SENT/FAILED y READ cuando el
+ * usuario la abre. {@code link} es la ruta del portal donde se atiende (p. ej. {@code /permits});
+ * {@code ref} agrupa avisos repetidos (p. ej. el colaborador de un registro sospechoso).
+ */
 public class Notification {
 
     public enum Channel { PUSH, EMAIL, INAPP }
@@ -16,10 +21,13 @@ public class Notification {
     private final String type;
     private final String title;
     private final String body;
+    private final String link;
+    private final String ref;
+    private final Instant createdAt;
     private Status status;
 
-    public Notification(UUID id, UUID tenantId, UUID userId, Channel channel, String type,
-                        String title, String body, Status status) {
+    public Notification(UUID id, UUID tenantId, UUID userId, Channel channel, String type, String title,
+                        String body, String link, String ref, Instant createdAt, Status status) {
         this.id = id;
         this.tenantId = tenantId;
         this.userId = userId;
@@ -27,12 +35,21 @@ public class Notification {
         this.type = type;
         this.title = title;
         this.body = body;
+        this.link = link;
+        this.ref = ref;
+        this.createdAt = createdAt;
         this.status = status;
     }
 
+    public static Notification create(UUID tenantId, UUID userId, Channel channel, String type, String title,
+                                      String body, String link, String ref) {
+        return new Notification(UUID.randomUUID(), tenantId, userId, channel, type, title, body, link, ref,
+                Instant.now(), Status.PENDING);
+    }
+
     public static Notification forRejectedAttendance(UUID tenantId, UUID userId, String reason) {
-        return new Notification(UUID.randomUUID(), tenantId, userId, Channel.PUSH, "ATTENDANCE_REJECTED",
-                "Registro rechazado", "Tu registro de asistencia fue rechazado: " + reason, Status.PENDING);
+        return create(tenantId, userId, Channel.PUSH, "ATTENDANCE_REJECTED", "Registro rechazado",
+                "Tu registro de asistencia fue rechazado: " + reason, null, null);
     }
 
     public void markSent() {
@@ -43,6 +60,10 @@ public class Notification {
         this.status = Status.FAILED;
     }
 
+    public boolean read() {
+        return status == Status.READ;
+    }
+
     public UUID id() { return id; }
     public UUID tenantId() { return tenantId; }
     public UUID userId() { return userId; }
@@ -50,5 +71,8 @@ public class Notification {
     public String type() { return type; }
     public String title() { return title; }
     public String body() { return body; }
+    public String link() { return link; }
+    public String ref() { return ref; }
+    public Instant createdAt() { return createdAt; }
     public Status status() { return status; }
 }

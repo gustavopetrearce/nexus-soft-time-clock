@@ -1195,8 +1195,30 @@
       "ATTENDANCE_REJECTED": {
         "title": "Registro rechazado",
         "body": "Tu registro de asistencia fue rechazado: {{reason}}"
+      },
+      "PERMIT_REQUESTED": {
+        "title": "Nueva solicitud de permiso"
+      },
+      "VACATION_REQUESTED": {
+        "title": "Nueva solicitud de vacaciones"
+      },
+      "VACATION_CANCELLATION_REQUESTED": {
+        "title": "Cancelación de vacaciones por revisar"
+      },
+      "ATTENDANCE_SUSPICIOUS": {
+        "title": "Registro sospechoso"
+      },
+      "OVERTIME_APPROVED": {
+        "title": "Tu tiempo extra fue aprobado"
+      },
+      "OVERTIME_REJECTED": {
+        "title": "Tu tiempo extra fue rechazado"
       }
-    }
+    },
+    "subtitle": "Solicitudes por revisar, decisiones sobre tus solicitudes y alertas de registros.",
+    "markAllRead": "Marcar todas como leídas",
+    "open": "Abrir",
+    "unreadBadge": "{{count}} sin leer"
   },
   "map": {
     "reconnecting": "Reconectando…",

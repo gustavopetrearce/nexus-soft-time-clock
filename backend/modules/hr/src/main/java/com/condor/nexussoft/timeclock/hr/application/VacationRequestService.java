@@ -1,5 +1,7 @@
 package com.condor.nexussoft.timeclock.hr.application;
 
+import com.condor.nexussoft.timeclock.hr.domain.event.HrRequestEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import com.condor.nexussoft.timeclock.hr.domain.DayCounter;
 import com.condor.nexussoft.timeclock.hr.domain.PagedResult;
 import com.condor.nexussoft.timeclock.hr.domain.VacationPolicy;
@@ -48,6 +50,20 @@ public class VacationRequestService implements VacationRequestUseCase {
         this.clock = clock;
     }
 
+    /** Avisos (notificaciones); opcional para que las pruebas unitarias no necesiten Spring. */
+    private ApplicationEventPublisher events = e -> { };
+
+    @Autowired(required = false)
+    void setEvents(ApplicationEventPublisher events) {
+        this.events = events;
+    }
+
+    private VacationRequest announce(VacationRequest r, String action, UUID actor, String note) {
+        events.publishEvent(new HrRequestEvent(r.tenantId(), "VACATION", action, r.id(), r.userId(), actor,
+                r.startDate(), r.endDate(), r.days(), null, null, note));
+        return r;
+    }
+
     @Override
     @Transactional(readOnly = true)
     public PagedResult<VacationRequest> list(UUID tenantId, VacationStatus status, boolean cancellationPending,
@@ -86,7 +102,9 @@ public class VacationRequestService implements VacationRequestUseCase {
                 status == VacationStatus.APPROVED ? "Aprobación automática (política sin aprobación)" : null,
                 null, status == VacationStatus.APPROVED ? now : null,
                 null, null, null, null, null, null, now);
-        return requests.save(request);
+        VacationRequest saved = requests.save(request);
+        // Con aprobación automática no hay nada que revisar: no se avisa a nadie.
+        return status == VacationStatus.PENDING ? announce(saved, "REQUESTED", c.userId(), saved.reason()) : saved;
     }
 
     @Override
@@ -97,7 +115,9 @@ public class VacationRequestService implements VacationRequestUseCase {
         if (r.status() != VacationStatus.PENDING) {
             throw new IllegalStateException("La solicitud ya fue resuelta.");
         }
-        return requests.save(r.resolve(c.approve(), c.resolvedBy(), trimToNull(c.note()), OffsetDateTime.now(ZoneOffset.UTC)));
+        VacationRequest saved = requests.save(r.resolve(c.approve(), c.resolvedBy(), trimToNull(c.note()),
+                OffsetDateTime.now(ZoneOffset.UTC)));
+        return announce(saved, c.approve() ? "APPROVED" : "REJECTED", c.resolvedBy(), trimToNull(c.note()));
     }
 
     @Override
@@ -122,7 +142,8 @@ public class VacationRequestService implements VacationRequestUseCase {
                     ? "Las vacaciones ya comenzaron; ya no se puede pedir su cancelación."
                     : "Solo se puede pedir la cancelación de una solicitud pendiente o aprobada.");
         }
-        return requests.save(r.requestCancellation(reason, OffsetDateTime.now(ZoneOffset.UTC)));
+        return announce(requests.save(r.requestCancellation(reason, OffsetDateTime.now(ZoneOffset.UTC))),
+                "CANCELLATION_REQUESTED", c.requestedBy(), reason);
     }
 
     @Override
@@ -133,8 +154,9 @@ public class VacationRequestService implements VacationRequestUseCase {
         if (!r.cancellationPending()) {
             throw new IllegalStateException("No hay una solicitud de cancelación por resolver.");
         }
-        return requests.save(r.resolveCancellation(c.accept(), c.resolvedBy(), trimToNull(c.note()),
-                OffsetDateTime.now(ZoneOffset.UTC)));
+        return announce(requests.save(r.resolveCancellation(c.accept(), c.resolvedBy(), trimToNull(c.note()),
+                OffsetDateTime.now(ZoneOffset.UTC))),
+                c.accept() ? "CANCELLATION_ACCEPTED" : "CANCELLATION_REJECTED", c.resolvedBy(), trimToNull(c.note()));
     }
 
     /** Fecha de hoy para decidir si unas vacaciones aprobadas ya empezaron. */
