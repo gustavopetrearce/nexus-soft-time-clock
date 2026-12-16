@@ -123,6 +123,8 @@ extension AttendanceL10n on AppLocalizations {
         'BEACON_NOT_DETECTED' => rejectBeaconNotDetected,
         'LATE_APPROVAL_PENDING' => rejectLateApprovalPending,
         'LATE_NOT_APPROVED' => rejectLateNotApproved,
+        'LATE_NOT_ALLOWED' => rejectLateNotAllowed,
+        'LATE_DAY_BLOCKED' => rejectLateDayBlocked,
         // Errores de validación del servidor que llegan por la sincronización.
         'QR_EXPIRED' => rejectInvalidQr,
         'SITELESS_ATTENDANCE_DISABLED' => rejectSitelessNotAllowed,

@@ -347,11 +347,16 @@ public class RegisterAttendanceService implements RegisterAttendanceUseCase {
             flags.add("LATE");
         }
 
-        // 4.1) Con retardo, la ENTRADA espera la aprobación del supervisor (V47): queda PENDING_REVIEW,
-        //      no cuenta como asistencia y congela la jornada hasta que se decida.
-        boolean pendingApproval = lateMinutes > 0
-                && lateGate.requiresApproval(tenantId, userId, cmd.workSiteId(), effectiveTime, last,
-                        schedule.shiftId(), lateMinutes);
+        // Retardo según el modo de la empresa (V47, V50): esperar al supervisor, rechazar o dejar pasar.
+        LateArrivalGate.Outcome lateOutcome = reason == null && lateMinutes > 0
+                ? lateGate.decide(tenantId, userId, cmd.workSiteId(), effectiveTime, last, schedule.shiftId(), lateMinutes)
+                : LateArrivalGate.Outcome.ACCEPT;
+        if (lateOutcome == LateArrivalGate.Outcome.REJECT_NOT_ALLOWED) {
+            reason = RejectionReason.LATE_NOT_ALLOWED;
+        } else if (lateOutcome == LateArrivalGate.Outcome.REJECT_DAY_BLOCKED) {
+            reason = RejectionReason.LATE_DAY_BLOCKED;
+        }
+        boolean pendingApproval = lateOutcome == LateArrivalGate.Outcome.PENDING;
         if (pendingApproval) {
             flags.add("LATE_PENDING_APPROVAL");
         }

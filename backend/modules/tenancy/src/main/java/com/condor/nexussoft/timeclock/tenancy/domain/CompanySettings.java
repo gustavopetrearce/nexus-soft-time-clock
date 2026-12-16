@@ -20,11 +20,35 @@ public record CompanySettings(
         boolean deviceBindingEnabled,
         DeviceBindingAction deviceBindingAction,
         boolean sitelessAttendanceEnabled,
-        /** Una ENTRADA con retardo espera la aprobación del supervisor (V47). */
-        boolean requireLateApproval) {
+        /** Qué pasa con una ENTRADA después de la tolerancia (V50). */
+        LateArrivalMode lateArrivalMode) {
 
     private static final int MIN_ACCURACY_M = 5;
     private static final int MAX_ACCURACY_M = 500;
+
+    /** Qué pasa con una ENTRADA después de la tolerancia del turno (V50). */
+    public enum LateArrivalMode {
+        /** Se acepta y queda como retardo. */
+        ALLOW,
+        /**
+         * Espera la aprobación del supervisor; mientras tanto no se admite ninguna otra marca. Si la
+         * rechaza, ese día ya no puede volver a entrar a ese turno.
+         */
+        APPROVAL,
+        /** No se acepta: solo entra con un permiso de entrada tarde aprobado para ese día. */
+        BLOCK;
+
+        public static LateArrivalMode parse(String raw) {
+            if (raw == null || raw.isBlank()) {
+                return APPROVAL;
+            }
+            try {
+                return valueOf(raw.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new DomainException("INVALID_LATE_ARRIVAL_MODE", "Modo de retardo no válido: " + raw);
+            }
+        }
+    }
 
     public enum DeviceBindingAction {
         /** Bloquea el registro desde un dispositivo no reconocido. */

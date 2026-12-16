@@ -15,6 +15,6 @@ public interface CompanySettingsUseCase {
                          boolean deviceBindingEnabled, String deviceBindingAction,
                          boolean sitelessAttendanceEnabled,
                          /** Nulo = conservar el valor actual. */
-                         Boolean requireLateApproval) {
+                         String lateArrivalMode) {
     }
 }

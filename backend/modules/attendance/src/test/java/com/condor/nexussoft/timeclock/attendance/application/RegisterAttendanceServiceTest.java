@@ -64,7 +64,7 @@ class RegisterAttendanceServiceTest {
         service = new RegisterAttendanceService(attendance, idempotency, qrValidation,
                 geofenceCheck, fraudCheck, deviceRecognition, sitePolicy, schedulePolicy,
                 eventTypeConfig, breakTypes, breakAllowance, evidenceStorage, companyPolicy, contractPolicy, events,
-                beaconCheck, new LateArrivalGate(companyPolicy, latePermits), clock,
+                beaconCheck, new LateArrivalGate(companyPolicy, latePermits, attendance), clock,
                 OFFLINE_MAX_AGE_HOURS,
                 DEFAULT_GPS_ACCURACY_MAX_M);
         lenient().when(contractPolicy.check(any(), any(), any(), any()))
@@ -72,7 +72,7 @@ class RegisterAttendanceServiceTest {
         lenient().when(breakAllowance.find(any(), any(), any(), any()))
                 .thenReturn(BreakAllowancePolicy.Allowance.unrestricted());
         lenient().when(companyPolicy.find(tenantId)).thenReturn(
-                new CompanyPolicyPort.CompanyPolicy(null, false, false, OPEN_SHIFT_HOURS, false, false));
+                new CompanyPolicyPort.CompanyPolicy(null, false, false, OPEN_SHIFT_HOURS, false, CompanyPolicyPort.LateArrivalMode.ALLOW));
         // Por defecto el dispositivo es reconocido (device binding no interfiere). Lenient: el caso de
         // idempotencia corta antes de llegar a la validación de dispositivo.
         lenient().when(deviceRecognition.resolve(any(), any(), any(), any(), any(), any()))
@@ -860,7 +860,7 @@ class RegisterAttendanceServiceTest {
         baseStubsWithPolicy(WorkSitePolicyPort.SitePolicy.permissive());
         withinWindowStub(12);
         when(companyPolicy.find(tenantId)).thenReturn(
-                new CompanyPolicyPort.CompanyPolicy(null, false, false, OPEN_SHIFT_HOURS, false, true));
+                new CompanyPolicyPort.CompanyPolicy(null, false, false, OPEN_SHIFT_HOURS, false, CompanyPolicyPort.LateArrivalMode.APPROVAL));
 
         AttendanceResult result = service.register(tenantId, userId, cmd("ENTRADA"));
 
@@ -876,7 +876,7 @@ class RegisterAttendanceServiceTest {
         baseStubsWithPolicy(WorkSitePolicyPort.SitePolicy.permissive());
         withinWindowStub(12);
         when(companyPolicy.find(tenantId)).thenReturn(
-                new CompanyPolicyPort.CompanyPolicy(null, false, false, OPEN_SHIFT_HOURS, false, true));
+                new CompanyPolicyPort.CompanyPolicy(null, false, false, OPEN_SHIFT_HOURS, false, CompanyPolicyPort.LateArrivalMode.APPROVAL));
         when(latePermits.hasApprovedLateArrival(eq(tenantId), eq(userId), any(), any())).thenReturn(true);
 
         AttendanceResult result = service.register(tenantId, userId, cmd("ENTRADA"));
@@ -998,7 +998,7 @@ class RegisterAttendanceServiceTest {
     /** La empresa tiene habilitado el registro sin centro. */
     private void sitelessEnabledStub() {
         when(companyPolicy.find(tenantId)).thenReturn(
-                new CompanyPolicyPort.CompanyPolicy(null, false, false, OPEN_SHIFT_HOURS, true, false));
+                new CompanyPolicyPort.CompanyPolicy(null, false, false, OPEN_SHIFT_HOURS, true, CompanyPolicyPort.LateArrivalMode.ALLOW));
     }
 
     /** MarcaciÃ³n sin centro: {@code workSiteId} nulo y el QR de empresa correspondiente. */

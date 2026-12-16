@@ -1,5 +1,6 @@
 package com.condor.nexussoft.timeclock.attendance.application;
 
+import com.condor.nexussoft.timeclock.attendance.domain.port.out.AttendanceRepositoryPort;
 import com.condor.nexussoft.timeclock.attendance.domain.port.out.CompanyPolicyPort;
 import com.condor.nexussoft.timeclock.attendance.domain.port.out.LatePermitPort;
 import com.condor.nexussoft.timeclock.attendance.domain.AttendanceSequenceValidator.LastEvent;
@@ -10,19 +11,34 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * ¿Una ENTRADA con retardo debe esperar la aprobación del supervisor? (V47). Sí, si la empresa lo
- * exige y el colaborador no tiene un permiso de entrada tarde aprobado para ese día. Lo comparten el
+ * Qué pasa con una ENTRADA después de la tolerancia (V47, V50), según el modo de la empresa. Con un
+ * permiso de entrada tarde aprobado para ese día entra normalmente, en cualquier modo. Lo comparten el
  * registro normal y el de sistemas externos.
  */
 @Component
 public class LateArrivalGate {
 
+    /** Decisión sobre la ENTRADA con retardo. */
+    public enum Outcome {
+        /** Se acepta (queda como retardo). */
+        ACCEPT,
+        /** Queda PENDING_REVIEW hasta que el supervisor decida. */
+        PENDING,
+        /** Se rechaza: la empresa no admite retardos sin permiso. */
+        REJECT_NOT_ALLOWED,
+        /** Se rechaza: el supervisor ya rechazó hoy su retardo a este turno. */
+        REJECT_DAY_BLOCKED
+    }
+
     private final CompanyPolicyPort companyPolicy;
     private final LatePermitPort latePermits;
+    private final AttendanceRepositoryPort attendance;
 
-    public LateArrivalGate(CompanyPolicyPort companyPolicy, LatePermitPort latePermits) {
+    public LateArrivalGate(CompanyPolicyPort companyPolicy, LatePermitPort latePermits,
+                           AttendanceRepositoryPort attendance) {
         this.companyPolicy = companyPolicy;
         this.latePermits = latePermits;
+        this.attendance = attendance;
     }
 
     /**
@@ -30,11 +46,24 @@ public class LateArrivalGate {
      * tras una SALIDA no es llegar tarde: ese retardo se mide contra el inicio del turno y saldría de
      * horas, así que no se detiene la jornada por él.
      */
-    public boolean requiresApproval(UUID tenantId, UUID userId, UUID workSiteId, Instant at,
-                                    Optional<LastEvent> last, UUID shiftId, int lateMinutes) {
-        return !isReentry(last, shiftId, at, lateMinutes)
-                && companyPolicy.find(tenantId).requireLateApproval()
-                && !latePermits.hasApprovedLateArrival(tenantId, userId, workSiteId, at);
+    public Outcome decide(UUID tenantId, UUID userId, UUID workSiteId, Instant at,
+                          Optional<LastEvent> last, UUID shiftId, int lateMinutes) {
+        if (lateMinutes <= 0 || isReentry(last, shiftId, at, lateMinutes)
+                || latePermits.hasApprovedLateArrival(tenantId, userId, workSiteId, at)) {
+            return Outcome.ACCEPT;
+        }
+        return switch (companyPolicy.find(tenantId).lateArrivalMode()) {
+            case ALLOW -> Outcome.ACCEPT;
+            case BLOCK -> Outcome.REJECT_NOT_ALLOWED;
+            case APPROVAL -> shiftId != null
+                    && attendance.hasRejectedLateEntry(tenantId, userId, shiftId, today(at, lateMinutes))
+                    ? Outcome.REJECT_DAY_BLOCKED : Outcome.PENDING;
+        };
+    }
+
+    /** Desde una hora antes del límite de tolerancia de este turno: su jornada de hoy, no la de ayer. */
+    static Instant today(Instant at, int lateMinutes) {
+        return at.minus(Duration.ofMinutes(lateMinutes + 60L));
     }
 
     /**

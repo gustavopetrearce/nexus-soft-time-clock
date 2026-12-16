@@ -43,7 +43,7 @@ public class CompanySettingsController {
                         body.deviceBindingEnabled(),
                         body.deviceBindingAction(),
                         body.sitelessAttendanceEnabled(),
-                        body.requireLateApproval()));
+                        body.lateArrivalMode()));
         return CompanySettingsDto.from(updated);
     }
 }

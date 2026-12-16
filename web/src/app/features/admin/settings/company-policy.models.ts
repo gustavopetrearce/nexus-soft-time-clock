@@ -1,3 +1,5 @@
+export type LateArrivalMode = 'ALLOW' | 'APPROVAL' | 'BLOCK';
+
 /** Acción ante un dispositivo no reconocido (RF-28). */
 export type DeviceBindingAction = 'REJECT' | 'FLAG';
 
@@ -17,6 +19,9 @@ export interface CompanyPolicy {
    * geocerca y con foto obligatoria (aunque `requirePhoto` esté desactivado).
    */
   sitelessAttendanceEnabled: boolean;
-  /** Una entrada con retardo espera la aprobación del supervisor antes de contar (V47). */
-  requireLateApproval: boolean;
+  /**
+   * Entrada después de la tolerancia (V50): ALLOW queda como retardo; APPROVAL espera al
+   * supervisor y, si la rechaza, ese día ya no entra; BLOCK no la acepta sin permiso de entrada tarde.
+   */
+  lateArrivalMode: LateArrivalMode;
 }

@@ -178,6 +178,21 @@ public class AttendancePersistenceAdapter implements AttendanceRepositoryPort {
     }
 
     @Override
+    public boolean hasRejectedLateEntry(UUID tenantId, UUID userId, UUID shiftId, Instant since) {
+        Integer n = jdbc.queryForObject(
+                "SELECT count(*) FROM attendance_records WHERE tenant_id = :tenant AND user_id = :user "
+                        + "AND shift_id = :shift AND server_time >= :since AND event_type = 'ENTRADA' "
+                        + "AND status = 'REJECTED' AND rejection_reason = 'LATE_NOT_APPROVED'",
+                new MapSqlParameterSource()
+                        .addValue("tenant", tenantId)
+                        .addValue("user", userId)
+                        .addValue("shift", shiftId)
+                        .addValue("since", Timestamp.from(since)),
+                Integer.class);
+        return n != null && n > 0;
+    }
+
+    @Override
     public boolean isPendingLateEntry(UUID tenantId, UUID attendanceId) {
         Integer n = jdbc.queryForObject(
                 "SELECT count(*) FROM attendance_records WHERE tenant_id = :tenant AND id = :id "
