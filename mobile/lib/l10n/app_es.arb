@@ -412,5 +412,22 @@
   "sanctionsVoidReason": "Anulada: {reason}",
   "@sanctionsVoidReason": { "placeholders": {"reason": {"type": "String"}} },
   "sanctionsIssuedBy": "Abierta por {name}",
-  "@sanctionsIssuedBy": { "placeholders": {"name": {"type": "String"}} }
+  "@sanctionsIssuedBy": { "placeholders": {"name": {"type": "String"}} },
+  "liveEntryAt": "Entrada a las {time}",
+  "@liveEntryAt": {"placeholders": {"time": {"type": "String"}}},
+  "liveShiftEndsAt": "Salida a las {time}",
+  "@liveShiftEndsAt": {"placeholders": {"time": {"type": "String"}}},
+  "liveBreakEndsAt": "Regresa a las {time}",
+  "@liveBreakEndsAt": {"placeholders": {"time": {"type": "String"}}},
+  "reminderEntryTitle": "Tu entrada es en 10 minutos",
+  "reminderEntryBody": "{shift} · {time}",
+  "@reminderEntryBody": {"placeholders": {"time": {"type": "String"}, "shift": {"type": "String"}}},
+  "reminderBreakTitle": "Terminó tu descanso: {name}",
+  "@reminderBreakTitle": {"placeholders": {"name": {"type": "String"}}},
+  "reminderBreakBody": "Registra el fin del descanso.",
+  "reminderExitTitle": "Hora de salida",
+  "reminderExitBody": "Registra tu salida de {shift}.",
+  "@reminderExitBody": {"placeholders": {"shift": {"type": "String"}}},
+  "liveChannelName": "Turno en curso",
+  "reminderChannelName": "Avisos de turno"
 }

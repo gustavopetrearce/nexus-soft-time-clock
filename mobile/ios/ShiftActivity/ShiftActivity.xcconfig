@@ -1,0 +1,2 @@
+// Solo la versión de la app (FLUTTER_BUILD_NAME/NUMBER): la extensión no enlaza Flutter ni Pods.
+#include "../Flutter/Generated.xcconfig"
