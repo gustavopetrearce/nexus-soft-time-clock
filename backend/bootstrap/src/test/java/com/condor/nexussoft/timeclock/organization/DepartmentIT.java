@@ -231,8 +231,13 @@ class DepartmentIT extends PostgisIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString()).get("id").asText();
 
+        UUID ada = adaId;
         seed(); // otra empresa con su propio RR. HH.
         String otherHr = token("hr");
+        JsonNode candidates = json.readTree(mvc.perform(get(DEPARTMENTS + "/candidates")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + otherHr))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(candidates.findValuesAsText("id")).contains(adaId.toString()).doesNotContain(ada.toString());
         mvc.perform(get(DEPARTMENTS + "/" + dep).header(HttpHeaders.AUTHORIZATION, "Bearer " + otherHr))
                 .andExpect(status().isNotFound());
         send(put(DEPARTMENTS + "/" + dep + "/members"), otherHr, Map.of("userIds", List.of(adaId)))

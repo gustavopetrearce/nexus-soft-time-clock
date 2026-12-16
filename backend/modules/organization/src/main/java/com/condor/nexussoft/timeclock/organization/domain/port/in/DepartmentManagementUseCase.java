@@ -7,6 +7,12 @@ import java.util.UUID;
 /** Administración de departamentos y su personal (V46), acotada al tenant. */
 public interface DepartmentManagementUseCase {
 
+    /**
+     * Tope de personal por operación: candidatos que se traen y miembros que se guardan de una vez.
+     * Mayor que el de los catálogos (500) porque el selector en lote debe ver a todo el personal.
+     */
+    int MAX_MEMBERS = 20_000;
+
     List<DepartmentView> list(UUID tenantId);
 
     DepartmentView get(UUID tenantId, UUID id);

@@ -1,6 +1,7 @@
 package com.condor.nexussoft.timeclock.organization.infrastructure.persistence;
 
 import com.condor.nexussoft.timeclock.organization.domain.Department;
+import com.condor.nexussoft.timeclock.organization.domain.port.in.DepartmentManagementUseCase;
 import com.condor.nexussoft.timeclock.organization.domain.port.in.DepartmentManagementUseCase.DepartmentView;
 import com.condor.nexussoft.timeclock.organization.domain.port.in.DepartmentManagementUseCase.Candidate;
 import com.condor.nexussoft.timeclock.organization.domain.port.in.DepartmentManagementUseCase.Person;
@@ -166,8 +167,9 @@ public class DepartmentPersistenceAdapter implements DepartmentRepositoryPort {
                     order by ec.starts_on desc limit 1) c on true
                 left join work_sites w on w.id = c.work_site_id
                 where u.tenant_id = :tenant and u.is_platform_admin = false and u.status <> 'INACTIVE'
-                order by full_name, u.id""",
-                Map.of("tenant", tenantId),
+                order by full_name, u.id
+                limit :max""",
+                Map.of("tenant", tenantId, "max", DepartmentManagementUseCase.MAX_MEMBERS),
                 (rs, i) -> new Candidate(rs.getObject("id", UUID.class), rs.getString("full_name"),
                         rs.getString("employee_code"), rs.getObject("department_id", UUID.class),
                         rs.getString("department_name"), rs.getObject("work_site_id", UUID.class),
