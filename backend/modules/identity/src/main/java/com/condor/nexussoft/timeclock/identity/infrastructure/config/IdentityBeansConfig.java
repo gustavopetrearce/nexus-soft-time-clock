@@ -26,8 +26,8 @@ public class IdentityBeansConfig {
 
     @Bean
     public AuthPolicy authPolicy(
-            @Value("${security.auth.max-failed-logins:5}") int maxFailedLogins,
-            @Value("${security.auth.lock-minutes:15}") long lockMinutes,
+            @Value("${security.auth.max-failed-logins:10}") int maxFailedLogins,
+            @Value("${security.auth.lock-minutes:1}") long lockMinutes,
             @Value("${security.jwt.refresh-ttl-days:30}") long refreshTtlDays) {
         return new AuthPolicy(maxFailedLogins,
                 Duration.ofMinutes(lockMinutes),

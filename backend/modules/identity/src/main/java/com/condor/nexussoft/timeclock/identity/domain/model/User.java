@@ -53,8 +53,17 @@ public class User extends AggregateRoot<UUID> {
         return status == UserStatus.LOCKED && lockedUntil != null && lockedUntil.isAfter(now);
     }
 
+    /**
+     * Activa, o con un bloqueo por intentos fallidos ya vencido (RN-40): ese bloqueo dura
+     * {@code lockedUntil} y no hace falta que un administrador lo quite. Un LOCKED sin fecha lo puso
+     * un administrador a mano y sí impide entrar.
+     */
     public boolean canAuthenticate(Instant now) {
-        return status == UserStatus.ACTIVE && !isLocked(now);
+        return status == UserStatus.ACTIVE || lockExpired(now);
+    }
+
+    private boolean lockExpired(Instant now) {
+        return status == UserStatus.LOCKED && lockedUntil != null && !lockedUntil.isAfter(now);
     }
 
     /** Registra un login exitoso: limpia contadores y emite el evento de dominio. */
@@ -69,6 +78,12 @@ public class User extends AggregateRoot<UUID> {
 
     /** Registra un intento fallido; bloquea al superar el máximo (RN-40). */
     public void registerFailedLogin(int maxAttempts, Duration lockDuration, Instant now) {
+        if (lockExpired(now)) {
+            // Bloqueo vencido: los intentos vuelven a contar desde cero, no se rebloquea al primer error.
+            this.status = UserStatus.ACTIVE;
+            this.lockedUntil = null;
+            this.failedLoginCount = 0;
+        }
         this.failedLoginCount++;
         if (this.failedLoginCount >= maxAttempts) {
             this.status = UserStatus.LOCKED;
