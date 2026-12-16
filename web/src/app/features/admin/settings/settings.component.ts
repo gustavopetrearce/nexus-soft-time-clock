@@ -11,7 +11,7 @@ import { AlertComponent } from '../../../core/ui/alert.component';
 import { LoadingBarComponent } from '../../../core/ui/loading-bar.component';
 import { NotificationService } from '../../../core/ui/notification.service';
 import { PageHeaderComponent } from '../../../core/ui/page-header.component';
-import { CompanyPolicy } from './company-policy.models';
+import { CompanyPolicy, LateArrivalMode } from './company-policy.models';
 import { CompanyPolicyService } from './company-policy.service';
 import { CompanyQrCardComponent } from './company-qr-card.component';
 import { OvertimePolicyCardComponent } from '../overtime/overtime-policy-card.component';
@@ -107,9 +107,15 @@ import { VacationPolicyService } from './vacation-policy.service';
             <div class="ci-txt">
               <h4>{{ 'settings.policy.lateApproval' | transloco }}</h4>
               <p>{{ 'settings.policy.lateApprovalText' | transloco }}</p>
+              <p>{{ 'settings.policy.lateModeHint.' + policy.lateArrivalMode | transloco }}</p>
             </div>
-            <mat-slide-toggle [(ngModel)]="policy.requireLateApproval" color="primary"
-                              [attr.aria-label]="'settings.policy.lateApproval' | transloco" />
+            <mat-button-toggle-group [(ngModel)]="policy.lateArrivalMode"
+                                     [attr.aria-label]="'settings.policy.lateApproval' | transloco"
+                                     data-testid="late-arrival-mode">
+              @for (m of lateModes; track m) {
+                <mat-button-toggle [value]="m">{{ 'settings.policy.lateMode.' + m | transloco }}</mat-button-toggle>
+              }
+            </mat-button-toggle-group>
           </div>
 
           <div class="actions">
@@ -233,6 +239,7 @@ import { VacationPolicyService } from './vacation-policy.service';
   ],
 })
 export class SettingsComponent {
+  protected readonly lateModes: LateArrivalMode[] = ['ALLOW', 'APPROVAL', 'BLOCK'];
   private readonly service = inject(VacationPolicyService);
   private readonly policyService = inject(CompanyPolicyService);
   private readonly auth = inject(AuthStore);
@@ -259,7 +266,7 @@ export class SettingsComponent {
     deviceBindingEnabled: true,
     deviceBindingAction: 'REJECT',
     sitelessAttendanceEnabled: false,
-    requireLateApproval: true,
+    lateArrivalMode: 'APPROVAL',
   };
   /**
    * Valor de la bandera tal como está <b>guardado</b>, no como lo tiene el formulario. La tarjeta

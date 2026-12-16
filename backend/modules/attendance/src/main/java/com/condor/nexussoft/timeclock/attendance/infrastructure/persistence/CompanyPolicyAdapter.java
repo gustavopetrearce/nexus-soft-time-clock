@@ -27,7 +27,7 @@ public class CompanyPolicyAdapter implements CompanyPolicyPort {
         }
         return jdbc.query(
                 "SELECT default_gps_accuracy_max_m, require_photo, require_biometric, open_shift_max_hours, "
-                        + "siteless_attendance_enabled, require_late_approval "
+                        + "siteless_attendance_enabled, late_arrival_mode "
                         + "FROM company_settings WHERE company_id = ? LIMIT 1",
                 rs -> {
                     if (!rs.next()) {
@@ -45,7 +45,7 @@ public class CompanyPolicyAdapter implements CompanyPolicyPort {
                             rs.getBoolean("require_biometric"),
                             openShiftHours,
                             rs.getBoolean("siteless_attendance_enabled"),
-                            rs.getBoolean("require_late_approval"));
+                            CompanyPolicyPort.LateArrivalMode.of(rs.getString("late_arrival_mode")));
                 },
                 tenantId);
     }

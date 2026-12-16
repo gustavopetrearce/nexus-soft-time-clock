@@ -934,12 +934,22 @@
       "gpsText": "Un registro con precisión peor que este umbral se rechaza. Entre 5 y 500 metros.",
       "siteless": "Permitir registro sin centro de trabajo",
       "sitelessText": "Para personal sin sede fija. Se ficha con un QR de empresa: la ubicación se guarda pero <b>no se compara con ninguna geocerca</b>, y la foto pasa a ser obligatoria aunque esté desactivada arriba. El camino con centro sigue funcionando igual.",
-      "lateApproval": "Aprobar los retardos",
-      "lateApprovalText": "Una entrada con retardo no cuenta como asistencia hasta que la apruebe el supervisor del departamento del colaborador (o RR. HH.). Mientras tanto no puede registrar descansos ni salida. Con un permiso de entrada tarde aprobado, la entrada cuenta directamente.",
+      "lateApproval": "Entrada después de la tolerancia",
+      "lateApprovalText": "Qué pasa cuando un colaborador llega después de la tolerancia de su turno. Con un permiso de entrada tarde aprobado para ese día entra normalmente en cualquier opción.",
       "save": "Guardar políticas",
       "loadError": "No se pudieron cargar las políticas de registro.",
       "saved": "Políticas de registro guardadas.",
-      "saveError": "No se pudieron guardar las políticas. Revisa la precisión GPS (entre 5 y 500 m)."
+      "saveError": "No se pudieron guardar las políticas. Revisa la precisión GPS (entre 5 y 500 m).",
+      "lateMode": {
+        "ALLOW": "Dejar pasar",
+        "APPROVAL": "Pedir aprobación",
+        "BLOCK": "No dejar checar"
+      },
+      "lateModeHint": {
+        "ALLOW": "La entrada cuenta y queda como retardo en Incidencias.",
+        "APPROVAL": "La entrada espera a que la apruebe su supervisor (o RR. HH.); mientras tanto no puede registrar descansos ni salida. Si la rechaza, ese día ya no puede volver a entrar.",
+        "BLOCK": "La app no acepta la entrada. Solo entra con un permiso de entrada tarde aprobado."
+      }
     },
     "vacation": {
       "text": "Define cuántos días corresponden por cada año de antigüedad.",
@@ -1015,7 +1025,9 @@
       "BREAK_NOT_ALLOWED_FOR_SHIFT": "Descanso no permitido en el turno",
       "BEACON_NOT_DETECTED": "No se detectó el beacon del centro",
       "LATE_APPROVAL_PENDING": "Tu entrada con retardo espera la aprobación de tu supervisor",
-      "LATE_NOT_APPROVED": "El supervisor no aprobó la entrada con retardo"
+      "LATE_NOT_APPROVED": "El supervisor no aprobó la entrada con retardo",
+      "LATE_NOT_ALLOWED": "Llegaste después de la tolerancia y tu empresa no permite checar sin permiso de entrada tarde",
+      "LATE_DAY_BLOCKED": "Tu supervisor rechazó tu entrada con retardo: hoy ya no puedes checar este turno"
     }
   },
   "attendanceEvents": {

@@ -266,6 +266,42 @@ class JornadaDosTurnosIT extends PostgisIntegrationTest {
     }
 
     /**
+     * Si el supervisor rechaza el retardo (V50), ese día ya no vuelve a entrar a ese turno: ni con
+     * otra ENTRADA tarde, que volvería a pedir aprobación indefinidamente.
+     */
+    @Test
+    void entradaTardia_siElSupervisorLaRechaza_yaNoEntraEseDia() throws Exception {
+        UUID supervisor = crearUsuario("sup");
+        AttendanceResult entrada = registrar(15, 0, "ENTRADA", sitioA);
+        assertThat(entrada.status()).isEqualTo("PENDING_REVIEW");
+
+        for (UUID evento : jdbc.queryForList("SELECT id FROM outbox_events WHERE tenant_id = ? "
+                + "AND status = 'PENDING' ORDER BY occurred_at", UUID.class, tenantId)) {
+            outbox.processOne(evento);
+        }
+        UUID retardo = jdbc.queryForObject("SELECT id FROM incidents WHERE tenant_id = ? AND type = 'RETARDO' "
+                + "AND related_attendance_id = ?", UUID.class, tenantId, entrada.recordId());
+        incidencias.resolve(tenantId, retardo, "REJECTED", "Sin justificación", supervisor);
+
+        AttendanceResult otra = registrar(15, 20, "ENTRADA", sitioA);
+        assertThat(otra.status()).isEqualTo("REJECTED");
+        assertThat(otra.rejectionReason()).isEqualTo("LATE_DAY_BLOCKED");
+    }
+
+    /** Modo BLOCK (V50): después de la tolerancia no entra; con permiso de entrada tarde, sí. */
+    @Test
+    void entradaTardia_conModoBlock_seRechaza() {
+        jdbc.update("UPDATE company_settings SET late_arrival_mode = 'BLOCK' WHERE company_id = ?", tenantId);
+
+        AttendanceResult entrada = registrar(15, 0, "ENTRADA", sitioA);
+        assertThat(entrada.status()).isEqualTo("REJECTED");
+        assertThat(entrada.rejectionReason()).isEqualTo("LATE_NOT_ALLOWED");
+
+        // Dentro de la tolerancia (14:30 + 10) entra normal.
+        aceptado(14, 35, "ENTRADA", sitioA);
+    }
+
+    /**
      * Turno mixto por día de la semana (V48): el turno 1 rige de lunes a miércoles y el 2 de jueves a
      * sábado. Este jueves solo compite el 2, así que una ENTRADA a las 08:00 queda fuera de su
      * ventana; y el reporte espera también los sábados, no solo de lunes a viernes.
@@ -315,7 +351,7 @@ class JornadaDosTurnosIT extends PostgisIntegrationTest {
     /** Sin la política, el retardo se registra como siempre: aceptado y con su incidencia. */
     @Test
     void entradaTardia_sinPoliticaDeAprobacion_seAceptaDirecto() {
-        jdbc.update("UPDATE company_settings SET require_late_approval = false WHERE company_id = ?", tenantId);
+        jdbc.update("UPDATE company_settings SET late_arrival_mode = 'ALLOW' WHERE company_id = ?", tenantId);
 
         aceptado(15, 0, "ENTRADA", sitioA);
         aceptado(15, 30, "INICIO_DESCANSO", sitioA);
