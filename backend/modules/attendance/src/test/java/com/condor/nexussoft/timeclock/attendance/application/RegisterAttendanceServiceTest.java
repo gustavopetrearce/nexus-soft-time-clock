@@ -732,6 +732,21 @@ class RegisterAttendanceServiceTest {
         assertThat(result.flags()).contains("OUT_OF_SCHEDULE");
     }
 
+    /** Salir tras la ventana de quien genera extra (V43) es tiempo extra: sin bandera ni incidencia. */
+    @Test
+    void salidaPorTiempoExtra_seAceptaSinBandera() {
+        baseStubsWithPolicy(WorkSitePolicyPort.SitePolicy.permissive());
+        when(schedulePolicy.check(eq(tenantId), eq(userId), eq(siteId), any(), any()))
+                .thenReturn(SchedulePolicyPort.ScheduleDecision.overtimeExit(shiftId));
+        when(attendance.findLastAcceptedEvent(eq(tenantId), eq(userId), any()))
+                .thenReturn(Optional.of(new LastEvent(AttendanceEventType.ENTRADA, siteId)));
+
+        AttendanceResult result = service.register(tenantId, userId, cmd("SALIDA"));
+
+        assertThat(result.status()).isEqualTo("ACCEPTED");
+        assertThat(result.flags()).doesNotContain("OUT_OF_SCHEDULE");
+    }
+
     /** Lo mismo para los intermedios: ocurren dentro de una jornada ya abierta. */
     @Test
     void eventoIntermedioFueraDeVentana_seAceptaConBandera() {

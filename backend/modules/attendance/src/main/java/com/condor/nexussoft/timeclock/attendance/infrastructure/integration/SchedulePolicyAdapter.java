@@ -36,10 +36,13 @@ public class SchedulePolicyAdapter implements SchedulePolicyPort {
 
     private final SchedulingUseCase scheduling;
     private final ShiftZonePort zones;
+    private final OvertimeEligibilityQuery overtime;
 
-    public SchedulePolicyAdapter(SchedulingUseCase scheduling, ShiftZonePort zones) {
+    public SchedulePolicyAdapter(SchedulingUseCase scheduling, ShiftZonePort zones,
+                                 OvertimeEligibilityQuery overtime) {
         this.scheduling = scheduling;
         this.zones = zones;
+        this.overtime = overtime;
     }
 
     @Override
@@ -88,9 +91,16 @@ public class SchedulePolicyAdapter implements SchedulePolicyPort {
         if (best == null) {
             return ScheduleDecision.noSchedule();   // sin turno vigente no se restringe
         }
-        return best.withinWindow()
-                ? ScheduleDecision.withinWindow(best.minutesLate(), best.shiftId())
-                : ScheduleDecision.outOfWindow(best.shiftId());
+        if (best.withinWindow()) {
+            return ScheduleDecision.withinWindow(best.minutesLate(), best.shiftId());
+        }
+        // Salir después de la ventana es tiempo extra si la persona lo genera (V43): no es anomalía.
+        // Solo se consulta en este caso, no en cada marca.
+        if (eventType == AttendanceEventType.SALIDA && best.afterEnd()
+                && overtime.isEligible(tenantId, userId, workSiteId, best.shiftId())) {
+            return ScheduleDecision.overtimeExit(best.shiftId());
+        }
+        return ScheduleDecision.outOfWindow(best.shiftId());
     }
 
     private Candidate candidateFor(Shift shift, Occurrence occurrence, AttendanceEventType eventType,
@@ -103,7 +113,8 @@ public class SchedulePolicyAdapter implements SchedulePolicyPort {
                 occurrence.referenceDistanceMinutes(eventType, nowLocal),
                 occurrence.startedBy(nowLocal),
                 (int) Math.max(0, minutesLate),
-                occurrence.withinWindow(shift.windowBeforeMin(), shift.windowAfterMin(), nowLocal));
+                occurrence.withinWindow(shift.windowBeforeMin(), shift.windowAfterMin(), nowLocal),
+                nowLocal.isAfter(occurrence.end()));
     }
 
     /**
@@ -119,7 +130,7 @@ public class SchedulePolicyAdapter implements SchedulePolicyPort {
      * asignaciones no impone orden y el resultado sería distinto entre llamadas.
      */
     private record Candidate(UUID shiftId, long distanceMinutes, boolean started, int minutesLate,
-                             boolean withinWindow) {
+                             boolean withinWindow, boolean afterEnd) {
 
         /** Gana el borde más cercano; a igual distancia, el turno ya empezado; y su id, para cerrar. */
         boolean isBetterThan(Candidate other) {
