@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,14 +9,14 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { forkJoin, of, switchMap } from 'rxjs';
 
-import { DirectoryOptionsService, EmployeeOption, employeeLabel } from '../../../core/directory/directory-options.service';
 import { AlertComponent } from '../../../core/ui/alert.component';
 import { EmptyStateComponent } from '../../../core/ui/empty-state.component';
 import { LoadingBarComponent } from '../../../core/ui/loading-bar.component';
 import { NotificationService } from '../../../core/ui/notification.service';
 import { localizedProblem } from '../../../core/ui/problem-detail';
 import { ScrollDirective } from '../../../core/ui/scroll.directive';
-import { DepartmentPerson } from './department.models';
+import { DepartmentMembersPickerComponent } from './department-members-picker.component';
+import { DepartmentCandidate, DepartmentPerson } from './department.models';
 import { DepartmentService } from './department.service';
 
 export interface DepartmentDrawerData {
@@ -44,6 +44,7 @@ export interface DepartmentDrawerData {
     EmptyStateComponent,
     LoadingBarComponent,
     ScrollDirective,
+    DepartmentMembersPickerComponent,
   ],
   styles: [
     `
@@ -82,15 +83,10 @@ export interface DepartmentDrawerData {
             <mat-hint>{{ 'departments.supervisorHint' | transloco }}</mat-hint>
           </mat-form-field>
 
-          <mat-form-field appearance="outline">
-            <mat-label>{{ 'departments.members' | transloco }}</mat-label>
-            <mat-select formControlName="memberIds" multiple>
-              @for (e of memberOptions(); track e.id) {
-                <mat-option [value]="e.id">{{ label(e) }}</mat-option>
-              }
-            </mat-select>
-            <mat-hint>{{ 'departments.membersHint' | transloco }}</mat-hint>
-          </mat-form-field>
+          @if (!loading()) {
+            <app-department-members-picker [candidates]="candidates()" [departmentId]="data.departmentId"
+                                           [supervisorId]="supervisorId()" [(selected)]="memberIds" />
+          }
         </form>
       }
     </div>
@@ -106,10 +102,9 @@ export interface DepartmentDrawerData {
 })
 export class DepartmentFormComponent {
   private readonly fb = inject(FormBuilder);
-  private readonly data = inject<DepartmentDrawerData>(MAT_DIALOG_DATA);
+  protected readonly data = inject<DepartmentDrawerData>(MAT_DIALOG_DATA);
   private readonly ref = inject<MatDialogRef<DepartmentFormComponent, boolean>>(MatDialogRef);
   private readonly service = inject(DepartmentService);
-  private readonly directory = inject(DirectoryOptionsService);
   private readonly notify = inject(NotificationService);
   private readonly transloco = inject(TranslocoService);
 
@@ -120,41 +115,38 @@ export class DepartmentFormComponent {
   protected readonly problem = signal<string | null>(null);
 
   protected readonly supervisors = signal<DepartmentPerson[]>([]);
-  private readonly employees = signal<EmployeeOption[]>([]);
-  private readonly supervisorId = signal<string>('');
+  protected readonly candidates = signal<DepartmentCandidate[]>([]);
   /** El supervisor elegido no aparece entre el personal: no puede supervisarse a sí mismo. */
-  protected readonly memberOptions = computed(() => this.employees().filter((e) => e.id !== this.supervisorId()));
+  protected readonly supervisorId = signal<string>('');
+  protected readonly memberIds = signal<Set<string>>(new Set());
 
   protected readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(120)]],
     supervisorId: ['', [Validators.required]],
-    memberIds: [[] as string[]],
   });
-
-  protected readonly label = employeeLabel;
 
   constructor() {
     this.form.controls.supervisorId.valueChanges.subscribe((id) => {
       this.supervisorId.set(id);
-      const members = this.form.controls.memberIds.value;
-      if (members.includes(id)) this.form.controls.memberIds.setValue(members.filter((m) => m !== id));
+      if (this.memberIds().has(id)) {
+        const next = new Set(this.memberIds());
+        next.delete(id);
+        this.memberIds.set(next);
+      }
     });
     const id = this.data.departmentId;
     forkJoin({
       supervisors: this.service.supervisorOptions(),
-      employees: this.directory.employees(),
+      candidates: this.service.candidates(),
       department: id ? this.service.get(id) : of(null),
       members: id ? this.service.members(id) : of([] as DepartmentPerson[]),
     }).subscribe({
-      next: ({ supervisors, employees, department, members }) => {
+      next: ({ supervisors, candidates, department, members }) => {
         this.supervisors.set(supervisors);
-        this.employees.set(employees);
+        this.candidates.set(candidates);
         if (department) {
-          this.form.reset({
-            name: department.name,
-            supervisorId: department.supervisorId,
-            memberIds: members.map((m) => m.id),
-          });
+          this.form.reset({ name: department.name, supervisorId: department.supervisorId });
+          this.memberIds.set(new Set(members.map((m) => m.id)));
         }
         this.loading.set(false);
       },
@@ -174,7 +166,8 @@ export class DepartmentFormComponent {
       this.form.markAllAsTouched();
       return;
     }
-    const { name, supervisorId, memberIds } = this.form.getRawValue();
+    const { name, supervisorId } = this.form.getRawValue();
+    const memberIds = [...this.memberIds()];
     const request = { name: name.trim(), supervisorId };
     this.saving.set(true);
     this.problem.set(null);

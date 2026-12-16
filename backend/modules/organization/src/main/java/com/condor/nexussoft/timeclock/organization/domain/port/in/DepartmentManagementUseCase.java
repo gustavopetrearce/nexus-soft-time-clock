@@ -29,7 +29,16 @@ public interface DepartmentManagementUseCase {
     /** Usuarios que pueden supervisar: los que aprueban vacaciones o permisos. */
     List<Person> supervisorOptions(UUID tenantId);
 
+    /**
+     * Todos los colaboradores activos con su departamento actual y el centro de su contrato vigente,
+     * para elegir personal en lote (buscar, filtrar y marcar todos los que se ven).
+     */
+    List<Candidate> candidates(UUID tenantId);
+
     record Person(UUID id, String fullName, String employeeCode, UUID departmentId) {}
+
+    record Candidate(UUID id, String fullName, String employeeCode, UUID departmentId, String departmentName,
+                     UUID workSiteId, String workSiteName) {}
 
     record DepartmentView(Department department, String supervisorName, int memberCount) {}
 }

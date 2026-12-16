@@ -190,6 +190,40 @@ class DepartmentIT extends PostgisIntegrationTest {
                 .andExpect(status().isOk());
     }
 
+    /**
+     * Personal para asignar en lote: todo el activo, con su departamento actual, sin el tope de 500 de
+     * los selectores; y el cambio de departamento se hace en un solo PUT.
+     */
+    @Test
+    void candidatos_traenSuDepartamento_yElPersonalSeMueveEnLote() throws Exception {
+        String hr = token("hr");
+        String ventas = json.readTree(send(post(DEPARTMENTS), hr, Map.of("name", "Ventas", "supervisorId", saraId))
+                .andReturn().getResponse().getContentAsString()).get("id").asText();
+        send(put(DEPARTMENTS + "/" + ventas + "/members"), hr, Map.of("userIds", List.of(adaId)))
+                .andExpect(status().isOk());
+
+        JsonNode candidates = json.readTree(mvc.perform(get(DEPARTMENTS + "/candidates")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + hr))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode ada = null;
+        for (JsonNode c : candidates) {
+            if (c.get("id").asText().equals(adaId.toString())) ada = c;
+        }
+        assertThat(ada).isNotNull();
+        assertThat(ada.get("departmentName").asText()).isEqualTo("Ventas");
+        assertThat(candidates.findValuesAsText("id")).contains(ottoId.toString(), saraId.toString());
+
+        String almacen = json.readTree(send(post(DEPARTMENTS), hr, Map.of("name", "Almacén", "supervisorId", samId))
+                .andReturn().getResponse().getContentAsString()).get("id").asText();
+        send(put(DEPARTMENTS + "/" + almacen + "/members"), hr, Map.of("userIds", List.of(adaId, ottoId)))
+                .andExpect(status().isOk());
+        mvc.perform(get(DEPARTMENTS + "/" + ventas).header(HttpHeaders.AUTHORIZATION, "Bearer " + hr))
+                .andExpect(jsonPath("$.memberCount").value(0));
+
+        mvc.perform(get(DEPARTMENTS + "/candidates").header(HttpHeaders.AUTHORIZATION, "Bearer " + token("ada")))
+                .andExpect(status().isForbidden());
+    }
+
     @Test
     void otraEmpresaNoVeElDepartamento() throws Exception {
         String hr = token("hr");

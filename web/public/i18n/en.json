@@ -681,7 +681,31 @@
     "deleteError": "The department could not be deleted.",
     "created": "Department created.",
     "updated": "Department updated.",
-    "saveError": "The department could not be saved."
+    "saveError": "The department could not be saved.",
+    "picker": {
+      "search": "Search by name or number",
+      "site": "Site",
+      "allSites": "All sites",
+      "filter": "Show",
+      "filters": {
+        "all": "All",
+        "none": "No department",
+        "other": "In another department",
+        "selected": "Selected"
+      },
+      "selectedCount": "{{n}} selected of {{total}}",
+      "selectVisible": "Select the {{n}} shown",
+      "clear": "Clear all",
+      "inOther": "In {{name}}",
+      "moves": "Moves from {{name}}",
+      "noResults": "No one matches the search or filter.",
+      "pasteOpen": "Paste employee numbers",
+      "pasteLabel": "Employee numbers",
+      "pasteHint": "Paste an Excel column, or separate them with commas.",
+      "pasteApply": "Add to the list",
+      "pasteResult": "{{added}} added, {{already}} were already selected.",
+      "pasteNotFound": "{{n}} not found: {{codes}}"
+    }
   },
   "projects": {
     "title": "Projects",

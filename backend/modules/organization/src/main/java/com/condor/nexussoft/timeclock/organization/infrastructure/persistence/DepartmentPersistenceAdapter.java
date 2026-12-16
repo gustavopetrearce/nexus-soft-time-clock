@@ -2,6 +2,7 @@ package com.condor.nexussoft.timeclock.organization.infrastructure.persistence;
 
 import com.condor.nexussoft.timeclock.organization.domain.Department;
 import com.condor.nexussoft.timeclock.organization.domain.port.in.DepartmentManagementUseCase.DepartmentView;
+import com.condor.nexussoft.timeclock.organization.domain.port.in.DepartmentManagementUseCase.Candidate;
 import com.condor.nexussoft.timeclock.organization.domain.port.in.DepartmentManagementUseCase.Person;
 import com.condor.nexussoft.timeclock.organization.domain.port.out.DepartmentRepositoryPort;
 import java.sql.ResultSet;
@@ -148,6 +149,29 @@ public class DepartmentPersistenceAdapter implements DepartmentRepositoryPort {
                 new Department(rs.getObject("id", UUID.class), rs.getObject("tenant_id", UUID.class),
                         rs.getString("name"), rs.getObject("supervisor_user_id", UUID.class)),
                 rs.getString("supervisor_name"), rs.getInt("members"));
+    }
+
+    @Override
+    public List<Candidate> candidates(UUID tenantId) {
+        // Centro: el del contrato vigente más reciente (V33); sin contrato, sin centro.
+        return jdbc.query("""
+                select u.id, trim(concat(u.first_name, ' ', u.last_name)) as full_name, u.employee_code,
+                       m.department_id, d.name as department_name, c.work_site_id, w.name as work_site_name
+                from users u
+                left join department_members m on m.user_id = u.id
+                left join departments d on d.id = m.department_id
+                left join lateral (
+                    select ec.work_site_id from employment_contracts ec
+                    where ec.user_id = u.id and ec.tenant_id = u.tenant_id and ec.status = 'ACTIVE'
+                    order by ec.starts_on desc limit 1) c on true
+                left join work_sites w on w.id = c.work_site_id
+                where u.tenant_id = :tenant and u.is_platform_admin = false and u.status <> 'INACTIVE'
+                order by full_name, u.id""",
+                Map.of("tenant", tenantId),
+                (rs, i) -> new Candidate(rs.getObject("id", UUID.class), rs.getString("full_name"),
+                        rs.getString("employee_code"), rs.getObject("department_id", UUID.class),
+                        rs.getString("department_name"), rs.getObject("work_site_id", UUID.class),
+                        rs.getString("work_site_name")));
     }
 
     private static Person person(ResultSet rs, int i) throws SQLException {
