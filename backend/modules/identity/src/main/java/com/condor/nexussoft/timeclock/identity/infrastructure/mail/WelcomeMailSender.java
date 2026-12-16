@@ -61,7 +61,7 @@ public class WelcomeMailSender implements DisposableBean {
             helper.setFrom(props.from());
             helper.setTo(event.email());
             helper.setSubject("Bienvenido(a) a Nexus Time");
-            String company = companyName(event.tenantId());
+            Company company = company(event.tenantId());
             helper.setText(text(event, company), html(event, company));
             mail.send(message);
             log.info("Correo de bienvenida enviado a {}", event.email());
@@ -70,35 +70,44 @@ public class WelcomeMailSender implements DisposableBean {
         }
     }
 
-    private String companyName(UUID tenantId) {
+    /** Nombre y código de la empresa; el código hace falta al entrar si el correo está en varias. */
+    record Company(String name, String code) {}
+
+    private Company company(UUID tenantId) {
         try {
-            List<String> names = jdbc.queryForList("SELECT name FROM companies WHERE id = ?", String.class, tenantId);
-            return names.isEmpty() ? null : names.get(0);
+            List<Company> found = jdbc.query("SELECT name, code FROM companies WHERE id = ?",
+                    (rs, i) -> new Company(rs.getString("name"), rs.getString("code")), tenantId);
+            return found.isEmpty() ? null : found.get(0);
         } catch (RuntimeException e) {
             return null;
         }
     }
 
-    String text(UserCreatedWithPassword e, String company) {
+    String text(UserCreatedWithPassword e, Company company) {
         StringBuilder sb = new StringBuilder();
         sb.append("Hola ").append(nonBlank(e.firstName(), "")).append(",\n\n");
         sb.append(company == null ? "Se creó tu cuenta en Nexus Time"
-                : "Se creó tu cuenta en Nexus Time para " + company).append(", la aplicación para registrar tu asistencia.\n\n");
+                : "Se creó tu cuenta en Nexus Time para " + company.name()).append(", la aplicación para registrar tu asistencia.\n\n");
         sb.append("1. Descarga la aplicación:\n");
         if (hasText(props.androidUrl())) sb.append("   Android (Google Play): ").append(props.androidUrl()).append('\n');
         if (hasText(props.iosUrl())) sb.append("   iPhone (App Store): ").append(props.iosUrl()).append('\n');
         sb.append("\n2. Entra con estos datos:\n");
         sb.append("   Usuario: ").append(e.email()).append('\n');
-        sb.append("   Contraseña: ").append(e.password()).append("\n\n");
+        sb.append("   Contraseña: ").append(e.password()).append('\n');
+        if (company != null) sb.append("   Código de empresa: ").append(company.code()).append(" (solo si te lo pide)\n");
+        sb.append('\n');
         if (hasText(props.portalUrl())) sb.append("También puedes entrar desde el portal web: ").append(props.portalUrl()).append("\n\n");
         sb.append("Por tu seguridad, no compartas tu contraseña.\n\nNexus Time");
         return sb.toString();
     }
 
-    String html(UserCreatedWithPassword e, String company) {
+    String html(UserCreatedWithPassword e, Company company) {
         String name = esc(nonBlank(e.firstName(), ""));
         String intro = company == null ? "Se creó tu cuenta en <b>Nexus Time</b>"
-                : "Se creó tu cuenta en <b>Nexus Time</b> para <b>" + esc(company) + "</b>";
+                : "Se creó tu cuenta en <b>Nexus Time</b> para <b>" + esc(company.name()) + "</b>";
+        String codeRow = company == null ? ""
+                : "<tr><td style=\"color:#6b7280\">Código de empresa</td><td><b>" + esc(company.code())
+                  + "</b> <span style=\"color:#6b7280;font-size:13px\">(solo si te lo pide)</span></td></tr>";
         StringBuilder stores = new StringBuilder();
         if (hasText(props.androidUrl())) stores.append(button(props.androidUrl(), "Descargar para Android"));
         if (hasText(props.iosUrl())) stores.append(button(props.iosUrl(), "Descargar para iPhone"));
@@ -119,13 +128,14 @@ public class WelcomeMailSender implements DisposableBean {
                 <table role="presentation" cellspacing="0" cellpadding="8" style="background:#f4f5f9;border-radius:8px;width:100%%">
                 <tr><td style="width:110px;color:#6b7280">Usuario</td><td><b>%s</b></td></tr>
                 <tr><td style="color:#6b7280">Contraseña</td><td><b style="font-family:Consolas,monospace">%s</b></td></tr>
+                %s
                 </table>
                 %s
                 <p style="margin:24px 0 0;font-size:13px;color:#6b7280">Por tu seguridad, no compartas tu contraseña.</p>
                 </td></tr></table>
                 </td></tr></table>
                 </body></html>
-                """.formatted(name, intro, stores, esc(e.email()), esc(e.password()), portal);
+                """.formatted(name, intro, stores, esc(e.email()), esc(e.password()), codeRow, portal);
     }
 
     private static String button(String url, String label) {
