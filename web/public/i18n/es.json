@@ -681,7 +681,31 @@
     "deleteError": "No se pudo eliminar el departamento.",
     "created": "Departamento creado.",
     "updated": "Departamento actualizado.",
-    "saveError": "No se pudo guardar el departamento."
+    "saveError": "No se pudo guardar el departamento.",
+    "picker": {
+      "search": "Buscar por nombre o número",
+      "site": "Centro",
+      "allSites": "Todos los centros",
+      "filter": "Mostrar",
+      "filters": {
+        "all": "Todos",
+        "none": "Sin departamento",
+        "other": "En otro departamento",
+        "selected": "Elegidos"
+      },
+      "selectedCount": "{{n}} elegidos de {{total}}",
+      "selectVisible": "Elegir los {{n}} que se ven",
+      "clear": "Quitar todos",
+      "inOther": "En {{name}}",
+      "moves": "Se mueve desde {{name}}",
+      "noResults": "Nadie coincide con la búsqueda o el filtro.",
+      "pasteOpen": "Pegar números de empleado",
+      "pasteLabel": "Números de empleado",
+      "pasteHint": "Pega una columna de Excel, o sepáralos con comas.",
+      "pasteApply": "Agregar a la lista",
+      "pasteResult": "{{added}} agregados, {{already}} ya estaban elegidos.",
+      "pasteNotFound": "{{n}} no se encontraron: {{codes}}"
+    }
   },
   "projects": {
     "title": "Proyectos",
