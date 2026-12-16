@@ -155,12 +155,10 @@ class NxChip extends StatelessWidget {
             const SizedBox(width: NxTokens.space1),
           ],
           Flexible(
-            // Un estado es información crítica: si no cabe en una línea se parte en dos antes de
-            // recortarse.
+            // Un estado es información crítica: si no cabe en una línea se parte en las que haga
+            // falta, nunca se recorta.
             child: Text(
               label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: NxTokens.textSmallStrong.copyWith(color: tone.fg(c)),
             ),
@@ -189,9 +187,9 @@ class NxIndicador extends StatelessWidget {
         Icon(icon, size: NxTokens.iconSizeSm, color: color),
         const SizedBox(width: NxTokens.space1),
         Flexible(
+          // Dato de contexto (centro de trabajo, GPS): se parte en líneas, no se recorta.
           child: Text(
             label,
-            overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: color,
                   fontFeatures: const [NxTokens.fontFeatureTabular],

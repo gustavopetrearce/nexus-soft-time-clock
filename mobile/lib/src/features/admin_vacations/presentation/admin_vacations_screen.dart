@@ -86,7 +86,8 @@ class _RequestTile extends StatelessWidget {
     final l10n = context.l10n;
     final reason = request.reason?.trim();
     return NxListaFila(
-      title: Text(request.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
+      // El nombre identifica a quién se aprueba: completo, aunque ocupe varias líneas.
+      title: Text(request.displayName),
       subtitle: [
         Text(
           '${fullIsoDate(context, request.startDate)} – ${fullIsoDate(context, request.endDate)} · '
@@ -94,7 +95,7 @@ class _RequestTile extends StatelessWidget {
           style: const TextStyle(fontFeatures: [NxTokens.fontFeatureTabular]),
         ),
         if (reason != null && reason.isNotEmpty) Text(reason, maxLines: 1, overflow: TextOverflow.ellipsis),
-        if (request.cancellationPending) Text(l10n.adminVacationsCancelRequested, maxLines: 1),
+        if (request.cancellationPending) Text(l10n.adminVacationsCancelRequested),
       ],
       trailing: NxChip(label: vacationStatusLabel(l10n, request.status), tone: vacationStatusTone(request.status)),
       onTap: onTap,

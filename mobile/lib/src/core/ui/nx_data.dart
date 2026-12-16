@@ -220,8 +220,9 @@ class NxDatoFila extends StatelessWidget {
                       fontWeight: NxTokens.fontWeightSemibold,
                       // Cifras tabulares solo en valores numéricos (fechas, teléfonos): en texto
                       // separan los guiones.
-                      fontFeatures:
-                          RegExp(r'^[\d\s/+()-]+$').hasMatch(shown) ? const [NxTokens.fontFeatureTabular] : null,
+                      fontFeatures: RegExp(r'^[\d\s/+()-]+$').hasMatch(shown)
+                          ? const [NxTokens.fontFeatureTabular]
+                          : null,
                     ),
                   ),
                 ],
@@ -328,9 +329,8 @@ class NxCampoFecha extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
+                          // Una fecha elegida no se recorta: con letra grande se parte en líneas.
                           text ?? placeholder ?? '',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: text == null ? c.textPlaceholder : c.textPrimary,
                             fontFeatures: const [NxTokens.fontFeatureTabular],

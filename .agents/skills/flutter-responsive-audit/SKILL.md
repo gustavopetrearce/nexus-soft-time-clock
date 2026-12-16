@@ -61,6 +61,20 @@ Tamaños sintéticos, no afirmaciones sobre modelos físicos. Combinar casos rep
 5. Ejecutar desde `mobile/`: `flutter analyze`, `flutter test` y pruebas focalizadas. Generar l10n/Drift solo si corresponde. No ocultar errores ni actualizar snapshots sin explicar cambios.
 6. En emulador/dispositivo Android, comprobar navegación de tres botones y gestos, edge-to-edge, IME y rotación soportada. En simulador o dispositivo iOS verificar modelos con y sin indicador Home, notch/Dynamic Island, teclado, hojas modales, escalado de texto y orientación soportada. Probar iPad si el proyecto lo soporta. Usar simulador con Xcode y `flutter devices` / `flutter test integration_test -d <device-id>` si existen pruebas adecuadas. Registrar versión de SO, dispositivo y resultados; verificar VoiceOver y TalkBack manualmente cuando sea posible. Los widget tests sintéticos no sustituyen integración real con barras del SO. Si no hay macOS/Xcode, marcar iOS como pendiente de validación nativa, no como aprobado. No declarar pruebas físicas ejecutadas si no se dispone de entorno.
 
+## Lecciones de este repositorio
+
+- Arnés existente: `mobile/test/support/responsive_harness.dart` (12 viewports con insets reales de Android 3 botones/gestos, iPhone con Home/notch, iPad, tablet y horizontal; `textScales` 1.0–2.0; `auditedRoutes` con overrides y estados `DataState.full/empty/error/loading`). Regresión en `mobile/test/responsive_regression_test.dart`. Al agregar una ruta, sumarla a `auditedRoutes` con sus estados; no crear otro arnés.
+- Cargar la fuente real (`setUpAll(loadAppFonts)`, Inter desde `assets/fonts/`): la fuente de prueba de Flutter es más ancha y exagera recortes.
+- Detectar recortes con `RenderParagraph.didExceedMaxLines` sobre `tester.allRenderObjects`, no a ojo. Excepciones aceptadas y documentadas en la prueba: título del AppBar, selector de fecha de Material y vistas previas de notas libres en listas (texto completo en su hoja).
+- Límites de los componentes compartidos: `NxListaFila` da al trailing ≤ 40 % del ancho; `NxHoja` limita el encabezado al 30 % del alto con scroll propio; `NxChip`, `NxBoton`, `NxIndicador` y `NxCampoFecha` se parten en líneas y nunca usan ellipsis; los nombres de personas en bandejas de aprobación no se recortan.
+- Teclado: simular con `tester.view.viewInsets` y `padding.bottom = 0`; en horizontal usar ~55 % del alto. Probar cada formulario recién abierto y tras enviarlo vacío (errores de validación).
+- Alcance real de una acción: `ensureVisible` + esperar el scroll + `find...hitTestable()`. Con varios `Scrollable` en pantalla, pasar `scrollable:` explícito a `scrollUntilVisible`.
+- Campos `NxCampoFecha` obligatorios muestran «Etiqueta *» y se abren tocando la caja (ícono), no la etiqueta. El selector de fecha de Material muestra «ACEPTAR» en mayúsculas.
+- Los permisos de los usuarios simulados deben coincidir con los getters de `Me` (`permit:request`, `permit:manage`, `vacation:approve`); si no, se ocultan botones y la auditoría da falsos verdes.
+- Escáner QR: se monta en widget test (la cámara no inicia); el marco se dimensiona por alto disponible para que en horizontal no tape la instrucción ni la barra.
+- Validar también guías de Flutter (`androidTapTargetGuideline`, `iOSTapTargetGuideline`, `labeledTapTargetGuideline`, `textContrastGuideline`) en claro y oscuro.
+- No correr `dart format` sobre carpetas completas: reformatea código ajeno y ensucia el diff.
+
 ## Criterios de salida
 
 - Cobertura de todas las rutas y componentes compartidos mediante inventario y evidencia; registrar explícitamente cualquier exclusión o limitación.

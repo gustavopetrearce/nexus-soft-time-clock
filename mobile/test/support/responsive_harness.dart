@@ -1,10 +1,14 @@
 // Arnés de la auditoría responsive (skill flutter-responsive-audit): monta cada ruta con datos
 // sintéticos largos en la matriz de tamaños, insets del sistema y escala de texto, y reporta los
 // desbordamientos. Los tamaños son lógicos y sintéticos: no sustituyen un dispositivo real.
+import 'dart:async';
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart' hide Viewport;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexus_time_clock/l10n/app_localizations.dart';
@@ -106,6 +110,8 @@ void resetViewport(WidgetTester tester) {
 // ---------------------------------------------------------------- datos sintéticos largos
 
 const longName = 'María Guadalupe Hernández de la Fuente Rodríguez';
+/// Inicio de [longNote]: su vista previa de una línea en las listas es un recorte aceptado.
+const notePreviewPrefix = 'Cita médica de especialidad';
 const longNote = 'Cita médica de especialidad en la clínica del IMSS al otro lado de la ciudad; '
     'regreso en cuanto termine y repongo el tiempo el sábado si hace falta.';
 
@@ -195,144 +201,184 @@ class _Notices extends NotificationRepository {
   Future<void> markAllRead() async {}
 }
 
+/// Estado de los datos remotos con que se monta una ruta.
+enum DataState { full, empty, error, loading }
+
+/// [full] o [empty] según el estado; error de red o una carga que nunca termina.
+Future<T> data<T>(DataState s, T full, T empty) => switch (s) {
+      DataState.full => Future.value(full),
+      DataState.empty => Future.value(empty),
+      DataState.error => Future.error(DioException(requestOptions: RequestOptions(path: '/'))),
+      DataState.loading => Completer<T>().future,
+    };
+
 class _History extends AttendanceHistoryService {
-  _History() : super(Dio());
+  _History(this.state) : super(Dio());
+
+  final DataState state;
 
   @override
-  Future<List<AttendanceRecord>> myHistory({DateTime? from, DateTime? to, int limit = 100}) async => [
-        for (var i = 0; i < 12; i++) record(i.isEven ? 'ENTRADA' : 'SALIDA', 60 * 24 * i + 5),
-      ];
+  Future<List<AttendanceRecord>> myHistory({DateTime? from, DateTime? to, int limit = 100}) =>
+      data(state, [for (var i = 0; i < 12; i++) record(i.isEven ? 'ENTRADA' : 'SALIDA', 60 * 24 * i + 5)], const []);
 }
 
 class _AdminPermits extends AdminPermitRepository {
-  _AdminPermits() : super(Dio());
+  _AdminPermits(this.state) : super(Dio());
+
+  final DataState state;
 
   @override
-  Future<PagedPermits> pending({int page = 0, int size = 20}) async => PagedPermits.fromJson({
-        'content': [for (var i = 0; i < 6; i++) _permitJson(i, 'PENDING')],
-        'page': 0,
-        'totalElements': 6,
-      });
+  Future<PagedPermits> pending({int page = 0, int size = 20}) => data(
+        state,
+        PagedPermits.fromJson({
+          'content': [for (var i = 0; i < 6; i++) _permitJson(i, 'PENDING')],
+          'page': 0,
+          'totalElements': 6,
+        }),
+        PagedPermits.fromJson(const {'content': [], 'page': 0, 'totalElements': 0}),
+      );
 }
 
 class _AdminVacations extends AdminVacationRepository {
-  _AdminVacations() : super(Dio());
+  _AdminVacations(this.state) : super(Dio());
+
+  final DataState state;
 
   @override
-  Future<PagedVacations> list({int page = 0, int size = 20, String? status, bool cancellationPending = false}) async =>
-      PagedVacations.fromJson({
-        'content': [for (var i = 0; i < 6; i++) _vacationJson(i, 'PENDING')],
-        'page': 0,
-        'totalElements': 6,
-        'totalPages': 1,
-      });
+  Future<PagedVacations> list({int page = 0, int size = 20, String? status, bool cancellationPending = false}) => data(
+        state,
+        PagedVacations.fromJson({
+          'content': [for (var i = 0; i < 6; i++) _vacationJson(i, 'PENDING')],
+          'page': 0,
+          'totalElements': 6,
+          'totalPages': 1,
+        }),
+        PagedVacations.fromJson(const {'content': [], 'page': 0, 'totalElements': 0, 'totalPages': 0}),
+      );
 }
 
-/// Una ruta auditada: su pantalla y lo que necesita para montarse sin red.
+typedef RouteOverrides = List<Override> Function(SharedPreferences prefs, AppDatabase db, DataState state);
+
+/// Una ruta auditada: su pantalla, lo que necesita para montarse sin red y los estados de datos
+/// que tiene (las que no dependen del servidor solo tienen [DataState.full]).
 class AuditedRoute {
-  const AuditedRoute(this.path, this.screen, this.overrides);
+  const AuditedRoute(this.path, this.screen, this.overrides, {this.states = DataState.values});
 
   final String path;
   final Widget screen;
-  final List<Override> Function(SharedPreferences prefs, AppDatabase db) overrides;
+  final RouteOverrides overrides;
+  final List<DataState> states;
 }
 
-List<Override> _session(SharedPreferences prefs) => [
+List<Override> _session(SharedPreferences prefs, [DataState state = DataState.full]) => [
       sharedPreferencesProvider.overrideWithValue(prefs),
       meProvider.overrideWith((ref) async => me()),
-      myProfileProvider.overrideWith((ref) async => profile()),
+      myProfileProvider.overrideWith((ref) => data(state, profile(), profile())),
     ];
+
+const _justData = [DataState.full];
 
 final auditedRoutes = <AuditedRoute>[
   AuditedRoute(
       '/login',
       const LoginScreen(),
-      (prefs, db) => [
+      (prefs, db, s) => [
             sharedPreferencesProvider.overrideWithValue(prefs),
             authControllerProvider.overrideWith(_Unauthenticated.new),
-          ]),
+          ],
+      states: _justData),
   AuditedRoute(
       '/',
       const HomeScreen(),
-      (prefs, db) => [
-            ..._session(prefs),
-            todayAttendanceProvider.overrideWith((ref) async => TodayAttendance(lastRecord: record('ENTRADA', 95))),
+      (prefs, db, s) => [
+            ..._session(prefs, s),
+            todayAttendanceProvider.overrideWith(
+                (ref) => data(s, TodayAttendance(lastRecord: record('ENTRADA', 95)), const TodayAttendance())),
             attendanceControllerProvider.overrideWith(_IdleAttendance.new),
-            unreadNoticesProvider.overrideWith((ref) async => 128),
+            unreadNoticesProvider.overrideWith((ref) => data(s, 128, 0)),
           ]),
   AuditedRoute(
       '/attendance',
       const AttendanceScreen(),
-      (prefs, db) => [
+      (prefs, db, s) => [
             ..._session(prefs),
             attendanceControllerProvider.overrideWith(_IdleAttendance.new),
-            gpsReadingProvider.overrideWith((ref) => Stream.value(const GpsReading(enabled: true, accuracyM: 5))),
-            enabledIntermediateEventTypesProvider.overrideWith((ref) async => const [
+            gpsReadingProvider.overrideWith((ref) => Stream.value(s == DataState.error
+                ? const GpsReading(enabled: false)
+                : const GpsReading(enabled: true, accuracyM: 5))),
+            enabledIntermediateEventTypesProvider.overrideWith((ref) => data(s, const [
                   AttendanceEventTypeSetting(eventType: 'INICIO_DESCANSO', enabled: true, label: 'Inicio de descanso'),
                   AttendanceEventTypeSetting(eventType: 'FIN_DESCANSO', enabled: true, label: 'Fin de descanso'),
-                ]),
-            todayAttendanceProvider.overrideWith((ref) async => TodayAttendance(lastRecord: record('ENTRADA', 95))),
-            breakOptionsProvider.overrideWith((ref) async => [
+                ], const <AttendanceEventTypeSetting>[])),
+            todayAttendanceProvider.overrideWith(
+                (ref) => data(s, TodayAttendance(lastRecord: record('ENTRADA', 95)), const TodayAttendance())),
+            breakOptionsProvider.overrideWith((ref) => data(s, [
                   breakOption('d', 'Desayuno con compañeros de turno'),
                   breakOption('c', 'Comida'),
                   breakOption('p', 'Pausa activa'),
-                ]),
+                ], const <BreakOption>[])),
           ]),
   AuditedRoute(
       '/attendance/history',
       const AttendanceHistoryScreen(),
-      (prefs, db) => [
+      (prefs, db, s) => [
             ..._session(prefs),
-            attendanceHistoryServiceProvider.overrideWithValue(_History()),
+            attendanceHistoryServiceProvider.overrideWithValue(_History(s)),
             appDatabaseProvider.overrideWithValue(db),
           ]),
   AuditedRoute(
       '/profile',
       const ProfileScreen(),
-      (prefs, db) => [
-            ..._session(prefs),
-            myContractProvider.overrideWith(
-              (ref) async => const MyContract(
-                  type: 'PROJECT',
-                  startsOn: '2026-01-01',
-                  endsOn: '2027-06-30',
-                  projectCode: 'PRY-2026-ALMACEN-NORTE',
-                  projectName: 'Implementación del almacén automatizado Norte'),
-            ),
+      (prefs, db, s) => [
+            ..._session(prefs, s),
+            myContractProvider.overrideWith((ref) => data<MyContract?>(
+                s,
+                const MyContract(
+                    type: 'PROJECT',
+                    startsOn: '2026-01-01',
+                    endsOn: '2027-06-30',
+                    projectCode: 'PRY-2026-ALMACEN-NORTE',
+                    projectName: 'Implementación del almacén automatizado Norte'),
+                null)),
           ]),
-  AuditedRoute('/profile/change-password', const ChangePasswordScreen(), (prefs, db) => _session(prefs)),
+  AuditedRoute('/profile/change-password', const ChangePasswordScreen(), (prefs, db, s) => _session(prefs),
+      states: _justData),
   AuditedRoute(
       '/vacations',
       const VacationsScreen(),
-      (prefs, db) => [
+      (prefs, db, s) => [
             ..._session(prefs),
-            vacationSummaryProvider.overrideWith((ref) async => VacationSummary.fromJson(const {
+            vacationSummaryProvider.overrideWith((ref) => data(
+                s,
+                VacationSummary.fromJson(const {
                   'yearsOfService': 7,
                   'entitledDays': 20,
                   'takenDays': 12,
                   'pendingDays': 4,
                   'availableDays': 4,
-                })),
-            myVacationsProvider.overrideWith((ref) async => [
-                  for (final s in ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'])
-                    MyVacationRequest.fromJson(_vacationJson(s.length, s)),
-                ]),
+                }),
+                VacationSummary.fromJson(const {}))),
+            myVacationsProvider.overrideWith((ref) => data(s, [
+                  for (final st in ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'])
+                    MyVacationRequest.fromJson(_vacationJson(st.length, st)),
+                ], const <MyVacationRequest>[])),
           ]),
   AuditedRoute(
       '/permits',
       const PermitsScreen(),
-      (prefs, db) => [
+      (prefs, db, s) => [
             ..._session(prefs),
-            myPermitsProvider.overrideWith((ref) async => [
-                  for (final s in ['PENDING', 'APPROVED', 'REJECTED']) MyPermit.fromJson(_permitJson(s.length % 7, s)),
-                ]),
+            myPermitsProvider.overrideWith((ref) => data(s, [
+                  for (final st in ['PENDING', 'APPROVED', 'REJECTED'])
+                    MyPermit.fromJson(_permitJson(st.length % 7, st))
+                ], const <MyPermit>[])),
           ]),
   AuditedRoute(
       '/sanctions',
       const SanctionsScreen(),
-      (prefs, db) => [
+      (prefs, db, s) => [
             ..._session(prefs),
-            mySanctionsProvider.overrideWith((ref) async => [
+            mySanctionsProvider.overrideWith((ref) => data(s, [
                   for (var i = 0; i < 3; i++)
                     MySanction.fromJson({
                       'id': 's$i',
@@ -346,15 +392,15 @@ final auditedRoutes = <AuditedRoute>[
                       'suspensionStart': '2026-12-01',
                       'suspensionEnd': '2026-12-03',
                     }),
-                ]),
+                ], const <MySanction>[])),
           ]),
   AuditedRoute(
       '/notifications',
       const NotificationsScreen(),
-      (prefs, db) => [
+      (prefs, db, s) => [
             ..._session(prefs),
             notificationRepositoryProvider.overrideWithValue(_Notices()),
-            myNoticesProvider.overrideWith((ref) async => [
+            myNoticesProvider.overrideWith((ref) => data(s, [
                   for (var i = 0; i < 8; i++)
                     AppNotice(
                       type: 'PERMIT_DECIDED',
@@ -363,32 +409,42 @@ final auditedRoutes = <AuditedRoute>[
                       read: i > 2,
                       createdAt: DateTime(2026, 12, 15, 9, i),
                     ),
-                ]),
+                ], const <AppNotice>[])),
           ]),
   AuditedRoute(
       '/admin/permits',
       const AdminPermitsScreen(),
-      (prefs, db) => [
+      (prefs, db, s) => [
             ..._session(prefs),
-            adminPermitRepositoryProvider.overrideWithValue(_AdminPermits()),
+            adminPermitRepositoryProvider.overrideWithValue(_AdminPermits(s)),
           ]),
   AuditedRoute(
       '/admin/vacations',
       const AdminVacationsScreen(),
-      (prefs, db) => [
+      (prefs, db, s) => [
             ..._session(prefs),
-            adminVacationRepositoryProvider.overrideWithValue(_AdminVacations()),
+            adminVacationRepositoryProvider.overrideWithValue(_AdminVacations(s)),
           ]),
 ];
 
+/// Carga Inter (la fuente real de la app): con la fuente de prueba de Flutter, más ancha, los
+/// textos parecerían recortarse donde en un equipo no se recortan.
+Future<void> loadAppFonts() async {
+  final loader = FontLoader('Inter Variable');
+  for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+    loader.addFont(File('assets/fonts/Inter-$w.ttf').readAsBytes().then((b) => ByteData.view(b.buffer)));
+  }
+  await loader.load();
+}
+
 /// Monta [route] y espera a que cargue. Devuelve la base para cerrarla.
 Future<AppDatabase> pumpRoute(WidgetTester tester, AuditedRoute route,
-    {Locale locale = const Locale('es'), ThemeData? theme}) async {
+    {Locale locale = const Locale('es'), ThemeData? theme, DataState state = DataState.full}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final db = AppDatabase.forTesting(DatabaseConnection(NativeDatabase.memory()));
   await tester.pumpWidget(ProviderScope(
-    overrides: route.overrides(prefs, db),
+    overrides: route.overrides(prefs, db, state),
     child: MaterialApp(
       locale: locale,
       theme: theme ?? buildLightTheme(),
