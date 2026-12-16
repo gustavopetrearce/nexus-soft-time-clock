@@ -82,6 +82,59 @@ class AuthenticationServiceTest {
         assertThat(user.failedLoginCount()).isEqualTo(1);
     }
 
+    private User lockedUser(Instant lockedUntil) {
+        return new User(UUID.randomUUID(), tenantId, false, Email.of("admin@demo.com"),
+                "hash", "Ana", "Admin", UserStatus.LOCKED, 5, lockedUntil, Set.of());
+    }
+
+    private void found(User user) {
+        when(companies.resolveActiveTenant("DEMO")).thenReturn(Optional.of(tenantId));
+        when(users.findByTenantAndEmail(tenantId, Email.of("admin@demo.com"))).thenReturn(Optional.of(user));
+    }
+
+    @Test
+    void login_conBloqueoVencido_entraYLimpiaElBloqueo() {
+        User user = lockedUser(Instant.parse("2026-07-21T09:45:00Z"));   // venció hace 15 min
+        found(user);
+        when(passwordHasher.matches("secret", "hash")).thenReturn(true);
+        when(accessTokenIssuer.issue(user)).thenReturn(new IssuedToken("access-jwt", 900));
+        when(opaqueTokens.generate()).thenReturn("raw-refresh");
+        when(opaqueTokens.hash("raw-refresh")).thenReturn("hashed-refresh");
+
+        service.login(new LoginCommand("DEMO", "admin@demo.com", "secret", "1.1.1.1", "junit"));
+
+        assertThat(user.status()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(user.failedLoginCount()).isZero();
+        assertThat(user.lockedUntil()).isNull();
+    }
+
+    @Test
+    void login_conBloqueoVencidoYPasswordIncorrecta_cuentaDesdeCeroSinRebloquear() {
+        User user = lockedUser(Instant.parse("2026-07-21T09:45:00Z"));
+        found(user);
+        when(passwordHasher.matches("wrong", "hash")).thenReturn(false);
+
+        assertThatThrownBy(() ->
+                service.login(new LoginCommand("DEMO", "admin@demo.com", "wrong", "1.1.1.1", "junit")))
+                .isInstanceOf(InvalidCredentialsException.class);
+
+        assertThat(user.status()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(user.failedLoginCount()).isEqualTo(1);
+    }
+
+    @Test
+    void login_conBloqueoManualSinFecha_noEntraAunqueLaPasswordSeaCorrecta() {
+        User user = lockedUser(null);
+        found(user);
+
+        assertThatThrownBy(() ->
+                service.login(new LoginCommand("DEMO", "admin@demo.com", "secret", "1.1.1.1", "junit")))
+                .isInstanceOf(InvalidCredentialsException.class);
+
+        assertThat(user.status()).isEqualTo(UserStatus.LOCKED);
+        verifyNoInteractions(accessTokenIssuer);
+    }
+
     @Test
     void changePassword_conActualCorrecta_persisteNuevoHash() {
         User user = activeUser();
