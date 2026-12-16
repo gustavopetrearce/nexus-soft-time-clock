@@ -681,7 +681,33 @@
     "deleteError": "The department could not be deleted.",
     "created": "Department created.",
     "updated": "Department updated.",
-    "saveError": "The department could not be saved."
+    "saveError": "The department could not be saved.",
+    "picker": {
+      "search": "Search by name or number",
+      "site": "Site",
+      "allSites": "All sites",
+      "filter": "Show",
+      "filters": {
+        "all": "All",
+        "none": "No department",
+        "other": "In another department",
+        "selected": "Selected"
+      },
+      "selectedCount": "{{n}} selected of {{total}}",
+      "selectVisible": "Select the {{n}} shown",
+      "clear": "Clear all",
+      "inOther": "In {{name}}",
+      "moves": "Moves from {{name}}",
+      "noResults": "No one matches the search or filter.",
+      "pasteOpen": "Paste employee numbers",
+      "pasteLabel": "Employee numbers",
+      "pasteHint": "Paste an Excel column, or separate them with commas.",
+      "pasteApply": "Add to the list",
+      "pasteResult": "{{added}} added, {{already}} were already selected.",
+      "pasteNotFound": "{{n}} not found: {{codes}}",
+      "selectedCountOne": "1 selected of {{total}}",
+      "selectVisibleOne": "Select the only one shown"
+    }
   },
   "projects": {
     "title": "Projects",
@@ -934,12 +960,22 @@
       "gpsText": "Records with worse accuracy than this threshold are rejected. Between 5 and 500 meters.",
       "siteless": "Allow clocking in without a work site",
       "sitelessText": "For staff without a fixed site. They clock in with a company QR code: the location is saved but <b>not checked against any geofence</b>, and a photo becomes required even if disabled above. Clocking in at a site keeps working the same.",
-      "lateApproval": "Approve late arrivals",
-      "lateApprovalText": "A late check-in doesn't count as attendance until the supervisor of the employee's department (or HR) approves it. Until then, breaks and check-out can't be registered. With an approved late-arrival permit, the check-in counts right away.",
+      "lateApproval": "Check-in after the grace period",
+      "lateApprovalText": "What happens when an employee arrives after their shift grace period. With an approved late-arrival permit for that day they check in normally under any option.",
       "save": "Save policies",
       "loadError": "Could not load the clock-in policies.",
       "saved": "Clock-in policies saved.",
-      "saveError": "Could not save the policies. Check the GPS accuracy (between 5 and 500 m)."
+      "saveError": "Could not save the policies. Check the GPS accuracy (between 5 and 500 m).",
+      "lateMode": {
+        "ALLOW": "Allow",
+        "APPROVAL": "Require approval",
+        "BLOCK": "Block"
+      },
+      "lateModeHint": {
+        "ALLOW": "The check-in counts and is recorded as a late arrival in Incidents.",
+        "APPROVAL": "The check-in waits for their supervisor (or HR) to approve it; meanwhile no breaks or check-out. If rejected, they cannot check in again that day.",
+        "BLOCK": "The app does not accept the check-in. Only an approved late-arrival permit lets them in."
+      }
     },
     "vacation": {
       "text": "Set how many days are granted for each year of seniority.",
@@ -1015,7 +1051,9 @@
       "BREAK_NOT_ALLOWED_FOR_SHIFT": "Break not allowed for the shift",
       "BEACON_NOT_DETECTED": "Site beacon not detected",
       "LATE_APPROVAL_PENDING": "Your late check-in is waiting for your supervisor to approve it",
-      "LATE_NOT_APPROVED": "The supervisor did not approve the late check-in"
+      "LATE_NOT_APPROVED": "The supervisor did not approve the late check-in",
+      "LATE_NOT_ALLOWED": "You arrived after the grace period and your company does not allow check-in without a late-arrival permit",
+      "LATE_DAY_BLOCKED": "Your supervisor rejected your late check-in: you cannot check in to this shift again today"
     }
   },
   "attendanceEvents": {

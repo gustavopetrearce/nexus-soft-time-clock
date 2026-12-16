@@ -29,8 +29,8 @@ public class CompanySettingsService implements CompanySettingsUseCase {
     @Override
     @Transactional
     public CompanySettings update(UUID tenantId, UpdateCommand c) {
-        boolean requireLateApproval = c.requireLateApproval() != null
-                ? c.requireLateApproval() : get(tenantId).requireLateApproval();
+        CompanySettings.LateArrivalMode lateArrivalMode = c.lateArrivalMode() != null
+                ? CompanySettings.LateArrivalMode.parse(c.lateArrivalMode()) : get(tenantId).lateArrivalMode();
         return repository.save(new CompanySettings(
                 tenantId,
                 c.defaultGpsAccuracyMaxM(),
@@ -39,11 +39,12 @@ public class CompanySettingsService implements CompanySettingsUseCase {
                 c.deviceBindingEnabled(),
                 CompanySettings.parseAction(c.deviceBindingAction()),
                 c.sitelessAttendanceEnabled(),
-                requireLateApproval));
+                lateArrivalMode));
     }
 
     private CompanySettings defaultsFor(UUID tenantId) {
         return new CompanySettings(tenantId, 50, false, false, true,
-                CompanySettings.DeviceBindingAction.REJECT, false, true);
+                CompanySettings.DeviceBindingAction.REJECT, false,
+                CompanySettings.LateArrivalMode.APPROVAL);
     }
 }

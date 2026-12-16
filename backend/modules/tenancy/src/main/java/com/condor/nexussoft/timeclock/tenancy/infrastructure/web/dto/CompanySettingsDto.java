@@ -18,10 +18,11 @@ public record CompanySettingsDto(
          */
         boolean sitelessAttendanceEnabled,
         /**
-         * Una ENTRADA con retardo espera la aprobación del supervisor (V47). Nulo = conservar el
-         * valor actual: un portal anterior que no envía el campo no debe apagarlo sin querer.
+         * Qué pasa con una ENTRADA después de la tolerancia (V50): ALLOW (queda como retardo),
+         * APPROVAL (espera al supervisor; si la rechaza, ese día ya no entra) o BLOCK (no se acepta
+         * sin permiso de entrada tarde). Nulo = conservar el valor actual.
          */
-        Boolean requireLateApproval) {
+        @Pattern(regexp = "ALLOW|APPROVAL|BLOCK") String lateArrivalMode) {
 
     public static CompanySettingsDto from(CompanySettings s) {
         return new CompanySettingsDto(
@@ -31,6 +32,6 @@ public record CompanySettingsDto(
                 s.deviceBindingEnabled(),
                 s.deviceBindingAction().name(),
                 s.sitelessAttendanceEnabled(),
-                s.requireLateApproval());
+                s.lateArrivalMode().name());
     }
 }

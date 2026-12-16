@@ -48,6 +48,12 @@ public interface AttendanceRepositoryPort {
     boolean isPendingLateEntry(UUID tenantId, UUID attendanceId);
 
     /**
+     * ¿El supervisor rechazó una ENTRADA con retardo del usuario a este turno desde {@code since}?
+     * (LATE_NOT_APPROVED, V50): ese día ya no vuelve a entrar.
+     */
+    boolean hasRejectedLateEntry(UUID tenantId, UUID userId, UUID shiftId, Instant since);
+
+    /**
      * Marca del tenant por id. {@code serverTime} (opcional) es la clave de partición: si llega, la
      * búsqueda toca una sola partición.
      */

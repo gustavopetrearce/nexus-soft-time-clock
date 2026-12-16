@@ -384,6 +384,8 @@
   "rejectBeaconNotDetected": "no se detectó el beacon del centro",
   "rejectLateApprovalPending": "tu entrada con retardo espera la aprobación de tu supervisor",
   "rejectLateNotApproved": "el supervisor no aprobó tu entrada con retardo",
+  "rejectLateNotAllowed": "llegaste después de la tolerancia y tu empresa no permite checar sin permiso de entrada tarde",
+  "rejectLateDayBlocked": "tu supervisor rechazó tu entrada con retardo: hoy ya no puedes checar este turno",
   "attendanceLateAwaitingApproval": "Llegaste tarde: tu entrada espera la aprobación de tu supervisor. Hasta entonces no puedes registrar descansos ni salida.",
   "reasonBreakAlreadyUsed": "Descanso ya usado hoy",
   "reasonBreakNotAllowed": "Descanso no permitido en el turno",

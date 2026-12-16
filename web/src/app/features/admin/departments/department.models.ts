@@ -18,3 +18,14 @@ export interface DepartmentPerson {
   employeeCode: string | null;
   departmentId: string | null;
 }
+
+/** Colaborador activo con su departamento y centro actuales, para elegir personal en lote. */
+export interface DepartmentCandidate {
+  id: string;
+  fullName: string;
+  employeeCode: string | null;
+  departmentId: string | null;
+  departmentName: string | null;
+  workSiteId: string | null;
+  workSiteName: string | null;
+}

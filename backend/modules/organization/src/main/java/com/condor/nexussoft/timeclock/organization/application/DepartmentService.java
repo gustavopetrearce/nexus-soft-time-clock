@@ -94,6 +94,12 @@ public class DepartmentService implements DepartmentManagementUseCase {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Candidate> candidates(UUID tenantId) {
+        return departments.candidates(tenantId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Person> supervisorOptions(UUID tenantId) {
         return departments.supervisorOptions(tenantId);
     }

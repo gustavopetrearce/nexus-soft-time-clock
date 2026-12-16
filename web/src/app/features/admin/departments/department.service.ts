@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
-import { Department, DepartmentPerson, DepartmentRequest } from './department.models';
+import { Department, DepartmentCandidate, DepartmentPerson, DepartmentRequest } from './department.models';
 
 /** Cliente REST de departamentos (V46). Requiere `department:manage`. */
 @Injectable({ providedIn: 'root' })
@@ -38,6 +38,11 @@ export class DepartmentService {
   /** Reemplaza el personal; quien estaba en otro departamento se mueve a este. */
   replaceMembers(id: string, userIds: string[]): Observable<DepartmentPerson[]> {
     return this.http.put<DepartmentPerson[]>(`${this.base}/${id}/members`, { userIds });
+  }
+
+  /** Todo el personal activo con su departamento y centro, para asignar en lote. */
+  candidates(): Observable<DepartmentCandidate[]> {
+    return this.http.get<DepartmentCandidate[]>(`${this.base}/candidates`);
   }
 
   supervisorOptions(): Observable<DepartmentPerson[]> {

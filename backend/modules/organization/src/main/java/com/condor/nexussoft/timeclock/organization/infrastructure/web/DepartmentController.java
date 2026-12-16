@@ -29,7 +29,7 @@ public class DepartmentController {
 
     public record DepartmentRequest(@NotBlank @Size(max = Department.NAME_MAX) String name, @NotNull UUID supervisorId) {}
 
-    public record MembersRequest(@NotNull @Size(max = 2000) List<UUID> userIds) {}
+    public record MembersRequest(@NotNull @Size(max = 20000) List<UUID> userIds) {}
 
     public record DepartmentResponse(UUID id, String name, UUID supervisorId, String supervisorName, int memberCount) {
         static DepartmentResponse from(DepartmentView v) {
@@ -81,6 +81,20 @@ public class DepartmentController {
     @PutMapping("/{id}/members")
     public List<PersonResponse> replaceMembers(@PathVariable UUID id, @Valid @RequestBody MembersRequest r) {
         return departments.replaceMembers(tenant(), id, r.userIds()).stream().map(PersonResponse::from).toList();
+    }
+
+    public record CandidateResponse(UUID id, String fullName, String employeeCode, UUID departmentId,
+                                    String departmentName, UUID workSiteId, String workSiteName) {
+        static CandidateResponse from(DepartmentManagementUseCase.Candidate c) {
+            return new CandidateResponse(c.id(), c.fullName(), c.employeeCode(), c.departmentId(), c.departmentName(),
+                    c.workSiteId(), c.workSiteName());
+        }
+    }
+
+    /** Todo el personal activo, con su departamento y centro, para asignar en lote. */
+    @GetMapping("/candidates")
+    public List<CandidateResponse> candidates() {
+        return departments.candidates(tenant()).stream().map(CandidateResponse::from).toList();
     }
 
     /** Candidatos a supervisor: usuarios activos que aprueban vacaciones o permisos. */

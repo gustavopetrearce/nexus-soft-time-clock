@@ -2,6 +2,7 @@ package com.condor.nexussoft.timeclock.organization.domain.port.out;
 
 import com.condor.nexussoft.timeclock.organization.domain.Department;
 import com.condor.nexussoft.timeclock.organization.domain.port.in.DepartmentManagementUseCase.DepartmentView;
+import com.condor.nexussoft.timeclock.organization.domain.port.in.DepartmentManagementUseCase.Candidate;
 import com.condor.nexussoft.timeclock.organization.domain.port.in.DepartmentManagementUseCase.Person;
 import java.util.Collection;
 import java.util.List;
@@ -33,6 +34,8 @@ public interface DepartmentRepositoryPort {
     void removeMember(UUID tenantId, UUID departmentId, UUID userId);
 
     List<Person> supervisorOptions(UUID tenantId);
+
+    List<Candidate> candidates(UUID tenantId);
 
     boolean isEligibleSupervisor(UUID tenantId, UUID userId);
 }

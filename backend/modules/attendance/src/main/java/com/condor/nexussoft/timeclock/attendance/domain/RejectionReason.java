@@ -29,5 +29,9 @@ public enum RejectionReason {
     /** La ENTRADA de la jornada tuvo retardo y espera la aprobación del supervisor (V47). */
     LATE_APPROVAL_PENDING,
     /** El supervisor no aprobó la ENTRADA con retardo: no cuenta como asistencia (V47). */
-    LATE_NOT_APPROVED
+    LATE_NOT_APPROVED,
+    /** La empresa no admite entradas después de la tolerancia sin permiso de entrada tarde (V50). */
+    LATE_NOT_ALLOWED,
+    /** El supervisor ya rechazó hoy su entrada con retardo a este turno: no vuelve a entrar (V50). */
+    LATE_DAY_BLOCKED
 }
