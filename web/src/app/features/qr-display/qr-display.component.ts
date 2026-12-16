@@ -33,7 +33,7 @@ const REFRESH_SLACK_MS = 300;
       .qr { width: min(80vmin, 640px); aspect-ratio: 1; }
       .qr img { width: 100%; height: 100%; image-rendering: pixelated; }
       .barra { width: min(80vmin, 640px); height: 8px; border-radius: 4px; overflow: hidden;
-               background: var(--nx-color-border-subtle, #e5e7eb); }
+               background: var(--nx-color-border-default, #e5e7eb); }
       .barra span { display: block; height: 100%; background: var(--nx-color-action-primary, #2563eb);
                     transition: width 1s linear; }
       .aviso { display: flex; align-items: center; gap: 8px; }
