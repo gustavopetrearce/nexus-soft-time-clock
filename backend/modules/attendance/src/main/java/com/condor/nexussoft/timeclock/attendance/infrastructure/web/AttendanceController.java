@@ -1,6 +1,7 @@
 package com.condor.nexussoft.timeclock.attendance.infrastructure.web;
 
 import com.condor.nexussoft.timeclock.attendance.domain.port.in.BreakOptionsUseCase;
+import com.condor.nexussoft.timeclock.attendance.domain.port.in.MyShiftsUseCase;
 import com.condor.nexussoft.timeclock.attendance.domain.port.in.CancelAttendanceUseCase;
 import com.condor.nexussoft.timeclock.attendance.domain.port.in.CancelAttendanceUseCase.CancelledAttendance;
 import com.condor.nexussoft.timeclock.attendance.domain.port.in.RegisterAttendanceUseCase;
@@ -33,12 +34,15 @@ public class AttendanceController {
     private final RegisterAttendanceUseCase attendance;
     private final CancelAttendanceUseCase cancellation;
     private final BreakOptionsUseCase breakOptions;
+    private final MyShiftsUseCase myShifts;
 
     public AttendanceController(RegisterAttendanceUseCase attendance, CancelAttendanceUseCase cancellation,
-                                BreakOptionsUseCase breakOptions) {
+                                BreakOptionsUseCase breakOptions,
+                                MyShiftsUseCase myShifts) {
         this.attendance = attendance;
         this.cancellation = cancellation;
         this.breakOptions = breakOptions;
+        this.myShifts = myShifts;
     }
 
     /**
@@ -50,6 +54,18 @@ public class AttendanceController {
     public List<BreakOptionDto> myBreakOptions() {
         return breakOptions.optionsFor(TenantContext.require(), currentUserId()).stream()
                 .map(BreakOptionDto::from).toList();
+    }
+
+    /** Turnos propios de las próximas 24 h: la app programa el aviso de entrada y su cuenta regresiva. */
+    @GetMapping("/me/upcoming-shifts")
+    @PreAuthorize("isAuthenticated()")
+    public List<UpcomingShiftDto> myUpcomingShifts() {
+        return myShifts.upcoming(TenantContext.require(), currentUserId()).stream()
+                .map(s -> new UpcomingShiftDto(s.name(), s.start(), s.end()))
+                .toList();
+    }
+
+    public record UpcomingShiftDto(String name, Instant startsAt, Instant endsAt) {
     }
 
     @PostMapping

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/i18n/l10n.dart';
 import '../core/i18n/locale_controller.dart';
 import '../core/theme/theme_mode_controller.dart';
+import '../features/attendance/application/shift_live_sync.dart';
 import 'router.dart';
 import 'theme.dart';
 
@@ -18,6 +19,8 @@ class NexusTimeClockApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
+    // Cuenta regresiva del turno y avisos de entrada, descanso y salida en el teléfono.
+    ref.listen(shiftLiveSyncProvider, (_, __) {});
     return MaterialApp.router(
       onGenerateTitle: (context) => context.l10n.appTitle,
       debugShowCheckedModeBanner: false,

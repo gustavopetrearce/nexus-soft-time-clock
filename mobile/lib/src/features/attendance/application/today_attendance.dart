@@ -76,6 +76,9 @@ class TodayAttendance {
   /// Evento más reciente de hoy, contando la cola local.
   String? get lastEventType => _pendingIsLatest ? lastPending!.eventType : lastRecord?.eventType;
 
+  /// Hora del evento más reciente de hoy, contando la cola local.
+  DateTime? get lastEventTime => _pendingIsLatest ? lastPending!.deviceTime : lastRecord?.serverTime;
+
   /// La entrada de hoy llegó con retardo y espera la aprobación del supervisor (V47): el servidor
   /// rechaza cualquier otra marca hasta que se decida, así que no se ofrecen.
   bool get awaitingLateApproval =>

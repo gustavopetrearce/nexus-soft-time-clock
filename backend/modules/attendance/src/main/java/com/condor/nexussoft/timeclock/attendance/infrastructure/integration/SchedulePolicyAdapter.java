@@ -93,6 +93,32 @@ public class SchedulePolicyAdapter implements SchedulePolicyPort {
                 : ScheduleDecision.outOfWindow(best.shiftId());
     }
 
+    @Override
+    public List<ShiftSlot> upcoming(UUID tenantId, UUID userId, Instant now, Instant until) {
+        Map<ZoneKey, ZoneId> zoneCache = new HashMap<>();
+        Map<UUID, Boolean> activeSchedules = new HashMap<>();
+        List<ShiftSlot> slots = new java.util.ArrayList<>();
+        for (ShiftAssignment a : scheduling.listAssignments(tenantId, userId)) {
+            Shift shift = safeShift(tenantId, a.shiftId());
+            if (shift == null
+                    || !activeSchedules.computeIfAbsent(shift.scheduleId(), id -> isScheduleActive(tenantId, id))) {
+                continue;
+            }
+            ZoneId zone = zoneCache.computeIfAbsent(new ZoneKey(shift.scheduleId(), a.workSiteId()),
+                    k -> zones.resolve(tenantId, k.scheduleId(), k.workSiteId()));
+            for (Occurrence o : ScheduleWindowValidator.candidateOccurrences(
+                    shift.startTime(), shift.endTime(), shift.crossesMidnight(), LocalDateTime.ofInstant(now, zone))) {
+                Instant start = o.start().atZone(zone).toInstant();
+                Instant end = o.end().atZone(zone).toInstant();
+                if (a.appliesOn(o.businessDate()) && end.isAfter(now) && start.isBefore(until)) {
+                    slots.add(new ShiftSlot(shift.name(), start, end));
+                }
+            }
+        }
+        slots.sort(java.util.Comparator.comparing(ShiftSlot::start));
+        return slots;
+    }
+
     private Candidate candidateFor(Shift shift, Occurrence occurrence, AttendanceEventType eventType,
                                    LocalDateTime nowLocal) {
         // RN-16: tardanza sobre inicio + tolerancia de la aparición concreta, no de la hora suelta.

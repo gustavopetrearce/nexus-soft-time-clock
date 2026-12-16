@@ -377,5 +377,16 @@
   "sanctionsVoidReason": "Voided: {reason}",
   "@sanctionsVoidReason": { "placeholders": {"reason": {"type": "String"}} },
   "sanctionsIssuedBy": "Opened by {name}",
-  "@sanctionsIssuedBy": { "placeholders": {"name": {"type": "String"}} }
+  "@sanctionsIssuedBy": { "placeholders": {"name": {"type": "String"}} },
+  "liveEntryAt": "Clock in at {time}",
+  "liveShiftEndsAt": "Clock out at {time}",
+  "liveBreakEndsAt": "Back at {time}",
+  "reminderEntryTitle": "Your shift starts in 10 minutes",
+  "reminderEntryBody": "{shift} · {time}",
+  "reminderBreakTitle": "Your break is over: {name}",
+  "reminderBreakBody": "Record the end of your break.",
+  "reminderExitTitle": "Time to clock out",
+  "reminderExitBody": "Record your clock-out from {shift}.",
+  "liveChannelName": "Current shift",
+  "reminderChannelName": "Shift reminders"
 }

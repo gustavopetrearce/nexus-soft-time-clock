@@ -15,6 +15,16 @@ public interface SchedulePolicyPort {
      */
     ScheduleDecision check(UUID tenantId, UUID userId, UUID workSiteId, AttendanceEventType eventType, Instant at);
 
+    /** Una aparición de turno ya fechada, para avisos en el teléfono. */
+    record ShiftSlot(String name, Instant start, Instant end) {
+    }
+
+    /**
+     * Apariciones de los turnos vigentes del colaborador que aún no terminan y empiezan antes de
+     * {@code until}, ordenadas por inicio. Respeta días de la semana, rotación y horarios inactivos.
+     */
+    java.util.List<ShiftSlot> upcoming(UUID tenantId, UUID userId, Instant now, Instant until);
+
     enum Outcome {
         /** El colaborador no tiene turno asignado vigente en ese centro → sin restricción horaria. */
         NO_SCHEDULE,

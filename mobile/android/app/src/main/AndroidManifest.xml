@@ -26,6 +26,8 @@
 
     <!-- Notificaciones push (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Reprogramar los avisos de entrada, fin de descanso y salida tras reiniciar el teléfono. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Salvaguarda: ninguna dependencia actual pide estos permisos desde que se
          retiró firebase_analytics, así que estas tres líneas no quitan nada hoy.
@@ -72,6 +74,15 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Avisos programados de turno (flutter_local_notifications). -->
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
     </application>
 
     <!-- Consultas de intents (requerido por el text processing de Flutter en Android 11+) -->
