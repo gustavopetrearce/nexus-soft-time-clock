@@ -31,19 +31,31 @@ public interface SchedulePolicyPort {
      * {@code shiftId} es el turno al que se atribuye la marca —también cuando cae fuera de su
      * ventana, para que el rechazo diga contra qué turno se midió— y es {@code null} solo cuando el
      * colaborador no tiene ninguno vigente.
+     * {@code overtimeExit}: SALIDA fuera de ventana posterior al fin del turno de alguien que genera
+     * tiempo extra según la política de su centro o empresa (V43). Es extra, no una anomalía: no se
+     * marca fuera de horario ni abre incidencia FUERA_DE_VENTANA.
      */
-    record ScheduleDecision(Outcome outcome, int minutesLate, UUID shiftId) {
+    record ScheduleDecision(Outcome outcome, int minutesLate, UUID shiftId, boolean overtimeExit) {
 
         public static ScheduleDecision noSchedule() {
-            return new ScheduleDecision(Outcome.NO_SCHEDULE, 0, null);
+            return new ScheduleDecision(Outcome.NO_SCHEDULE, 0, null, false);
         }
 
         public static ScheduleDecision outOfWindow(UUID shiftId) {
-            return new ScheduleDecision(Outcome.OUT_OF_WINDOW, 0, shiftId);
+            return new ScheduleDecision(Outcome.OUT_OF_WINDOW, 0, shiftId, false);
+        }
+
+        public static ScheduleDecision overtimeExit(UUID shiftId) {
+            return new ScheduleDecision(Outcome.OUT_OF_WINDOW, 0, shiftId, true);
         }
 
         public static ScheduleDecision withinWindow(int minutesLate, UUID shiftId) {
-            return new ScheduleDecision(Outcome.WITHIN_WINDOW, Math.max(0, minutesLate), shiftId);
+            return new ScheduleDecision(Outcome.WITHIN_WINDOW, Math.max(0, minutesLate), shiftId, false);
+        }
+
+        /** Fuera de ventana y no es una salida por tiempo extra: se marca y abre incidencia. */
+        public boolean flaggedOutOfWindow() {
+            return outcome == Outcome.OUT_OF_WINDOW && !overtimeExit;
         }
     }
 }

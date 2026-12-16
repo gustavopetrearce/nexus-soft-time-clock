@@ -405,10 +405,12 @@ class JornadaDosTurnosIT extends PostgisIntegrationTest {
      *
      * <p>La marca queda con la bandera y su evento sale marcado, que es por donde Incidents abre la
      * {@code FUERA_DE_VENTANA}. El relay del outbox está frenado en los ITs, así que de la incidencia
-     * en sí se encarga {@code IncidentEventListenerTest}.</p>
+     * en sí se encarga {@code IncidentEventListenerTest}. Aquí la empresa no genera extra
+     * ({@code eligibility = NONE}): quedarse después no es tiempo extra y sí es una anomalía.</p>
      */
     @Test
     void salidaFueraDeLaVentanaDelTurno_seAceptaYQuedaMarcada() {
+        politicaDeExtra("NONE");
         aceptado(14, 30, "ENTRADA", sitioA);
         aceptado(15, 30, "CAMBIO_SITIO", sitioB);
 
@@ -417,13 +419,35 @@ class JornadaDosTurnosIT extends PostgisIntegrationTest {
         assertThat(salida.status()).isEqualTo("ACCEPTED");
         assertThat(salida.rejectionReason()).isNull();
         assertThat(salida.flags()).contains("OUT_OF_SCHEDULE");
+        assertThat(eventoFueraDeVentana(salida)).isTrue();
+    }
 
-        Boolean fueraDeVentana = jdbc.queryForObject(
+    /**
+     * Quien genera tiempo extra (sin política, todos lo generan) y sale después de la ventana está
+     * haciendo extra: la salida no se marca ni abre {@code FUERA_DE_VENTANA}.
+     */
+    @Test
+    void salidaTrasLaVentana_deQuienGeneraExtra_noQuedaMarcada() {
+        aceptado(14, 30, "ENTRADA", sitioA);
+        aceptado(15, 30, "CAMBIO_SITIO", sitioB);
+
+        AttendanceResult salida = registrar(21, 0, "SALIDA", sitioB);   // 2 h después del fin de T2
+
+        assertThat(salida.status()).isEqualTo("ACCEPTED");
+        assertThat(salida.flags()).doesNotContain("OUT_OF_SCHEDULE");
+        assertThat(eventoFueraDeVentana(salida)).isFalse();
+    }
+
+    private void politicaDeExtra(String eligibility) {
+        jdbc.update("INSERT INTO overtime_policies (tenant_id, eligibility) VALUES (?, ?)", tenantId, eligibility);
+    }
+
+    private Boolean eventoFueraDeVentana(AttendanceResult r) {
+        return jdbc.queryForObject(
                 "SELECT (payload->>'outOfWindow')::boolean FROM outbox_events "
                         + "WHERE tenant_id = ? AND event_type = 'AttendanceRegistered' "
                         + "AND payload->>'attendanceId' = ?",
-                Boolean.class, tenantId, salida.recordId().toString());
-        assertThat(fueraDeVentana).isTrue();
+                Boolean.class, tenantId, r.recordId().toString());
     }
 
     /** La ENTRADA sí se sigue rechazando fuera de ventana: RN-10 la exige dentro para ser válida. */

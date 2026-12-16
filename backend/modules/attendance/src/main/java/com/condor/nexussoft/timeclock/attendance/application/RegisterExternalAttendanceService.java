@@ -167,7 +167,8 @@ public class RegisterExternalAttendanceService implements RegisterExternalAttend
         // turno vigente se acepta con NO_SCHEDULE.
         SchedulePolicyPort.ScheduleDecision schedule =
                 schedulePolicy.check(tenantId, userId, cmd.workSiteId(), eventType, eventTime);
-        boolean outOfWindow = schedule.outcome() == SchedulePolicyPort.Outcome.OUT_OF_WINDOW;
+        // Una SALIDA tras la ventana de quien genera extra (V43) no se marca: es tiempo extra.
+        boolean outOfWindow = schedule.flaggedOutOfWindow();
         boolean noSchedule = schedule.outcome() == SchedulePolicyPort.Outcome.NO_SCHEDULE;
         if (outOfWindow) {
             flags.add("OUT_OF_SCHEDULE");
