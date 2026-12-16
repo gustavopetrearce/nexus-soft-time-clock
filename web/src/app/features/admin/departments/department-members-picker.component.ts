@@ -67,7 +67,7 @@ export interface PasteResult {
     <div class="enc">
       <h3 class="nx-text-small-strong">{{ 'departments.members' | transloco }}</h3>
       <span class="nx-text-small nx-sec" data-testid="members-count">
-        {{ 'departments.picker.selectedCount' | transloco: { n: selected().size, total: candidates().length } }}
+        {{ (selected().size === 1 ? 'departments.picker.selectedCountOne' : 'departments.picker.selectedCount') | transloco: { n: selected().size, total: candidates().length } }}
       </span>
     </div>
 
@@ -99,7 +99,7 @@ export interface PasteResult {
       <label>
         <input type="checkbox" [checked]="allVisibleSelected()" [indeterminate]="someVisibleSelected()"
                [disabled]="visible().length === 0" (change)="toggleVisible()" data-testid="members-toggle-visible" />
-        <span class="nx-text-small">{{ 'departments.picker.selectVisible' | transloco: { n: visible().length } }}</span>
+        <span class="nx-text-small">{{ (visible().length === 1 ? 'departments.picker.selectVisibleOne' : 'departments.picker.selectVisible') | transloco: { n: visible().length } }}</span>
       </label>
       @if (selected().size > 0) {
         <button mat-button type="button" (click)="clear()" data-testid="members-clear">

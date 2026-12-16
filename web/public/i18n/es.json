@@ -704,7 +704,9 @@
       "pasteHint": "Pega una columna de Excel, o sepáralos con comas.",
       "pasteApply": "Agregar a la lista",
       "pasteResult": "{{added}} agregados, {{already}} ya estaban elegidos.",
-      "pasteNotFound": "{{n}} no se encontraron: {{codes}}"
+      "pasteNotFound": "{{n}} no se encontraron: {{codes}}",
+      "selectedCountOne": "1 elegido de {{total}}",
+      "selectVisibleOne": "Elegir al único que se ve"
     }
   },
   "projects": {
