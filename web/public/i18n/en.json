@@ -704,7 +704,9 @@
       "pasteHint": "Paste an Excel column, or separate them with commas.",
       "pasteApply": "Add to the list",
       "pasteResult": "{{added}} added, {{already}} were already selected.",
-      "pasteNotFound": "{{n}} not found: {{codes}}"
+      "pasteNotFound": "{{n}} not found: {{codes}}",
+      "selectedCountOne": "1 selected of {{total}}",
+      "selectVisibleOne": "Select the only one shown"
     }
   },
   "projects": {

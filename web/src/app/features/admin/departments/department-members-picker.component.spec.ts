@@ -29,7 +29,11 @@ describe('DepartmentMembersPickerComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [DepartmentMembersPickerComponent, TranslocoTestingModule.forRoot({ langs: { es: {} } })],
+      imports: [DepartmentMembersPickerComponent, TranslocoTestingModule.forRoot({
+          langs: { es: { departments: { picker: { selectVisible: 'Elegir los {{n}} que se ven', selectVisibleOne: 'Elegir al único que se ve' } } } },
+          translocoConfig: { availableLangs: ['es'], defaultLang: 'es' },
+          preloadLangs: true,
+        })],
       providers: [provideNoopAnimations()],
     });
     fixture = TestBed.createComponent(DepartmentMembersPickerComponent);
@@ -67,6 +71,16 @@ describe('DepartmentMembersPickerComponent', () => {
 
     expect([...component.selected()].sort()).toEqual(['u-1', 'u-2', 'u-3', 'u-4']);
     expect(component['pasteResult']()).toEqual({ added: 3, already: 1, notFound: ['E-7', 'NO-EXISTE'] });
+  });
+
+  it('con un solo resultado no dice «los 1»', () => {
+    const label = () => fixture.nativeElement.querySelector('.barra label').textContent.trim();
+    component['search'].set('angel');
+    fixture.detectChanges();
+    expect(label()).toBe('Elegir al único que se ve');
+    component['search'].set('Persona 1');
+    fixture.detectChanges();
+    expect(label()).toMatch(/^Elegir los \d+ que se ven$/);
   });
 
   it('el filtro «Elegidos» muestra solo la selección', () => {
