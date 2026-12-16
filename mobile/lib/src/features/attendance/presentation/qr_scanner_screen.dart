@@ -71,13 +71,25 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
-          // Marco: 70 % del ancho con tope de space-16 × 4, como la maqueta.
-          final frame = math.min(constraints.maxWidth * 0.7, NxTokens.space16 * 4);
+          final insets = MediaQuery.paddingOf(context);
           // Franja del texto: entre el marco y el botón Cancelar (alto de toque + márgenes).
           final hintBottom = NxTokens.spaceInsetPage +
-              MediaQuery.paddingOf(context).bottom +
+              insets.bottom +
               NxTokens.sizeTargetMinApp +
               NxTokens.spaceGapRelated;
+          // Marco: 70 % del ancho con tope de space-16 × 4, como la maqueta. En horizontal o en
+          // pantallas bajas se achica para caber, centrado, entre la barra superior y una línea de
+          // la instrucción; si no, la tapaba la barra y la instrucción quedaba sin alto.
+          final center = constraints.maxHeight / 2;
+          final hintLine = MediaQuery.textScalerOf(context).scale(NxTokens.space6);
+          final room = math.min(
+            center - insets.top - kToolbarHeight - NxTokens.spaceGapRelated,
+            constraints.maxHeight - hintBottom - hintLine - NxTokens.spaceGapSection - center,
+          );
+          final frame = math.max(
+            NxTokens.space16,
+            math.min(math.min(constraints.maxWidth * 0.7, NxTokens.space16 * 4), room * 2),
+          );
           final hintTop = math.min(
             constraints.maxHeight / 2 + frame / 2 + NxTokens.spaceGapSection,
             math.max(0.0, constraints.maxHeight - hintBottom),
@@ -103,8 +115,8 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
               // letra grande el texto se desplaza en vez de salirse de la pantalla.
               Positioned(
                 top: hintTop,
-                left: NxTokens.spaceInsetPage,
-                right: NxTokens.spaceInsetPage,
+                left: NxTokens.spaceInsetPage + insets.left,
+                right: NxTokens.spaceInsetPage + insets.right,
                 bottom: hintBottom,
                 child: SingleChildScrollView(
                   child: Column(
@@ -134,9 +146,9 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                 ),
               ),
               Positioned(
-                left: NxTokens.spaceInsetPage,
-                right: NxTokens.spaceInsetPage,
-                bottom: NxTokens.spaceInsetPage + MediaQuery.paddingOf(context).bottom,
+                left: NxTokens.spaceInsetPage + insets.left,
+                right: NxTokens.spaceInsetPage + insets.right,
+                bottom: NxTokens.spaceInsetPage + insets.bottom,
                 child: Center(
                   child: NxBoton(
                     label: l10n.commonCancel,

@@ -52,6 +52,8 @@ class NxListaFila extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
 
+  static const _trailingMaxFraction = 0.4;
+
   @override
   Widget build(BuildContext context) {
     final c = NxColors.of(context);
@@ -60,37 +62,45 @@ class NxListaFila extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: NxTokens.space12),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: NxTokens.space4, vertical: NxTokens.space3),
-        child: Row(
-          children: [
-            if (leading != null) ...[
-              Icon(leading, size: NxTokens.iconSizeLg, color: c.textSecondary),
-              const SizedBox(width: NxTokens.spaceGapRelated),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DefaultTextStyle.merge(
-                    style: text.bodyLarge?.copyWith(color: c.textPrimary),
-                    child: title,
-                  ),
-                  if (subtitle != null)
+        child: LayoutBuilder(
+          builder: (context, constraints) => Row(
+            children: [
+              if (leading != null) ...[
+                Icon(leading, size: NxTokens.iconSizeLg, color: c.textSecondary),
+                const SizedBox(width: NxTokens.spaceGapRelated),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     DefaultTextStyle.merge(
-                      style: text.bodyMedium?.copyWith(color: c.textSecondary),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: subtitle!),
+                      style: text.bodyLarge?.copyWith(color: c.textPrimary),
+                      child: title,
                     ),
-                ],
+                    if (subtitle != null)
+                      DefaultTextStyle.merge(
+                        style: text.bodyMedium?.copyWith(color: c.textSecondary),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: subtitle!),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            if (trailing != null) ...[
-              const SizedBox(width: NxTokens.spaceGapInline),
-              trailing!,
+              if (trailing != null) ...[
+                const SizedBox(width: NxTokens.spaceGapInline),
+                // Un estado largo ("Cancelada a petición del colaborador") o la letra grande no
+                // pueden dejar sin ancho al texto principal: lo de la derecha toma como mucho
+                // 40 % de la fila y, si no cabe, se parte en líneas (NxChip).
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: constraints.maxWidth * _trailingMaxFraction),
+                  child: trailing!,
+                ),
+              ],
+              if (onTap != null) ...[
+                const SizedBox(width: NxTokens.spaceGapInline),
+                Icon(Icons.chevron_right, size: NxTokens.iconSizeMd, color: c.textSecondary),
+              ],
             ],
-            if (onTap != null) ...[
-              const SizedBox(width: NxTokens.spaceGapInline),
-              Icon(Icons.chevron_right, size: NxTokens.iconSizeMd, color: c.textSecondary),
-            ],
-          ],
+          ),
         ),
       ),
     );
@@ -319,9 +329,8 @@ class NxCampoFecha extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
+                          // Una fecha elegida no se recorta: con letra grande se parte en líneas.
                           text ?? placeholder ?? '',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: text == null ? c.textPlaceholder : c.textPrimary,
                             fontFeatures: const [NxTokens.fontFeatureTabular],
@@ -443,7 +452,15 @@ class NxHoja extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (!compact) header,
+              // Fijo, pero con tope: un título largo con letra grande no puede empujar el pie (las
+              // acciones) fuera de la pantalla cuando el teclado deja poco alto.
+              if (!compact)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: constraints.maxHeight.isFinite ? constraints.maxHeight * 0.3 : double.infinity,
+                  ),
+                  child: SingleChildScrollView(child: header),
+                ),
               Flexible(
                 child: SingleChildScrollView(
                   child: compact

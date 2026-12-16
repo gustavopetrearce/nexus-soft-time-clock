@@ -41,7 +41,9 @@ class NxBoton extends StatelessWidget {
         : icon == null
             ? null
             : Icon(icon);
-    final text = Text(busy && busyLabel != null ? busyLabel! : label, overflow: TextOverflow.ellipsis);
+    // Una acción debe leerse completa: con letra grande o etiqueta larga se parte en líneas, nunca
+    // se recorta (el botón solo fija un alto mínimo).
+    final text = Text(busy && busyLabel != null ? busyLabel! : label, textAlign: TextAlign.center);
     final Widget child = leading == null
         ? text
         : Row(

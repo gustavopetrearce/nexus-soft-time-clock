@@ -91,13 +91,10 @@ class _RequestTile extends StatelessWidget {
     final p = request.permit;
     return NxListaFila(
       leading: permitTypeIcon(p.type),
-      title: Text(request.userName, maxLines: 1, overflow: TextOverflow.ellipsis),
+      // El nombre identifica a quién se aprueba: completo, aunque ocupe varias líneas.
+      title: Text(request.userName),
       subtitle: [
-        Text(
-          '${permitTypeLabel(l10n, p.type)} · ${permitReasonLabel(l10n, p.reason)}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        Text('${permitTypeLabel(l10n, p.type)} · ${permitReasonLabel(l10n, p.reason)}'),
         Text(_when(context, p), style: const TextStyle(fontFeatures: [NxTokens.fontFeatureTabular])),
       ],
       trailing: NxChip(label: permitStatusLabel(l10n, p.status), tone: permitStatusTone(p.status)),
