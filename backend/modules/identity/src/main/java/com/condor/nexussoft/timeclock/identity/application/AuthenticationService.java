@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -61,7 +62,7 @@ public class AuthenticationService implements AuthenticationUseCase {
     public AuthTokens login(LoginCommand command) {
         Instant now = clock.instant();
         Email email = Email.of(command.email());
-        User user = locateUser(command, email).orElseThrow(InvalidCredentialsException::new);
+        User user = locateUser(command, email).orElseGet(() -> byPassword(email, command.password(), now));
 
         if (user.isLocked(now)) {
             throw new AccountLockedException();
@@ -166,6 +167,35 @@ public class AuthenticationService implements AuthenticationUseCase {
         String domain = email.value().substring(email.value().indexOf('@') + 1);
         return companies.resolveActiveTenant(domain)
                 .flatMap(tenantId -> users.findByTenantAndEmail(tenantId, email));
+    }
+
+    /**
+     * Correo personal (gmail…) sin código de empresa: se busca en todas las empresas activas y entra
+     * a la única cuya contraseña coincide. Si no coincide en ninguna, el intento cuenta en todas (no
+     * se puede esquivar el bloqueo repartiendo intentos); si coincide en varias, hace falta el código.
+     * Las cuentas inactivas o invitadas no participan.
+     */
+    private User byPassword(Email email, String password, Instant now) {
+        List<User> candidates = users.findInActiveCompaniesByEmail(email).stream()
+                .filter(u -> u.isLocked(now) || u.canAuthenticate(now))
+                .toList();
+        // ponytail: el login vuelve a comprobar la contraseña de la elegida (un bcrypt más, solo aquí).
+        List<User> matching = candidates.stream()
+                .filter(u -> passwordHasher.matches(password, u.passwordHash()))
+                .toList();
+        if (matching.size() == 1) {
+            return matching.get(0);
+        }
+        if (matching.isEmpty()) {
+            for (User u : candidates) {
+                if (!u.isLocked(now)) {
+                    u.registerFailedLogin(policy.maxFailedLogins(), policy.lockDuration(), now);
+                    users.save(u);
+                    publish(u);
+                }
+            }
+        }
+        throw new InvalidCredentialsException();
     }
 
     private AuthTokens issueTokens(User user, Instant now) {

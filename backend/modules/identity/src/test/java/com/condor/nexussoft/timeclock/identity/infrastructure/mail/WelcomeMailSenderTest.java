@@ -5,6 +5,7 @@ import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.javamail.JavaMailSender;
 
@@ -43,7 +44,8 @@ class WelcomeMailSenderTest {
     @Test
     void elCorreoLlevaTiendasPortalUsuarioYContrasena() throws Exception {
         when(mail.createMimeMessage()).thenReturn(new MimeMessage(Session.getInstance(new Properties())));
-        when(jdbc.queryForList(any(String.class), eq(String.class), eq(TENANT))).thenReturn(List.of("MAX-POINT"));
+        when(jdbc.query(any(String.class), any(RowMapper.class), eq(TENANT)))
+                .thenReturn(List.of(new WelcomeMailSender.Company("MAX-POINT", "MXP")));
 
         sender(true).send(event);
 
@@ -57,12 +59,13 @@ class WelcomeMailSenderTest {
     @Test
     void textoYHtmlIncluyenLosDatosYEscapanElNombre() {
         WelcomeMailSender s = sender(true);
-        String text = s.text(event, "MAX-POINT");
-        assertThat(text).contains("MAX-POINT", "https://play.example/app", "https://apps.example/app",
+        WelcomeMailSender.Company company = new WelcomeMailSender.Company("MAX-POINT", "MXP");
+        String text = s.text(event, company);
+        assertThat(text).contains("MAX-POINT", "Código de empresa: MXP", "https://play.example/app", "https://apps.example/app",
                 "https://nexustime.example.com", "ana@empresa.com", "Xy7#pQ2m");
 
-        String html = s.html(event, "MAX-POINT");
-        assertThat(html).contains("https://play.example/app", "https://apps.example/app", "Xy7#pQ2m", "Ana &lt;b&gt;")
+        String html = s.html(event, company);
+        assertThat(html).contains("MXP", "https://play.example/app", "https://apps.example/app", "Xy7#pQ2m", "Ana &lt;b&gt;")
                 .doesNotContain("Ana <b>");
     }
 

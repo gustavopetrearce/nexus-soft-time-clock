@@ -1,5 +1,6 @@
 package com.condor.nexussoft.timeclock.identity.infrastructure.persistence;
 
+import java.util.List;
 import com.condor.nexussoft.timeclock.identity.domain.model.*;
 import com.condor.nexussoft.timeclock.identity.domain.port.out.UserRepositoryPort;
 import org.springframework.stereotype.Repository;
@@ -27,6 +28,11 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
     @Override
     public Optional<User> findPlatformAdminByEmail(Email email) {
         return jpa.findByPlatformAdminTrueAndEmail(email.value()).map(this::toDomain);
+    }
+
+    @Override
+    public List<User> findInActiveCompaniesByEmail(Email email) {
+        return jpa.findInActiveCompaniesByEmail(email.value()).stream().map(this::toDomain).toList();
     }
 
     @Override
