@@ -106,7 +106,8 @@ void main() {
     expect(find.text('Aún no registras asistencia hoy.'), findsNothing);
     expect(find.text('Sin señal. 2 registros guardados en tu teléfono.'), findsOneWidget);
     expect(find.text('Aprobar vacaciones'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Aprobar permisos'), 200);
+    // El aviso de sin señal tiene su propio desplazamiento (pantallas bajas); se desplaza el contenido.
+    await tester.scrollUntilVisible(find.text('Aprobar permisos'), 200, scrollable: find.byType(Scrollable).last);
     expect(find.text('Aprobar permisos'), findsOneWidget);
   });
 

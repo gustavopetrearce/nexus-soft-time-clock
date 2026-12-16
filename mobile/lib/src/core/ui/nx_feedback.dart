@@ -155,10 +155,13 @@ class NxChip extends StatelessWidget {
             const SizedBox(width: NxTokens.space1),
           ],
           Flexible(
+            // Un estado es información crítica: si no cabe en una línea se parte en dos antes de
+            // recortarse.
             child: Text(
               label,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
               style: NxTokens.textSmallStrong.copyWith(color: tone.fg(c)),
             ),
           ),

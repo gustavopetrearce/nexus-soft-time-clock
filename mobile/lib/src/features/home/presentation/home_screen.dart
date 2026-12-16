@@ -84,20 +84,26 @@ class HomeScreen extends ConsumerWidget {
       ),
       body: Column(
         children: [
-          // Aviso de conexión (R2): visible mientras haya registros en la cola local.
+          // Aviso de conexión (R2): visible mientras haya registros en la cola local. En pantalla
+          // baja con letra grande ocupa como mucho un tercio del alto y se desplaza por su cuenta.
           if (attendance.pendingCount > 0)
-            NxAviso(
-              tone: NxTone.warning,
-              variant: NxAvisoVariant.banner,
-              icon: Icons.cloud_off_outlined,
-              message: l10n.homeOffline(attendance.pendingCount),
-              trailing: _SyncButton(
-                busy: attendance.busy,
-                tooltip: l10n.homeSyncPending,
-                onPressed: () => ref.read(attendanceControllerProvider.notifier).syncNow(),
+            Flexible(
+              child: SingleChildScrollView(
+                child: NxAviso(
+                  tone: NxTone.warning,
+                  variant: NxAvisoVariant.banner,
+                  icon: Icons.cloud_off_outlined,
+                  message: l10n.homeOffline(attendance.pendingCount),
+                  trailing: _SyncButton(
+                    busy: attendance.busy,
+                    tooltip: l10n.homeSyncPending,
+                    onPressed: () => ref.read(attendanceControllerProvider.notifier).syncNow(),
+                  ),
+                ),
               ),
             ),
           Expanded(
+            flex: 2,
             child: NxConCarga(
               loading: loading,
               label: l10n.commonLoading,
