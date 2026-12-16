@@ -47,20 +47,20 @@ export interface PasteResult {
       .filtros { display: flex; flex-wrap: wrap; gap: var(--nx-space-gap-inline); align-items: center; }
       .filtros mat-form-field { flex: 1 1 200px; }
       .barra { display: flex; align-items: center; justify-content: space-between; gap: var(--nx-space-gap-inline);
-               padding: var(--nx-space-2) var(--nx-space-3); border: 1px solid var(--nx-color-border-subtle);
+               padding: var(--nx-space-2) var(--nx-space-3); border: 1px solid var(--nx-color-border-default);
                border-radius: var(--nx-radius-md) var(--nx-radius-md) 0 0; background: var(--nx-color-surface-subtle); }
       .barra label { display: flex; align-items: center; gap: var(--nx-space-gap-inline); cursor: pointer; }
-      .lista { height: 320px; border: 1px solid var(--nx-color-border-subtle); border-top: 0;
+      .lista { height: 320px; border: 1px solid var(--nx-color-border-default); border-top: 0;
                border-radius: 0 0 var(--nx-radius-md) var(--nx-radius-md); }
       .fila { display: flex; align-items: center; gap: var(--nx-space-gap-inline); height: 48px;
-              padding: 0 var(--nx-space-3); cursor: pointer; border-bottom: 1px solid var(--nx-color-border-subtle); }
+              padding: 0 var(--nx-space-3); cursor: pointer; border-bottom: 1px solid var(--nx-color-border-default); }
       .fila:hover { background: var(--nx-color-surface-subtle); }
       .fila .txt { display: flex; flex-direction: column; min-width: 0; }
       .fila .txt span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .vacio { padding: var(--nx-space-4); text-align: center; }
+      .vacio { height: auto; margin: 0; padding: var(--nx-space-4); text-align: center; }
       input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--nx-color-action-primary); flex: none; }
-      .pegar textarea { font-family: var(--nx-font-mono, monospace); }
-      .mueve { color: var(--nx-color-warning-text, var(--nx-color-text-secondary)); }
+      .pegar textarea { font-family: var(--nx-font-family-mono); }
+      .mueve { color: var(--nx-color-status-warning-fg); }
     `,
   ],
   template: `
@@ -107,6 +107,9 @@ export interface PasteResult {
         </button>
       }
     </div>
+    @if (visible().length === 0) {
+      <p class="lista vacio nx-text-small nx-sec">{{ 'departments.picker.noResults' | transloco }}</p>
+    } @else {
     <cdk-virtual-scroll-viewport class="lista" itemSize="48" [minBufferPx]="400" [maxBufferPx]="800">
       <div class="fila" *cdkVirtualFor="let c of visible(); trackBy: trackById" (click)="toggle(c.id)"
            data-testid="members-row">
@@ -123,8 +126,6 @@ export interface PasteResult {
         </div>
       </div>
     </cdk-virtual-scroll-viewport>
-    @if (visible().length === 0) {
-      <p class="vacio nx-text-small nx-sec">{{ 'departments.picker.noResults' | transloco }}</p>
     }
 
     <div class="pegar">
@@ -147,7 +148,7 @@ export interface PasteResult {
           <button mat-button type="button" (click)="pasteOpen.set(false)">{{ 'common.close' | transloco }}</button>
         </div>
         @if (pasteResult(); as r) {
-          <p class="nx-text-small" data-testid="members-paste-result">
+          <p class="nx-text-small" role="status" data-testid="members-paste-result">
             {{ 'departments.picker.pasteResult' | transloco: { added: r.added, already: r.already } }}
             @if (r.notFound.length) {
               <br /><span class="mueve">{{ 'departments.picker.pasteNotFound' | transloco: { n: r.notFound.length, codes: notFoundPreview(r) } }}</span>

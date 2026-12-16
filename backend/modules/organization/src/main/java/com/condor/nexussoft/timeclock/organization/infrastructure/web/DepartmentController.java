@@ -29,7 +29,7 @@ public class DepartmentController {
 
     public record DepartmentRequest(@NotBlank @Size(max = Department.NAME_MAX) String name, @NotNull UUID supervisorId) {}
 
-    public record MembersRequest(@NotNull @Size(max = 20000) List<UUID> userIds) {}
+    public record MembersRequest(@NotNull @Size(max = DepartmentManagementUseCase.MAX_MEMBERS) List<UUID> userIds) {}
 
     public record DepartmentResponse(UUID id, String name, UUID supervisorId, String supervisorName, int memberCount) {
         static DepartmentResponse from(DepartmentView v) {
