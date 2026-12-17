@@ -41,6 +41,8 @@ public class CompanyPersistenceAdapter implements CompanyRepositoryPort {
         CompanyJpaEntity entity = companies.findById(company.id()).orElseThrow();
         entity.setName(company.name());
         entity.setLegalName(company.legalName());
+        entity.setRfc(company.rfc());
+        entity.setEmployerRegistration(company.employerRegistration());
         entity.setEmailDomain(company.emailDomain());
         entity.setTimezone(company.timezone());
         entity.setLocale(company.locale());
@@ -70,12 +72,13 @@ public class CompanyPersistenceAdapter implements CompanyRepositoryPort {
     }
 
     private CompanyJpaEntity toEntity(Company c) {
-        return new CompanyJpaEntity(c.id(), c.code(), c.name(), c.legalName(),
+        return new CompanyJpaEntity(c.id(), c.code(), c.name(), c.legalName(), c.rfc(), c.employerRegistration(),
                 c.emailDomain(), c.timezone(), c.locale(), c.status().name());
     }
 
     private Company toDomain(CompanyJpaEntity e) {
         return new Company(e.getId(), e.getCode(), e.getName(), e.getLegalName(),
+                e.getRfc(), e.getEmployerRegistration(),
                 e.getEmailDomain(), e.getTimezone(), e.getLocale(), CompanyStatus.valueOf(e.getStatus()));
     }
 }

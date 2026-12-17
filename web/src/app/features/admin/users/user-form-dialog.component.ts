@@ -14,6 +14,7 @@ import { NotificationService } from '../../../core/ui/notification.service';
 import { localizedProblem } from '../../../core/ui/problem-detail';
 import { ScrollDirective } from '../../../core/ui/scroll.directive';
 import { Role, roleLabel } from '../roles/role.models';
+import { curpValidator, normalizeMexicanId } from '../../../core/models/mexican-ids';
 import { EmployeeProfile, GENDERS } from './employee-profile.models';
 import { EmployeeProfileService } from './employee-profile.service';
 import { UserService } from './user.service';
@@ -99,6 +100,15 @@ export interface UserFormData {
           <input matInput type="date" formControlName="hireDate" />
         </mat-form-field>
         <mat-form-field appearance="outline">
+          <mat-label>{{ 'profile.curp' | transloco }}</mat-label>
+          <input matInput formControlName="curp" autocomplete="off" maxlength="20" class="nx-mayus" />
+          @if (form.controls.curp.hasError('curp')) { <mat-error>{{ 'profile.curpInvalid' | transloco }}</mat-error> }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'profile.jobTitle' | transloco }}</mat-label>
+          <input matInput formControlName="jobTitle" autocomplete="off" maxlength="120" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
           <mat-label>{{ 'profile.gender' | transloco }}</mat-label>
           <mat-select formControlName="gender">
             <mat-option [value]="''">{{ 'profile.unspecified' | transloco }}</mat-option>
@@ -136,6 +146,7 @@ export interface UserFormData {
   `,
   styles: [
     `
+      .nx-mayus { text-transform: uppercase; }
       mat-form-field { width: 100%; }
       .nx-capa__pie .nx-spin { margin-right: var(--nx-space-gap-inline); vertical-align: middle; }
     `,
@@ -167,6 +178,8 @@ export class UserFormDialogComponent {
     phone: [''],
     // empresa
     hireDate: [''],
+    curp: ['', [curpValidator]],
+    jobTitle: [''],
     emergencyContactName: [''],
     emergencyContactPhone: [''],
     address: [''],
@@ -248,6 +261,8 @@ export class UserFormDialogComponent {
       address: raw.address || undefined,
       emergencyContactName: raw.emergencyContactName || undefined,
       emergencyContactPhone: raw.emergencyContactPhone || undefined,
+      curp: normalizeMexicanId(raw.curp) || undefined,
+      jobTitle: raw.jobTitle.trim() || undefined,
     };
     return Object.values(profile).some((v) => v !== undefined) ? profile : null;
   }

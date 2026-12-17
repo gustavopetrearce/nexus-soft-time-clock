@@ -20,6 +20,7 @@ import { ScrollDirective } from '../../../core/ui/scroll.directive';
 import { Role, roleLabel } from '../roles/role.models';
 import { Device } from './device.models';
 import { DeviceService } from './device.service';
+import { curpValidator, normalizeMexicanId } from '../../../core/models/mexican-ids';
 import { EmployeeProfile, GENDERS } from './employee-profile.models';
 import { EmployeeProfileService } from './employee-profile.service';
 import { USER_STATUSES, User, UserStatus } from './user.models';
@@ -106,6 +107,15 @@ export interface UserEditData {
         <mat-form-field appearance="outline">
           <mat-label>{{ 'users.form.hire' | transloco }}</mat-label>
           <input matInput type="date" formControlName="hireDate" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'profile.curp' | transloco }}</mat-label>
+          <input matInput formControlName="curp" autocomplete="off" maxlength="20" class="nx-mayus" />
+          @if (form.controls.curp.hasError('curp')) { <mat-error>{{ 'profile.curpInvalid' | transloco }}</mat-error> }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'profile.jobTitle' | transloco }}</mat-label>
+          <input matInput formControlName="jobTitle" autocomplete="off" maxlength="120" />
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>{{ 'profile.gender' | transloco }}</mat-label>
@@ -204,6 +214,7 @@ export interface UserEditData {
   `,
   styles: [
     `
+      .nx-mayus { text-transform: uppercase; }
       h3, ul { margin: var(--nx-space-0); }
       mat-form-field { width: 100%; }
       .accion { align-self: flex-start; }
@@ -249,6 +260,8 @@ export class UserEditDialogComponent {
     phone: [''],
     birthDate: [''],
     hireDate: [''],
+    curp: ['', [curpValidator]],
+    jobTitle: [''],
     emergencyContactName: [''],
     emergencyContactPhone: [''],
     address: [''],
@@ -263,6 +276,8 @@ export class UserEditDialogComponent {
           phone: p.phone ?? '',
           birthDate: p.birthDate ?? '',
           hireDate: p.hireDate ?? '',
+          curp: p.curp ?? '',
+          jobTitle: p.jobTitle ?? '',
           emergencyContactName: p.emergencyContactName ?? '',
           emergencyContactPhone: p.emergencyContactPhone ?? '',
           address: p.address ?? '',
@@ -425,6 +440,8 @@ export class UserEditDialogComponent {
       address: raw.address || undefined,
       emergencyContactName: raw.emergencyContactName || undefined,
       emergencyContactPhone: raw.emergencyContactPhone || undefined,
+      curp: normalizeMexicanId(raw.curp) || undefined,
+      jobTitle: raw.jobTitle.trim() || undefined,
     };
 
     const ops = [this.profileService.save(this.data.user.id, profile)];

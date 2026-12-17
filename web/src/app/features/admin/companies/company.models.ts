@@ -5,6 +5,9 @@ export interface Company {
   code: string;
   name: string;
   legalName?: string;
+  /** RFC y registro patronal IMSS (Disposición Cuarta, II del Registro Electrónico de la Jornada). */
+  rfc?: string;
+  employerRegistration?: string;
   emailDomain?: string;
   timezone: string;
   locale: string;
@@ -15,6 +18,8 @@ export interface CreateCompany {
   code: string;
   name: string;
   legalName?: string;
+  rfc?: string;
+  employerRegistration?: string;
   emailDomain?: string;
   timezone?: string;
   locale?: string;
@@ -23,6 +28,8 @@ export interface CreateCompany {
 export interface UpdateCompany {
   name: string;
   legalName?: string;
+  rfc?: string;
+  employerRegistration?: string;
   emailDomain?: string;
   timezone?: string;
   locale?: string;

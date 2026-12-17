@@ -16,5 +16,8 @@ public record EmployeeProfile(
         String phone,
         String address,
         String emergencyContactName,
-        String emergencyContactPhone
+        String emergencyContactPhone,
+        /** CURP y puesto: identifican a la persona trabajadora (Disposición Cuarta, III). */
+        String curp,
+        String jobTitle
 ) {}

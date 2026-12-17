@@ -17,6 +17,7 @@ import { LoadingBarComponent } from '../../../core/ui/loading-bar.component';
 import { ScrollDirective } from '../../../core/ui/scroll.directive';
 import { NotificationService } from '../../../core/ui/notification.service';
 import { localeOptions } from '../../../core/models/locales';
+import { employerRegistrationValidator, normalizeMexicanId, rfcValidator } from '../../../core/models/mexican-ids';
 import { browserTimeZone, timezoneOptions } from '../../../core/models/timezones';
 import { CapacityDialogComponent } from './capacity-dialog.component';
 import { Company, CompanyStatus } from './company.models';
@@ -53,6 +54,7 @@ export interface CompanyDrawerData {
     `
       h2, h3, p { margin: var(--nx-space-0); }
       mat-form-field { width: 100%; }
+      .nx-mayus { text-transform: uppercase; }
       form { display: flex; flex-direction: column; gap: var(--nx-space-gap-related); }
       .solo { align-self: flex-start; }
       .nx-fila-botones { display: flex; justify-content: flex-end; gap: var(--nx-space-gap-inline); }
@@ -83,6 +85,20 @@ export interface CompanyDrawerData {
             <mat-form-field appearance="outline">
               <mat-label>{{ 'companies.form.legalName' | transloco }}</mat-label>
               <input matInput formControlName="legalName" autocomplete="off" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'companies.form.rfc' | transloco }}</mat-label>
+              <input matInput formControlName="rfc" autocomplete="off" maxlength="15" class="nx-mayus" />
+              <mat-hint>{{ 'companies.form.rfcHint' | transloco }}</mat-hint>
+              @if (form.controls.rfc.hasError('rfc')) { <mat-error>{{ 'companies.form.rfcInvalid' | transloco }}</mat-error> }
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'companies.form.employerRegistration' | transloco }}</mat-label>
+              <input matInput formControlName="employerRegistration" autocomplete="off" maxlength="15" class="nx-mayus" />
+              <mat-hint>{{ 'companies.form.employerRegistrationHint' | transloco }}</mat-hint>
+              @if (form.controls.employerRegistration.hasError('employerRegistration')) {
+                <mat-error>{{ 'companies.form.employerRegistrationInvalid' | transloco }}</mat-error>
+              }
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'companies.form.emailDomain' | transloco }}</mat-label>
@@ -193,6 +209,8 @@ export class CompanyFormComponent {
     code: ['', [Validators.required]],
     name: ['', [Validators.required]],
     legalName: [''],
+    rfc: ['', [rfcValidator]],
+    employerRegistration: ['', [employerRegistrationValidator]],
     emailDomain: [''],
     timezone: [browserTimeZone(), [Validators.required]],
     locale: ['es', [Validators.required]],
@@ -229,6 +247,8 @@ export class CompanyFormComponent {
             code: c.code,
             name: c.name,
             legalName: c.legalName ?? '',
+            rfc: c.rfc ?? '',
+            employerRegistration: c.employerRegistration ?? '',
             emailDomain: c.emailDomain ?? '',
             timezone: c.timezone || browserTimeZone(),
             locale: c.locale || 'es',
@@ -260,6 +280,8 @@ export class CompanyFormComponent {
     const payload = {
       name: raw.name,
       legalName: raw.legalName || undefined,
+      rfc: normalizeMexicanId(raw.rfc) || undefined,
+      employerRegistration: normalizeMexicanId(raw.employerRegistration) || undefined,
       emailDomain: raw.emailDomain || undefined,
       timezone: raw.timezone || undefined,
       locale: raw.locale || undefined,

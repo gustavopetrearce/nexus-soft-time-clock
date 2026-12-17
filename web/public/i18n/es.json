@@ -242,7 +242,11 @@
     "DEPARTMENT_MEMBER_NOT_FOUND": "Algún colaborador no existe o está inactivo.",
     "LATE_DECISION_REQUIRED": "Aprueba o rechaza el retardo: la jornada del colaborador está detenida hasta que se decida.",
     "SHIFT_OVERLAP": "El turno se empalma con otro que el colaborador ya tiene.",
-    "TIME_CLOCK_INVALID_IP": "Alguna IP no es válida."
+    "TIME_CLOCK_INVALID_IP": "Alguna IP no es válida.",
+    "DUPLICATE_CURP": "Otra persona de la empresa ya tiene esa CURP.",
+    "INVALID_CURP": "La CURP no tiene un formato válido (18 caracteres).",
+    "INVALID_RFC": "El RFC no tiene un formato válido (12 o 13 caracteres).",
+    "INVALID_EMPLOYER_REGISTRATION": "El registro patronal debe tener 11 caracteres: una letra o dígito y 10 dígitos."
   },
   "companies": {
     "title": "Empresas",
@@ -296,7 +300,13 @@
       "created": "Empresa creada y administrador aprovisionado.",
       "createdNoAdmin": "La empresa se creó, pero no se pudo aprovisionar el administrador. Reintenta desde la ficha de la empresa.",
       "adminProvisioned": "Administrador aprovisionado.",
-      "adminError": "No se pudo aprovisionar el administrador."
+      "adminError": "No se pudo aprovisionar el administrador.",
+      "rfc": "RFC",
+      "rfcHint": "12 caracteres (persona moral) o 13 (persona física).",
+      "rfcInvalid": "El RFC no tiene un formato válido.",
+      "employerRegistration": "Registro patronal IMSS",
+      "employerRegistrationHint": "11 caracteres; puedes escribirlo con guiones.",
+      "employerRegistrationInvalid": "Debe tener una letra o dígito seguido de 10 dígitos."
     },
     "capacityAction": "Cupo",
     "status": {
@@ -342,7 +352,10 @@
     "hireDate": "Fecha de ingreso",
     "hireDateHint": "Determina la antigüedad y los días de vacaciones.",
     "personal": "Datos personales",
-    "companyData": "Datos de empresa"
+    "companyData": "Datos de empresa",
+    "curp": "CURP",
+    "curpInvalid": "La CURP no tiene un formato válido (18 caracteres).",
+    "jobTitle": "Puesto o categoría"
   },
   "users": {
     "title": "Usuarios",
