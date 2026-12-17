@@ -71,8 +71,34 @@ class TenantIsolationTest {
         EmployeeProfileService service = new EmployeeProfileService(profiles);
 
         assertThatThrownBy(() -> service.upsert(new UpsertProfileCommand(
-                tenant, foreignEmployee, null, MON, null, null, null, null, null)))
+                tenant, foreignEmployee, null, MON, null, null, null, null, null, null, null)))
                 .isInstanceOf(NoSuchElementException.class);
+        verify(profiles, never()).save(any());
+    }
+
+    @Test
+    void perfil_normalizaCurpYGuardaPuesto() {
+        when(profiles.isTenantUser(tenant, ownEmployee)).thenReturn(true);
+        when(profiles.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        EmployeeProfileService service = new EmployeeProfileService(profiles);
+
+        var saved = service.upsert(new UpsertProfileCommand(
+                tenant, ownEmployee, null, null, null, null, null, null, null,
+                "gode561231hdfrrn09", "  Operador de montacargas "));
+
+        assertThat(saved.curp()).isEqualTo("GODE561231HDFRRN09");
+        assertThat(saved.jobTitle()).isEqualTo("Operador de montacargas");
+    }
+
+    @Test
+    void perfil_conCurpDeOtraPersonaDeLaEmpresa_noSeGuarda() {
+        when(profiles.isTenantUser(tenant, ownEmployee)).thenReturn(true);
+        when(profiles.curpTakenByOther(tenant, "GODE561231HDFRRN09", ownEmployee)).thenReturn(true);
+        EmployeeProfileService service = new EmployeeProfileService(profiles);
+
+        assertThatThrownBy(() -> service.upsert(new UpsertProfileCommand(
+                tenant, ownEmployee, null, null, null, null, null, null, null, "GODE561231HDFRRN09", null)))
+                .isInstanceOf(com.condor.nexussoft.timeclock.shared.domain.ConflictException.class);
         verify(profiles, never()).save(any());
     }
 }

@@ -26,7 +26,7 @@ class CompanyServiceTest {
         when(companies.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         service.create(new CompanyCommands.CreateCompanyCommand(
-                "DEMO", "Empresa Demo", null, "demo.com", null, null));
+                "DEMO", "Empresa Demo", null, null, null, "demo.com", null, null));
 
         ArgumentCaptor<Company> captor = ArgumentCaptor.forClass(Company.class);
         verify(companies).save(captor.capture());
@@ -35,12 +35,38 @@ class CompanyServiceTest {
     }
 
     @Test
+    void create_normalizaRfcYRegistroPatronal() {
+        CompanyService service = new CompanyService(companies);
+        when(companies.existsByCode("DEMO")).thenReturn(false);
+        when(companies.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        Company company = service.create(new CompanyCommands.CreateCompanyCommand(
+                "DEMO", "Empresa Demo", "Empresa Demo SA de CV", "abc010203xy1", "Y54-12345-10-6",
+                null, null, null));
+
+        assertThat(company.rfc()).isEqualTo("ABC010203XY1");
+        assertThat(company.employerRegistration()).isEqualTo("Y5412345106");
+    }
+
+    @Test
+    void create_conRfcInvalido_noGuarda() {
+        CompanyService service = new CompanyService(companies);
+        when(companies.existsByCode("DEMO")).thenReturn(false);
+
+        assertThatThrownBy(() -> service.create(new CompanyCommands.CreateCompanyCommand(
+                "DEMO", "Empresa Demo", null, "ABC0102", null, null, null, null)))
+                .isInstanceOf(DomainException.class);
+
+        verify(companies, never()).save(any());
+    }
+
+    @Test
     void create_conCodigoDuplicado_lanzaDomainException() {
         CompanyService service = new CompanyService(companies);
         when(companies.existsByCode("DEMO")).thenReturn(true);
 
         assertThatThrownBy(() -> service.create(new CompanyCommands.CreateCompanyCommand(
-                "DEMO", "Otra", null, null, null, null)))
+                "DEMO", "Otra", null, null, null, null, null, null)))
                 .isInstanceOf(DomainException.class);
 
         verify(companies, never()).save(any());

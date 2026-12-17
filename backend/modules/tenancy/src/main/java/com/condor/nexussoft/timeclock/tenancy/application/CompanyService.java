@@ -29,7 +29,7 @@ public class CompanyService implements CompanyManagementUseCase {
             throw new DomainException("DUPLICATE_CODE", "Ya existe una empresa con el código " + command.code());
         }
         Company company = Company.create(command.code(), command.name(), command.legalName(),
-                command.emailDomain(), command.timezone(), command.locale());
+                command.rfc(), command.employerRegistration(), command.emailDomain(), command.timezone(), command.locale());
         return companies.save(company);
     }
 
@@ -37,7 +37,8 @@ public class CompanyService implements CompanyManagementUseCase {
     @Transactional
     public Company update(UUID id, CompanyCommands.UpdateCompanyCommand command) {
         Company company = requireCompany(id);
-        company.update(command.name(), command.legalName(), command.emailDomain(),
+        company.update(command.name(), command.legalName(), command.rfc(),
+                command.employerRegistration(), command.emailDomain(),
                 command.timezone(), command.locale());
         return companies.update(company);
     }

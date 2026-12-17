@@ -17,4 +17,7 @@ export interface EmployeeProfile {
   address?: string;
   emergencyContactName?: string;
   emergencyContactPhone?: string;
+  /** CURP y puesto (Disposición Cuarta, III del Registro Electrónico de la Jornada). */
+  curp?: string;
+  jobTitle?: string;
 }

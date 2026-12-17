@@ -41,7 +41,8 @@ public class EmployeeProfileController {
         EmployeeProfile saved = useCase.upsert(new EmployeeProfileUseCase.UpsertProfileCommand(
                 CurrentUser.tenantId(auth), userId, body.birthDate(), body.hireDate(),
                 parseGender(body.gender()), body.phone(), body.address(),
-                body.emergencyContactName(), body.emergencyContactPhone()));
+                body.emergencyContactName(), body.emergencyContactPhone(),
+                body.curp(), body.jobTitle()));
         return toResponse(saved);
     }
 
@@ -55,6 +56,7 @@ public class EmployeeProfileController {
                 p.userId() == null ? null : p.userId().toString(),
                 p.birthDate(), p.hireDate(),
                 p.gender() == null ? null : p.gender().name(),
-                p.phone(), p.address(), p.emergencyContactName(), p.emergencyContactPhone());
+                p.phone(), p.address(), p.emergencyContactName(), p.emergencyContactPhone(),
+                p.curp(), p.jobTitle());
     }
 }

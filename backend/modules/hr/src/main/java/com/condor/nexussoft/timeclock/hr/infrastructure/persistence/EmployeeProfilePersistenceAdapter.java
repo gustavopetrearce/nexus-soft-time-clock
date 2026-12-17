@@ -24,6 +24,11 @@ public class EmployeeProfilePersistenceAdapter implements EmployeeProfileReposit
     }
 
     @Override
+    public boolean curpTakenByOther(UUID tenantId, String curp, UUID userId) {
+        return repository.existsByTenantIdAndCurpAndUserIdNot(tenantId, curp, userId);
+    }
+
+    @Override
     public Optional<EmployeeProfile> findByUserId(UUID tenantId, UUID userId) {
         return repository.findById(userId)
                 .filter(e -> e.getTenantId() != null && e.getTenantId().equals(tenantId))
@@ -46,11 +51,14 @@ public class EmployeeProfilePersistenceAdapter implements EmployeeProfileReposit
         e.setAddress(p.address());
         e.setEmergencyContactName(p.emergencyContactName());
         e.setEmergencyContactPhone(p.emergencyContactPhone());
+        e.setCurp(p.curp());
+        e.setJobTitle(p.jobTitle());
         return toDomain(repository.save(e));
     }
 
     static EmployeeProfile toDomain(EmployeeProfileJpaEntity e) {
         return new EmployeeProfile(e.getUserId(), e.getTenantId(), e.getBirthDate(), e.getHireDate(),
-                e.getGender(), e.getPhone(), e.getAddress(), e.getEmergencyContactName(), e.getEmergencyContactPhone());
+                e.getGender(), e.getPhone(), e.getAddress(), e.getEmergencyContactName(), e.getEmergencyContactPhone(),
+                e.getCurp(), e.getJobTitle());
     }
 }

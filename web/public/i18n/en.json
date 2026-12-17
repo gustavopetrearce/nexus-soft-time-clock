@@ -242,7 +242,11 @@
     "DEPARTMENT_MEMBER_NOT_FOUND": "Some employee does not exist or is inactive.",
     "LATE_DECISION_REQUIRED": "Approve or reject the late arrival: the employee's shift is on hold until it's decided.",
     "SHIFT_OVERLAP": "The shift was not assigned to anyone because it overlaps a shift they already have. Switch to Spanish to see who and when.",
-    "TIME_CLOCK_INVALID_IP": "Some IP is not valid."
+    "TIME_CLOCK_INVALID_IP": "Some IP is not valid.",
+    "DUPLICATE_CURP": "Another person in the company already has that CURP.",
+    "INVALID_CURP": "The CURP format is not valid (18 characters).",
+    "INVALID_RFC": "The RFC format is not valid (12 or 13 characters).",
+    "INVALID_EMPLOYER_REGISTRATION": "The employer registration must have 11 characters: a letter or digit and 10 digits."
   },
   "companies": {
     "title": "Companies",
@@ -296,7 +300,13 @@
       "created": "Company created and administrator provisioned.",
       "createdNoAdmin": "The company was created, but the administrator could not be provisioned. Retry from the company page.",
       "adminProvisioned": "Administrator provisioned.",
-      "adminError": "Could not provision the administrator."
+      "adminError": "Could not provision the administrator.",
+      "rfc": "RFC (tax ID)",
+      "rfcHint": "12 characters (company) or 13 (individual).",
+      "rfcInvalid": "The RFC format is not valid.",
+      "employerRegistration": "IMSS employer registration",
+      "employerRegistrationHint": "11 characters; dashes are allowed.",
+      "employerRegistrationInvalid": "Must be a letter or digit followed by 10 digits."
     },
     "capacityAction": "Capacity",
     "status": {
@@ -342,7 +352,10 @@
     "hireDate": "Hire date",
     "hireDateHint": "Determines seniority and vacation days.",
     "personal": "Personal details",
-    "companyData": "Company details"
+    "companyData": "Company details",
+    "curp": "CURP",
+    "curpInvalid": "The CURP format is not valid (18 characters).",
+    "jobTitle": "Position or category"
   },
   "users": {
     "title": "Users",

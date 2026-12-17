@@ -20,6 +20,8 @@ public interface EmployeeProfileUseCase {
             String phone,
             String address,
             String emergencyContactName,
-            String emergencyContactPhone
+            String emergencyContactPhone,
+            String curp,
+            String jobTitle
     ) {}
 }

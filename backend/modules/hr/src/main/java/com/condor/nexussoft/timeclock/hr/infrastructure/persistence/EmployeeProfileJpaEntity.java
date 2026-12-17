@@ -32,4 +32,6 @@ public class EmployeeProfileJpaEntity {
     private String address;
     private String emergencyContactName;
     private String emergencyContactPhone;
+    private String curp;
+    private String jobTitle;
 }

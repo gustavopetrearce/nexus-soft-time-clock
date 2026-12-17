@@ -102,7 +102,7 @@ public class UserImportService implements UserImportUseCase {
                 ValidatedRow.Profile p = r.profile();
                 profiles.upsert(new EmployeeProfileUseCase.UpsertProfileCommand(tenantId, v.id(),
                         p.birthDate(), p.hireDate(), p.gender(), p.phone(), p.address(),
-                        p.emergencyContactName(), p.emergencyContactPhone()));
+                        p.emergencyContactName(), p.emergencyContactPhone(), null, null));
             }
             if (r.shift() != null) {
                 ValidatedRow.Shift s = r.shift();

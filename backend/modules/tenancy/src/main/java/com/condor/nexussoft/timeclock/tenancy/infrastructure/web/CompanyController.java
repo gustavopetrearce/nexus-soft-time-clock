@@ -32,7 +32,7 @@ public class CompanyController {
     public CompanyResponse create(@Valid @RequestBody CompanyRequest request) {
         Company company = companies.create(new CompanyCommands.CreateCompanyCommand(
                 request.code(), request.name(), request.legalName(),
-                request.emailDomain(), request.timezone(), request.locale()));
+                request.rfc(), request.employerRegistration(), request.emailDomain(), request.timezone(), request.locale()));
         return CompanyResponse.from(company);
     }
 
@@ -62,7 +62,8 @@ public class CompanyController {
     @PutMapping("/{id}")
     public CompanyResponse update(@PathVariable UUID id, @Valid @RequestBody CompanyUpdateRequest request) {
         Company company = companies.update(id, new CompanyCommands.UpdateCompanyCommand(
-                request.name(), request.legalName(), request.emailDomain(),
+                request.name(), request.legalName(), request.rfc(),
+                request.employerRegistration(), request.emailDomain(),
                 request.timezone(), request.locale()));
         return CompanyResponse.from(company);
     }

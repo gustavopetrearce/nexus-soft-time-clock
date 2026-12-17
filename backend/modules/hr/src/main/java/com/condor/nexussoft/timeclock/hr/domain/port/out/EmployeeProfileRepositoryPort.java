@@ -9,4 +9,6 @@ public interface EmployeeProfileRepositoryPort {
     EmployeeProfile save(EmployeeProfile profile);
     /** Verdadero si el usuario pertenece al tenant (no se editan perfiles de otra empresa). */
     boolean isTenantUser(UUID tenantId, UUID userId);
+    /** Verdadero si otra persona de la empresa ya tiene esa CURP. */
+    boolean curpTakenByOther(UUID tenantId, String curp, UUID userId);
 }
