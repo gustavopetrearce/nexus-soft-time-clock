@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../core/db/app_database.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/services/beacon_scanner.dart';
 import '../../../core/services/biometric_service.dart';
@@ -155,6 +154,17 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       //    centro la exige y no fue exitosa. Si el dispositivo no la soporta, devuelve false.
       final biometricOk = await ref.read(biometricServiceProvider).authenticate(l10n.attendanceBiometricPrompt);
       if (!mounted) return;
+      if (!biometricOk && (policy?.requireBiometric ?? false)) {
+        // El servidor lo rechazaría; aquí sí se puede decir si falta configurar el teléfono.
+        final ready = await ref.read(biometricServiceProvider).isAvailable();
+        if (!mounted) return;
+        setState(() => _notice = _Notice(
+              NxTone.error,
+              ready ? l10n.rejectMsgBiometricRequired : l10n.attendanceBiometricNotSetUp,
+              retry: retry,
+            ),);
+        return;
+      }
 
       // 6) Registrar (GPS → cola local → sincronización) con el token crudo. El try es la última
       //    red: sin él, un fallo antes de encolar (GPS, identidad del dispositivo, base local)
@@ -173,8 +183,9 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       if (!mounted || result == null) return;
       _showResult(result, retry);
     } catch (e) {
+      debugPrint('Registro de asistencia: $e');
       if (mounted) {
-        setState(() => _notice = _Notice(NxTone.error, l10n.attendanceUnexpected('$e'), retry: retry));
+        setState(() => _notice = _Notice(NxTone.error, l10n.attendanceUnexpected, retry: retry));
       }
     } finally {
       if (mounted) setState(() => _activeEvent = null);

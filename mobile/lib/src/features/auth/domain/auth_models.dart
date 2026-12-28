@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// Modelos de autenticación (plain Dart; se migrarán a Freezed con codegen).
 
 class Credentials {
@@ -33,6 +35,16 @@ class TokenResponse {
         tokenType: json['tokenType'] as String? ?? 'Bearer',
         expiresIn: (json['expiresIn'] as num).toInt(),
       );
+}
+
+/// Id del usuario de un access token (`sub` del JWT), sin validar la firma; `null` si no se puede leer.
+String? userIdFromToken(String? jwt) {
+  try {
+    final payload = utf8.decode(base64Url.decode(base64Url.normalize(jwt!.split('.')[1])));
+    return (jsonDecode(payload) as Map<String, dynamic>)['sub'] as String?;
+  } catch (_) {
+    return null;
+  }
 }
 
 class Me {

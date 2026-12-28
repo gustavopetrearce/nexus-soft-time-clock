@@ -7,12 +7,17 @@ import '../../../core/i18n/l10n.dart';
 import '../../../core/i18n/language_picker.dart';
 import '../../../core/theme/theme_mode_controller.dart';
 import '../../../core/ui/nx_ui.dart';
+import '../../admin_permits/application/admin_permits_controller.dart';
+import '../../admin_vacations/application/admin_vacations_controller.dart';
 import '../../attendance/application/attendance_controller.dart';
 import '../../attendance/application/today_attendance.dart';
 import '../../attendance/presentation/attendance_l10n.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../notifications/data/notification_repository.dart';
+import '../../permits/data/permit_repository.dart';
 import '../../profile/data/profile_repository.dart';
+import '../../sanctions/data/sanction_repository.dart';
+import '../../vacations/data/vacation_repository.dart';
 
 /// Inicio (P03): saludo con el último registro del día, accesos a las funciones del colaborador
 /// y la acción principal "Registrar asistencia" fija abajo.
@@ -20,6 +25,8 @@ class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   Future<void> _reload(WidgetRef ref) async {
+    // Los permisos también: si /auth/me falló al abrir, "Aprobar…" no aparecía hasta cerrar sesión.
+    ref.invalidate(meProvider);
     ref.invalidate(myProfileProvider);
     ref.invalidate(todayAttendanceProvider);
     ref.invalidate(unreadNoticesProvider);
@@ -161,14 +168,20 @@ class HomeScreen extends ConsumerWidget {
 }
 
 /// Tarjetas de acceso (R4).
-class _Accesos extends StatelessWidget {
+class _Accesos extends ConsumerWidget {
   const _Accesos({required this.canApprove, required this.canApprovePermits});
 
   final bool canApprove;
   final bool canApprovePermits;
 
+  /// Abre la pantalla con datos recientes, no con los que quedaron en memoria la última vez.
+  void _open(BuildContext context, WidgetRef ref, String route, List<ProviderOrFamily> data) {
+    data.forEach(ref.invalidate);
+    context.push(route);
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final cards = [
       NxTarjetaAcceso(
@@ -193,33 +206,33 @@ class _Accesos extends StatelessWidget {
         icon: Icons.beach_access_outlined,
         title: l10n.homeVacationsTitle,
         subtitle: l10n.homeVacationsSubtitle,
-        onTap: () => context.push('/vacations'),
+        onTap: () => _open(context, ref, '/vacations', [vacationSummaryProvider, myVacationsProvider]),
       ),
       NxTarjetaAcceso(
         icon: Icons.event_busy_outlined,
         title: l10n.homePermitsTitle,
         subtitle: l10n.homePermitsSubtitle,
-        onTap: () => context.push('/permits'),
+        onTap: () => _open(context, ref, '/permits', [myPermitsProvider]),
       ),
       NxTarjetaAcceso(
         icon: Icons.gavel_outlined,
         title: l10n.homeSanctionsTitle,
         subtitle: l10n.homeSanctionsSubtitle,
-        onTap: () => context.push('/sanctions'),
+        onTap: () => _open(context, ref, '/sanctions', [mySanctionsProvider]),
       ),
       if (canApprove)
         NxTarjetaAcceso(
           icon: Icons.fact_check_outlined,
           title: l10n.homeApproveVacationsTitle,
           subtitle: l10n.homeApproveVacationsSubtitle,
-          onTap: () => context.push('/admin/vacations'),
+          onTap: () => _open(context, ref, '/admin/vacations', [adminVacationsControllerProvider]),
         ),
       if (canApprovePermits)
         NxTarjetaAcceso(
           icon: Icons.rule_outlined,
           title: l10n.homeApprovePermitsTitle,
           subtitle: l10n.homeApprovePermitsSubtitle,
-          onTap: () => context.push('/admin/permits'),
+          onTap: () => _open(context, ref, '/admin/permits', [adminPermitsControllerProvider]),
         ),
     ];
     return Column(

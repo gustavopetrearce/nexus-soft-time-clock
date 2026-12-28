@@ -37,7 +37,22 @@ class AttendanceSyncService {
 
   SyncVerdict? verdictFor(String operationUuid) => _verdicts[operationUuid];
 
-  Future<void> syncPending() async {
+  /// Cola de envíos: uno a la vez. El automático y el de un registro nuevo pueden coincidir, y dos a
+  /// la vez subirían la misma foto y la misma operación.
+  Future<void> _tail = Future.value();
+
+  /// En [automatic] (al volver a la app o cada minuto) un fallo pasajero no gasta los intentos de la
+  /// operación: una caída del servidor de minutos la dejaría en ERROR sin que nadie tocara nada.
+  Future<void> syncPending({bool automatic = false}) {
+    final run = _tail.then((_) => _syncPending(automatic));
+    _tail = run.catchError((_) {});
+    return run;
+  }
+
+  bool _automatic = false;
+
+  Future<void> _syncPending(bool automatic) async {
+    _automatic = automatic;
     final pending = await _db.pending();
     if (pending.isEmpty) {
       return;
@@ -54,6 +69,11 @@ class AttendanceSyncService {
         sent.add(op.operationUuid);
       }
     }
+    // Subir las fotos puede tardar: si entretanto se cerró la sesión, la cola se vació y estas
+    // operaciones no deben salir con el token de quien entre después.
+    final queued = {for (final op in await _db.pending()) op.operationUuid};
+    sent.retainWhere(queued.contains);
+    operations.retainWhere((o) => queued.contains(o['operationUuid']));
     if (operations.isEmpty) {
       return; // el motivo ya quedó anotado en el last_error de cada operación
     }
@@ -124,7 +144,7 @@ class AttendanceSyncService {
       // Sin cota de intentos: estar sin cobertura es una condición normal de la app offline-first
       // y no debe consumir los reintentos de la operación.
       for (final uuid in uuids) {
-        await _db.incrementAttempts(uuid, offlineMarker);
+        await _db.markStatus(uuid, 'PENDING', offlineMarker);
       }
       return;
     }
@@ -142,6 +162,10 @@ class AttendanceSyncService {
   /// Deja las operaciones PENDING para otro intento, o las cierra como ERROR si ya se agotaron.
   Future<void> _retryLater(List<String> uuids, String reason) async {
     for (final uuid in uuids) {
+      if (_automatic) {
+        await _db.markStatus(uuid, 'PENDING', reason);
+        continue;
+      }
       await _db.incrementAttempts(uuid, reason);
       final row = await _db.findByUuid(uuid);
       if (row != null && row.attempts >= maxAttempts) {
@@ -151,8 +175,10 @@ class AttendanceSyncService {
   }
 
   /// 4xx atribuibles a la petición: repetir el mismo cuerpo daría el mismo resultado. 408 y 429 sí
-  /// se reintentan, y todo 5xx también.
-  bool _isTerminal(int status) => status >= 400 && status < 500 && status != 408 && status != 429;
+  /// se reintentan, y todo 5xx también. El 401 es de la sesión, no del registro: se envía al volver
+  /// a entrar.
+  bool _isTerminal(int status) =>
+      status >= 400 && status < 500 && status != 401 && status != 408 && status != 429;
 
   /// Mensaje legible de un ProblemDetail (RFC 7807), que es lo que devuelve el backend.
   String? _problemDetail(dynamic body) {

@@ -46,8 +46,12 @@ final dioProvider = Provider<Dio>((ref) {
       );
       await store.save(TokenResponse.fromJson(response.data!));
       return true;
-    } on DioException {
-      return false;
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      // Solo el 401 del servidor termina la sesión. Sin red, con el servidor caído o con un 403/404
+      // de un proxy no se sabe si el token sirve.
+      if (status == 401) return false;
+      rethrow;
     }
   }
 
@@ -62,9 +66,14 @@ final dioProvider = Provider<Dio>((ref) {
     InterceptorsWrapper(
       onRequest: (options, handler) async {
         if (!isAuthEndpoint(options.path)) {
-          final token = await store.accessToken();
-          if (token != null) {
-            options.headers['Authorization'] = 'Bearer $token';
+          try {
+            final token = await store.accessToken();
+            if (token != null) {
+              options.headers['Authorization'] = 'Bearer $token';
+            }
+          } catch (e) {
+            // Una excepción que escapa del interceptor deja la petición esperando para siempre.
+            return handler.reject(DioException(requestOptions: options, error: e));
           }
         }
         try {
@@ -84,8 +93,18 @@ final dioProvider = Provider<Dio>((ref) {
         }
 
         // Single-flight: la primera petición dispara el refresh; el resto espera el mismo Future.
-        final refreshed = await (refreshing ??= performRefresh());
-        refreshing = null;
+        final bool refreshed;
+        try {
+          refreshed = await (refreshing ??= performRefresh());
+        } catch (e) {
+          // Se propaga un fallo de red, no el 401: la cola lo reintenta en vez de darlo por perdido.
+          // Cualquier otra excepción (Keychain, respuesta ilegible) también debe terminar aquí: si
+          // escapa del interceptor, la petición no responde nunca y bloquea la cola de envíos.
+          final serverDown = e is DioException && (e.response?.statusCode ?? 0) >= 500;
+          return handler.next(serverDown ? e : DioException(requestOptions: options, error: e));
+        } finally {
+          refreshing = null;
+        }
 
         if (!refreshed) {
           // Refresh token inválido/expirado/reuso: la sesión terminó → limpiar y volver a login.

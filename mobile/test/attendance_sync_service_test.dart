@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -111,6 +112,69 @@ void main() {
     expect(row.lastError, 'SYNC_ERROR');
   });
 
+  /// El envío automático corre cada minuto: una caída del servidor no puede agotar los intentos.
+  test('el envío automático no convierte un fallo pasajero en ERROR', () async {
+    await enqueueOne();
+    final service = serviceThat((_) => _json(503, {}));
+
+    for (var i = 0; i < AttendanceSyncService.maxAttempts * 2; i++) {
+      await service.syncPending(automatic: true);
+    }
+
+    final row = await db.findByUuid(uuid);
+    expect(row!.status, 'PENDING');
+    expect(row.attempts, 0);
+  });
+
+  test('estar sin red no gasta intentos', () async {
+    await enqueueOne();
+    final service = serviceThat(
+      (options) => throw DioException.connectionError(requestOptions: options, reason: 'sin red'),
+    );
+    await service.syncPending();
+    expect((await db.findByUuid(uuid))!.attempts, 0);
+  });
+
+  test('dos envíos a la vez mandan la operación una sola vez', () async {
+    await enqueueOne();
+    var calls = 0;
+    final service = serviceThat((_) {
+      calls++;
+      return _json(200, {
+        'results': [
+          {'operationUuid': uuid, 'status': 'ACCEPTED'},
+        ],
+      });
+    });
+
+    await Future.wait([service.syncPending(automatic: true), service.syncPending()]);
+
+    expect(calls, 1);
+    expect((await db.findByUuid(uuid))!.status, 'SYNCED');
+  });
+
+  test('un 401 deja la operación pendiente: es de la sesión, no del registro', () async {
+    await enqueueOne();
+    await serviceThat((_) => _json(401, {})).syncPending(automatic: true);
+    expect((await db.findByUuid(uuid))!.status, 'PENDING');
+  });
+
+  test('si la cola se vacía mientras sube la foto, la operación no se envía', () async {
+    final photo = File('${Directory.systemTemp.createTempSync().path}/foto.jpg')..writeAsBytesSync([1]);
+    addTearDown(() => photo.parent.deleteSync(recursive: true));
+    await db.enqueue(uuid, jsonEncode({'operationUuid': uuid}), evidencePath: photo.path, evidenceSha256: 'h');
+    var calls = 0;
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost/api/v1'))
+      ..httpClientAdapter = _StubAdapter((_) {
+        calls++;
+        return _json(200, {'results': <Object>[]});
+      });
+
+    await AttendanceSyncService(dio, db, _LogoutDuringUpload(dio, db)).syncPending(automatic: true);
+
+    expect(calls, 0);
+  });
+
   /// Un cuerpo inesperado no puede propagarse: dejaría la pantalla girando y sin mensaje.
   test('una respuesta con forma inesperada no lanza y conserva la operación', () async {
     await enqueueOne();
@@ -169,4 +233,23 @@ class _StubAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+/// Sube la foto, pero entretanto se cierra la sesión y la cola se vacía.
+class _LogoutDuringUpload extends EvidenceUploadService {
+  _LogoutDuringUpload(Dio dio, this._db) : super(dio, dio);
+
+  final AppDatabase _db;
+
+  @override
+  Future<UploadedEvidence?> upload({
+    required File file,
+    String? workSiteId,
+    required String sha256,
+    required int sizeBytes,
+    required String contentType,
+  }) async {
+    await _db.clearAll();
+    return const UploadedEvidence('b', 'k');
+  }
 }

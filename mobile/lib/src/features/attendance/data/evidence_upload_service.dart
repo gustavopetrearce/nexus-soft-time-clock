@@ -68,5 +68,15 @@ class EvidenceUploadService {
 }
 
 final evidenceUploadServiceProvider = Provider<EvidenceUploadService>(
-  (ref) => EvidenceUploadService(ref.read(dioProvider), Dio()),
+  (ref) => EvidenceUploadService(
+    ref.read(dioProvider),
+    // Con límites: los envíos van de uno en uno y una subida colgada detendría todos los demás.
+    Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 15),
+        sendTimeout: const Duration(seconds: 60),
+        receiveTimeout: const Duration(seconds: 30),
+      ),
+    ),
+  ),
 );
