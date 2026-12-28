@@ -271,6 +271,8 @@ select.nx-mini{-webkit-appearance:none;appearance:none;cursor:pointer;padding-ri
 .nx-geocerca{position:absolute;height:70%;aspect-ratio:1;border-radius:var(--nx-radius-full);border:var(--nx-border-width-focus) solid var(--nx-color-action-primary);background:var(--nx-color-action-primary-subtle)}
 .nx-superficie__label{position:relative}
 .nx-qr{width:calc(var(--nx-space-16) * 3);aspect-ratio:1;background:var(--nx-color-white);color:var(--nx-color-neutral-900);align-self:flex-start}
+/* Sin encoger: con overflow:hidden, un cuerpo flex aplastaría el marco y recortaría la foto o el QR. */
+.nx-qr,.nx-foto{flex-shrink:0}
 .nx-foto{min-height:calc(var(--nx-space-16) * 3)}
 
 /* ---------- App (Estructura B, n.º 27) */

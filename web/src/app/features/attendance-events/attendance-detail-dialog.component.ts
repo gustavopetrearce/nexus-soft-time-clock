@@ -41,7 +41,8 @@ import { AttendanceEventsService } from './attendance-events.service';
     `
       :host { display: flex; flex-direction: column; max-height: inherit; }
       h2, h3, dl, dd, p { margin: var(--nx-space-0); }
-      .nx-foto img { display: block; width: 100%; height: auto; }
+      /* Foto entera, sin deformar: acotada por el ancho del diálogo y por el alto de la ventana. */
+      .nx-foto img { display: block; max-width: 100%; max-height: 60dvh; }
       .nx-foto:has(img) { min-height: var(--nx-space-0); }
       .nx-cancelar { display: flex; flex-direction: column; gap: var(--nx-space-3); }
       .nx-cancelar mat-form-field { width: 100%; }
