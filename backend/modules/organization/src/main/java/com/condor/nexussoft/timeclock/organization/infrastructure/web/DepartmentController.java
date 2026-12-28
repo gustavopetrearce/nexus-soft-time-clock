@@ -7,9 +7,11 @@ import com.condor.nexussoft.timeclock.organization.domain.port.in.DepartmentMana
 import com.condor.nexussoft.timeclock.platform.tenant.TenantContext;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,14 +29,17 @@ public class DepartmentController {
         this.departments = departments;
     }
 
-    public record DepartmentRequest(@NotBlank @Size(max = Department.NAME_MAX) String name, @NotNull UUID supervisorId) {}
+    public record DepartmentRequest(@NotBlank @Size(max = Department.NAME_MAX) String name,
+                                    @NotEmpty @Size(max = 50) Set<@NotNull UUID> supervisorIds) {}
 
     public record MembersRequest(@NotNull @Size(max = DepartmentManagementUseCase.MAX_MEMBERS) List<UUID> userIds) {}
 
-    public record DepartmentResponse(UUID id, String name, UUID supervisorId, String supervisorName, int memberCount) {
+    public record DepartmentResponse(UUID id, String name, List<UUID> supervisorIds, List<String> supervisorNames,
+                                     int memberCount) {
         static DepartmentResponse from(DepartmentView v) {
             Department d = v.department();
-            return new DepartmentResponse(d.id(), d.name(), d.supervisorId(), v.supervisorName(), v.memberCount());
+            return new DepartmentResponse(d.id(), d.name(), List.copyOf(d.supervisorIds()), v.supervisorNames(),
+                    v.memberCount());
         }
     }
 
@@ -57,13 +62,13 @@ public class DepartmentController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public DepartmentResponse create(@Valid @RequestBody DepartmentRequest r) {
-        Department d = departments.create(tenant(), r.name(), r.supervisorId());
+        Department d = departments.create(tenant(), r.name(), r.supervisorIds());
         return DepartmentResponse.from(departments.get(tenant(), d.id()));
     }
 
     @PutMapping("/{id}")
     public DepartmentResponse update(@PathVariable UUID id, @Valid @RequestBody DepartmentRequest r) {
-        departments.update(tenant(), id, r.name(), r.supervisorId());
+        departments.update(tenant(), id, r.name(), r.supervisorIds());
         return DepartmentResponse.from(departments.get(tenant(), id));
     }
 

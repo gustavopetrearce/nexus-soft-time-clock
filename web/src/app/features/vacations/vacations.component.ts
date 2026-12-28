@@ -20,6 +20,7 @@ import { EmptyStateComponent } from '../../core/ui/empty-state.component';
 import { LoadingBarComponent } from '../../core/ui/loading-bar.component';
 import { NotificationService } from '../../core/ui/notification.service';
 import { PageHeaderComponent } from '../../core/ui/page-header.component';
+import { localizedProblem } from '../../core/ui/problem-detail';
 import { ScrollDirective } from '../../core/ui/scroll.directive';
 import { StatusChipComponent } from '../../core/ui/status-chip.component';
 import { Observable } from 'rxjs';
@@ -146,7 +147,7 @@ const STATUSES: readonly InboxFilter[] = ['PENDING', 'CANCELLATION', 'APPROVED',
                       </td>
                       <td class="nx-col-acciones">
                         <span class="nx-acciones-fila">
-                          @if (v.status === 'PENDING') {
+                          @if (v.status === 'PENDING' && v.userId !== myId) {
                             <button mat-stroked-button type="button" [disabled]="savingId() === v.id" (click)="resolve(v, 'REJECTED')">
                               {{ 'vacations.reject' | transloco }}
                             </button>
@@ -154,7 +155,7 @@ const STATUSES: readonly InboxFilter[] = ['PENDING', 'CANCELLATION', 'APPROVED',
                               {{ 'vacations.approve' | transloco }}
                             </button>
                           }
-                          @if (v.cancelRequestStatus === 'PENDING') {
+                          @if (v.cancelRequestStatus === 'PENDING' && v.userId !== myId) {
                             @if (v.status === 'APPROVED') {
                               <button mat-stroked-button type="button" [disabled]="savingId() === v.id" (click)="resolveCancellation(v, 'DENIED')">
                                 {{ 'vacations.cancellation.deny' | transloco }}
@@ -195,6 +196,8 @@ export class VacationsComponent {
 
   protected readonly statuses = STATUSES;
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+  /** Nadie decide lo suyo (el servidor también lo rechaza). */
+  protected readonly myId = this.store.user()?.userId;
 
   protected readonly requests = signal<VacationRequest[]>([]);
   protected readonly loading = signal(false);
@@ -293,7 +296,7 @@ export class VacationsComponent {
           this.alreadyResolved.set(true);
           this.reload();
         } else {
-          this.notify.error(this.transloco.translate('vacations.resolveError'));
+          this.notify.error(localizedProblem(this.transloco, err, 'vacations.resolveError'));
         }
       },
     });

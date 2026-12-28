@@ -12,6 +12,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { AuthStore } from '../../core/auth/auth.store';
 import { AlertComponent } from '../../core/ui/alert.component';
+import { localizedProblem } from '../../core/ui/problem-detail';
 import { ScrollDirective } from '../../core/ui/scroll.directive';
 import { NotificationService } from '../../core/ui/notification.service';
 import { DirectoryOptionsService, EmployeeOption, employeeLabel } from '../../core/directory/directory-options.service';
@@ -111,7 +112,8 @@ export class PermitDialogComponent {
   private readonly dialogRef = inject(MatDialogRef<PermitDialogComponent, boolean>);
   private readonly transloco = inject(TranslocoService);
 
-  protected readonly canDecidePay = inject(AuthStore).hasPermission('permit:pay');
+  private readonly store = inject(AuthStore);
+  protected readonly canDecidePay = this.store.hasPermission('permit:pay');
 
   protected readonly users = signal<EmployeeOption[]>([]);
   protected readonly usersError = signal(false);
@@ -136,8 +138,10 @@ export class PermitDialogComponent {
   });
 
   constructor() {
+    // Nadie registra su propia incapacidad (el servidor también lo rechaza).
+    const myId = this.store.user()?.userId;
     this.directory.employees().subscribe({
-      next: (list) => this.users.set(list),
+      next: (list) => this.users.set(list.filter((u) => u.id !== myId)),
       error: () => this.usersError.set(true),
     });
   }
@@ -175,7 +179,11 @@ export class PermitDialogComponent {
           this.saving.set(false);
           // 409 (se traslapa con otro permiso) → Aviso en el drawer, sin perder lo escrito.
           const overlap = err instanceof HttpErrorResponse && err.status === 409;
-          this.problem.set(this.transloco.translate(overlap ? 'permits.dialog.overlap' : 'permits.dialog.createError'));
+          this.problem.set(
+            overlap
+              ? this.transloco.translate('permits.dialog.overlap')
+              : localizedProblem(this.transloco, err, 'permits.dialog.createError'),
+          );
         },
       });
   }

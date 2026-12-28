@@ -80,6 +80,22 @@ class PermitServiceTest {
         return request(PermitType.ABSENCE, PermitReason.FAMILIAR, start, end, null, "boda de mi hermana");
     }
 
+    // ---- nadie decide lo suyo ----
+
+    @Test
+    void nadieDecideSusPropiosPermisos_niAunSinRecorteDeDepartamento() {
+        Permit propio = service.request(absence(MON.plusWeeks(260), MON.plusWeeks(260)));
+        when(permits.find(tenant, propio.id())).thenReturn(Optional.of(propio));
+
+        assertThatThrownBy(() -> service.resolve(new ResolveCommand(tenant, propio.id(), employee, true, null)))
+                .isInstanceOf(AuthorizationException.class);
+        assertThatThrownBy(() -> service.create(new CreateCommand(tenant, employee, employee, PermitType.ABSENCE,
+                PermitReason.INCAPACIDAD, MON, MON, null, null, null, false)))
+                .isInstanceOf(AuthorizationException.class);
+        assertThat(service.resolve(new ResolveCommand(tenant, propio.id(), supervisor, true, null)).status())
+                .isEqualTo(PermitStatus.APPROVED);
+    }
+
     // ---- alta del personal: solo incapacidades ----
 
     @Test

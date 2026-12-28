@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Departamentos (V46) con la seguridad y el SQL reales: RR. HH. los administra, y solo el
  * supervisor del departamento ve y decide las vacaciones y permisos de su personal. Quien no tiene
- * departamento lo sigue decidiendo cualquier aprobador; RR. HH. decide sobre todos.
+ * departamento solo lo decide RR. HH., salvo que la empresa no use departamentos. Nadie decide lo suyo.
  */
 @AutoConfigureMockMvc
 class DepartmentIT extends PostgisIntegrationTest {
@@ -79,7 +79,7 @@ class DepartmentIT extends PostgisIntegrationTest {
     @Test
     void turnoATodoElDepartamento_deUnaVez() throws Exception {
         String hr = token("hr");
-        String dep = json.readTree(send(post(DEPARTMENTS), hr, Map.of("name", "Ventas", "supervisorId", saraId))
+        String dep = json.readTree(send(post(DEPARTMENTS), hr, Map.of("name", "Ventas", "supervisorIds", List.of(saraId)))
                 .andReturn().getResponse().getContentAsString()).get("id").asText();
         send(put(DEPARTMENTS + "/" + dep + "/members"), hr, Map.of("userIds", List.of(adaId, ottoId)))
                 .andExpect(status().isOk());
@@ -139,20 +139,20 @@ class DepartmentIT extends PostgisIntegrationTest {
         String sam = token("sam");
 
         // RR. HH. crea "Ventas" con Sara de supervisora y Ada en el personal.
-        String dep = json.readTree(send(post(DEPARTMENTS), hr, Map.of("name", "Ventas", "supervisorId", saraId))
+        String dep = json.readTree(send(post(DEPARTMENTS), hr, Map.of("name", "Ventas", "supervisorIds", List.of(saraId)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.supervisorName").value("Sara Lovelace"))
+                .andExpect(jsonPath("$.supervisorNames[0]").value("Sara Lovelace"))
                 .andReturn().getResponse().getContentAsString()).get("id").asText();
         send(put(DEPARTMENTS + "/" + dep + "/members"), hr, Map.of("userIds", List.of(adaId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].fullName").value("Ada Lovelace"));
 
         // Nombre repetido (sin importar mayúsculas) → 409; la supervisora no puede ser parte del personal → 422.
-        send(post(DEPARTMENTS), hr, Map.of("name", "ventas", "supervisorId", samId)).andExpect(status().isConflict());
+        send(post(DEPARTMENTS), hr, Map.of("name", "ventas", "supervisorIds", List.of(samId))).andExpect(status().isConflict());
         send(put(DEPARTMENTS + "/" + dep + "/members"), hr, Map.of("userIds", List.of(saraId)))
                 .andExpect(status().isUnprocessableEntity());
         // Un colaborador no es candidato a supervisor (no aprueba vacaciones ni permisos) → 422.
-        send(post(DEPARTMENTS), hr, Map.of("name", "Almacén", "supervisorId", adaId))
+        send(post(DEPARTMENTS), hr, Map.of("name", "Almacén", "supervisorIds", List.of(adaId)))
                 .andExpect(status().isUnprocessableEntity());
         // Un supervisor no administra departamentos.
         mvc.perform(get(DEPARTMENTS).header(HttpHeaders.AUTHORIZATION, "Bearer " + sam)).andExpect(status().isForbidden());
@@ -161,11 +161,13 @@ class DepartmentIT extends PostgisIntegrationTest {
         String adaVacation = requestVacation(token("ada"), "2027-03-01", "2027-03-05");
         String ottoVacation = requestVacation(token("otto"), "2027-03-08", "2027-03-09");
 
-        // Sam no ve la de Ada ni puede decidirla; sí la de Otto.
-        assertThat(pendingIds(sam)).contains(ottoVacation).doesNotContain(adaVacation);
+        // Sam no ve ni decide la de Ada, ni la de Otto: sin departamento, solo RR. HH. (V53).
+        assertThat(pendingIds(sam)).doesNotContain(ottoVacation, adaVacation);
         send(patch(VACATIONS + "/" + adaVacation + "/resolve"), sam, Map.of("resolution", "APPROVED"))
                 .andExpect(status().isForbidden());
         send(patch(VACATIONS + "/" + ottoVacation + "/resolve"), sam, Map.of("resolution", "APPROVED"))
+                .andExpect(status().isForbidden());
+        send(patch(VACATIONS + "/" + ottoVacation + "/resolve"), hr, Map.of("resolution", "APPROVED"))
                 .andExpect(status().isOk());
 
         // Sara ve y aprueba la de Ada; RR. HH. ve todas.
@@ -190,6 +192,39 @@ class DepartmentIT extends PostgisIntegrationTest {
                 .andExpect(status().isOk());
     }
 
+    /** Con dos supervisores basta uno, y nadie —ni RR. HH.— decide sus propias solicitudes (V53). */
+    @Test
+    void variosSupervisores_bastaUno_yNadieSeApruebaASiMismo() throws Exception {
+        String hr = token("hr");
+        // Sin departamentos en la empresa, cualquier aprobador decide.
+        String previa = requestVacation(token("otto"), "2027-02-01", "2027-02-02");
+        assertThat(pendingIds(token("sam"))).contains(previa);
+
+        String dep = json.readTree(send(post(DEPARTMENTS), hr, Map.of("name", "Ventas", "supervisorIds", List.of(saraId, samId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.supervisorIds.length()").value(2))
+                .andReturn().getResponse().getContentAsString()).get("id").asText();
+        send(put(DEPARTMENTS + "/" + dep + "/members"), hr, Map.of("userIds", List.of(adaId))).andExpect(status().isOk());
+        send(put(DEPARTMENTS + "/" + dep + "/members"), hr, Map.of("userIds", List.of(samId)))
+                .andExpect(status().isUnprocessableEntity());
+
+        String ada = requestVacation(token("ada"), "2027-03-01", "2027-03-05");
+        assertThat(pendingIds(token("sara"))).contains(ada);
+        send(patch(VACATIONS + "/" + ada + "/resolve"), token("sam"), Map.of("resolution", "APPROVED"))
+                .andExpect(status().isOk());
+
+        String propia = requestVacation(hr, "2027-04-05", "2027-04-06");
+        send(patch(VACATIONS + "/" + propia + "/resolve"), hr, Map.of("resolution", "APPROVED"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("SELF_DECISION"));
+
+        // Quitar a Sam lo deja sin alcance.
+        send(put(DEPARTMENTS + "/" + dep), hr, Map.of("name", "Ventas", "supervisorIds", List.of(saraId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.supervisorNames.length()").value(1));
+        String otra = requestVacation(token("ada"), "2027-05-03", "2027-05-04");
+        assertThat(pendingIds(token("sam"))).doesNotContain(otra);
+    }
+
     /**
      * Personal para asignar en lote: todo el activo, con su departamento actual, sin el tope de 500 de
      * los selectores; y el cambio de departamento se hace en un solo PUT.
@@ -197,7 +232,7 @@ class DepartmentIT extends PostgisIntegrationTest {
     @Test
     void candidatos_traenSuDepartamento_yElPersonalSeMueveEnLote() throws Exception {
         String hr = token("hr");
-        String ventas = json.readTree(send(post(DEPARTMENTS), hr, Map.of("name", "Ventas", "supervisorId", saraId))
+        String ventas = json.readTree(send(post(DEPARTMENTS), hr, Map.of("name", "Ventas", "supervisorIds", List.of(saraId)))
                 .andReturn().getResponse().getContentAsString()).get("id").asText();
         send(put(DEPARTMENTS + "/" + ventas + "/members"), hr, Map.of("userIds", List.of(adaId)))
                 .andExpect(status().isOk());
@@ -213,7 +248,7 @@ class DepartmentIT extends PostgisIntegrationTest {
         assertThat(ada.get("departmentName").asText()).isEqualTo("Ventas");
         assertThat(candidates.findValuesAsText("id")).contains(ottoId.toString(), saraId.toString());
 
-        String almacen = json.readTree(send(post(DEPARTMENTS), hr, Map.of("name", "Almacén", "supervisorId", samId))
+        String almacen = json.readTree(send(post(DEPARTMENTS), hr, Map.of("name", "Almacén", "supervisorIds", List.of(samId)))
                 .andReturn().getResponse().getContentAsString()).get("id").asText();
         send(put(DEPARTMENTS + "/" + almacen + "/members"), hr, Map.of("userIds", List.of(adaId, ottoId)))
                 .andExpect(status().isOk());
@@ -227,7 +262,7 @@ class DepartmentIT extends PostgisIntegrationTest {
     @Test
     void otraEmpresaNoVeElDepartamento() throws Exception {
         String hr = token("hr");
-        String dep = json.readTree(send(post(DEPARTMENTS), hr, Map.of("name", "Ventas", "supervisorId", saraId))
+        String dep = json.readTree(send(post(DEPARTMENTS), hr, Map.of("name", "Ventas", "supervisorIds", List.of(saraId)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString()).get("id").asText();
 

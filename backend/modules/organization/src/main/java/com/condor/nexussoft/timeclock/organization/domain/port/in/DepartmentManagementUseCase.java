@@ -2,6 +2,7 @@ package com.condor.nexussoft.timeclock.organization.domain.port.in;
 
 import com.condor.nexussoft.timeclock.organization.domain.Department;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /** Administración de departamentos y su personal (V46), acotada al tenant. */
@@ -17,9 +18,9 @@ public interface DepartmentManagementUseCase {
 
     DepartmentView get(UUID tenantId, UUID id);
 
-    Department create(UUID tenantId, String name, UUID supervisorId);
+    Department create(UUID tenantId, String name, Set<UUID> supervisorIds);
 
-    Department update(UUID tenantId, UUID id, String name, UUID supervisorId);
+    Department update(UUID tenantId, UUID id, String name, Set<UUID> supervisorIds);
 
     void delete(UUID tenantId, UUID id);
 
@@ -28,7 +29,7 @@ public interface DepartmentManagementUseCase {
 
     /**
      * Reemplaza el personal del departamento. Un colaborador pertenece a lo más a uno: si estaba en
-     * otro, se mueve a este. El supervisor no puede ser parte del personal que supervisa.
+     * otro, se mueve a este. Un supervisor no puede ser parte del personal que supervisa.
      */
     List<Person> replaceMembers(UUID tenantId, UUID id, List<UUID> userIds);
 
@@ -46,5 +47,5 @@ public interface DepartmentManagementUseCase {
     record Candidate(UUID id, String fullName, String employeeCode, UUID departmentId, String departmentName,
                      UUID workSiteId, String workSiteName) {}
 
-    record DepartmentView(Department department, String supervisorName, int memberCount) {}
+    record DepartmentView(Department department, List<String> supervisorNames, int memberCount) {}
 }

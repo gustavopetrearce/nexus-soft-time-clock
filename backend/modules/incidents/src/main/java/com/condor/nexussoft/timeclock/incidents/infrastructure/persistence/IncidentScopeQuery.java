@@ -13,11 +13,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class IncidentScopeQuery implements IncidentScopePort {
 
-    /** El colaborador {@code userColumn} no tiene departamento, o su departamento lo supervisa {@code :scope}. */
+    /** {@code :scope} supervisa el departamento de {@code userColumn}, o {@code :tenant} no usa departamentos. */
     static String condition(String userColumn) {
-        return " and (not exists (select 1 from department_members dm where dm.user_id = " + userColumn + ")"
-                + " or exists (select 1 from department_members dm join departments d on d.id = dm.department_id"
-                + " where dm.user_id = " + userColumn + " and d.supervisor_user_id = :scope))";
+        return " and (not exists (select 1 from departments d where d.tenant_id = :tenant)"
+                + " or exists (select 1 from department_members dm join department_supervisors ds"
+                + " on ds.department_id = dm.department_id"
+                + " where dm.user_id = " + userColumn + " and ds.user_id = :scope))";
     }
 
     @PersistenceContext

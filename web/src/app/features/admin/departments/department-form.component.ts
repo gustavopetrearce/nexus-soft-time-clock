@@ -25,8 +25,8 @@ export interface DepartmentDrawerData {
 }
 
 /**
- * Nuevo o editar departamento (drawer sobre el catálogo): nombre, supervisor (solo quien aprueba
- * vacaciones o permisos) y personal. El supervisor no puede estar en su propio personal.
+ * Nuevo o editar departamento (drawer sobre el catálogo): nombre, supervisores (solo quien aprueba
+ * vacaciones o permisos) y personal. Un supervisor no puede estar en el personal que supervisa.
  */
 @Component({
   selector: 'app-department-form',
@@ -74,8 +74,8 @@ export interface DepartmentDrawerData {
           </mat-form-field>
 
           <mat-form-field appearance="outline">
-            <mat-label>{{ 'departments.supervisor' | transloco }}</mat-label>
-            <mat-select formControlName="supervisorId" required>
+            <mat-label>{{ 'departments.supervisors' | transloco }}</mat-label>
+            <mat-select formControlName="supervisorIds" multiple required>
               @for (s of supervisors(); track s.id) {
                 <mat-option [value]="s.id">{{ personLabel(s) }}</mat-option>
               }
@@ -85,7 +85,7 @@ export interface DepartmentDrawerData {
 
           @if (!loading()) {
             <app-department-members-picker [candidates]="candidates()" [departmentId]="data.departmentId"
-                                           [supervisorId]="supervisorId()" [(selected)]="memberIds" />
+                                           [supervisorIds]="supervisorIds()" [(selected)]="memberIds" />
           }
         </form>
       }
@@ -116,22 +116,20 @@ export class DepartmentFormComponent {
 
   protected readonly supervisors = signal<DepartmentPerson[]>([]);
   protected readonly candidates = signal<DepartmentCandidate[]>([]);
-  /** El supervisor elegido no aparece entre el personal: no puede supervisarse a sí mismo. */
-  protected readonly supervisorId = signal<string>('');
+  /** Los supervisores elegidos no aparecen entre el personal: no pueden supervisarse a sí mismos. */
+  protected readonly supervisorIds = signal<string[]>([]);
   protected readonly memberIds = signal<Set<string>>(new Set());
 
   protected readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(120)]],
-    supervisorId: ['', [Validators.required]],
+    supervisorIds: [[] as string[], [Validators.required]],
   });
 
   constructor() {
-    this.form.controls.supervisorId.valueChanges.subscribe((id) => {
-      this.supervisorId.set(id);
-      if (this.memberIds().has(id)) {
-        const next = new Set(this.memberIds());
-        next.delete(id);
-        this.memberIds.set(next);
+    this.form.controls.supervisorIds.valueChanges.subscribe((ids) => {
+      this.supervisorIds.set(ids);
+      if (ids.some((id) => this.memberIds().has(id))) {
+        this.memberIds.set(new Set([...this.memberIds()].filter((id) => !ids.includes(id))));
       }
     });
     const id = this.data.departmentId;
@@ -145,7 +143,10 @@ export class DepartmentFormComponent {
         this.supervisors.set(supervisors);
         this.candidates.set(candidates);
         if (department) {
-          this.form.reset({ name: department.name, supervisorId: department.supervisorId });
+          // Quien ya no puede aprobar no está en la lista y el servidor lo rechazaría: sin quitarlo aquí,
+          // el departamento no se podría guardar ni se vería por qué.
+          const eligible = new Set(supervisors.map((s) => s.id));
+          this.form.reset({ name: department.name, supervisorIds: department.supervisorIds.filter((s) => eligible.has(s)) });
           this.memberIds.set(new Set(members.map((m) => m.id)));
         }
         this.loading.set(false);
@@ -166,9 +167,9 @@ export class DepartmentFormComponent {
       this.form.markAllAsTouched();
       return;
     }
-    const { name, supervisorId } = this.form.getRawValue();
+    const { name, supervisorIds } = this.form.getRawValue();
     const memberIds = [...this.memberIds()];
-    const request = { name: name.trim(), supervisorId };
+    const request = { name: name.trim(), supervisorIds };
     this.saving.set(true);
     this.problem.set(null);
     const id = this.data.departmentId;

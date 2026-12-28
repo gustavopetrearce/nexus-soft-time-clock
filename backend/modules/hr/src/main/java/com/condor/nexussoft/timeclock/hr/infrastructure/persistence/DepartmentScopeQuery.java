@@ -14,13 +14,15 @@ import org.springframework.stereotype.Component;
 public class DepartmentScopeQuery implements DepartmentScopePort {
 
     /**
-     * Condición SQL para recortar un listado al alcance del aprobador {@code :scope}: el colaborador
-     * {@code userColumn} no tiene departamento, o su departamento lo supervisa {@code :scope}.
+     * Condición SQL para recortar un listado al alcance del aprobador {@code :scope}: supervisa el
+     * departamento del colaborador {@code userColumn}, o la empresa {@code :tenant} aún no usa
+     * departamentos. Con departamentos, a quien no está en ninguno solo lo decide RR. HH. (V53).
      */
     static String condition(String userColumn) {
-        return " and (not exists (select 1 from department_members dm where dm.user_id = " + userColumn + ")"
-                + " or exists (select 1 from department_members dm join departments d on d.id = dm.department_id"
-                + " where dm.user_id = " + userColumn + " and d.supervisor_user_id = :scope))";
+        return " and (not exists (select 1 from departments d where d.tenant_id = :tenant)"
+                + " or exists (select 1 from department_members dm join department_supervisors ds"
+                + " on ds.department_id = dm.department_id"
+                + " where dm.user_id = " + userColumn + " and ds.user_id = :scope))";
     }
 
     @PersistenceContext

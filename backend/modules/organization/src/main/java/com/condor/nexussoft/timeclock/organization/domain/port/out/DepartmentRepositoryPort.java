@@ -31,11 +31,12 @@ public interface DepartmentRepositoryPort {
     /** Cuántos de {@code userIds} son colaboradores activos del tenant. */
     int countCollaborators(UUID tenantId, Collection<UUID> userIds);
 
-    void removeMember(UUID tenantId, UUID departmentId, UUID userId);
+    void removeMembers(UUID tenantId, UUID departmentId, Collection<UUID> userIds);
 
     List<Person> supervisorOptions(UUID tenantId);
 
     List<Candidate> candidates(UUID tenantId);
 
-    boolean isEligibleSupervisor(UUID tenantId, UUID userId);
+    /** Cuántos de {@code userIds} pueden supervisar. */
+    int countEligibleSupervisors(UUID tenantId, Collection<UUID> userIds);
 }

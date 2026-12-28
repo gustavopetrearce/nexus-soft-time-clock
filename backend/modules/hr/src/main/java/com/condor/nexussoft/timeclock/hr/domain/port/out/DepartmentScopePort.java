@@ -5,7 +5,8 @@ import java.util.UUID;
 /**
  * Alcance por departamento de quien aprueba vacaciones y permisos (V46). Quien tiene
  * {@code department:manage} (admin de empresa, RR. HH.) no tiene recorte. Cualquier otro aprobador
- * solo cubre al personal de los departamentos que supervisa y a quien no tiene departamento.
+ * solo cubre al personal de los departamentos que supervisa (V53); si la empresa no usa
+ * departamentos, a todos.
  */
 public interface DepartmentScopePort {
 

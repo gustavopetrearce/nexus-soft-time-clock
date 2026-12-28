@@ -22,7 +22,7 @@ import { DepartmentService } from './department.service';
 import { DepartmentDrawerData, DepartmentFormComponent } from './department-form.component';
 
 /**
- * Departamentos (V46): cada uno con su supervisor y su personal. Solo ese supervisor aprueba las
+ * Departamentos (V46): cada uno con sus supervisores y su personal. Solo ellos aprueban las
  * vacaciones y permisos de su personal; admin y RR. HH. aprueban los de todos.
  */
 @Component({
@@ -77,7 +77,7 @@ import { DepartmentDrawerData, DepartmentFormComponent } from './department-form
                 <thead>
                   <tr>
                     <th scope="col">{{ 'common.name' | transloco }}</th>
-                    <th scope="col">{{ 'departments.supervisor' | transloco }}</th>
+                    <th scope="col">{{ 'departments.supervisors' | transloco }}</th>
                     <th scope="col" class="num">{{ 'departments.members' | transloco }}</th>
                     <th scope="col" class="nx-col-acciones">{{ 'common.actions' | transloco }}</th>
                   </tr>
@@ -86,7 +86,7 @@ import { DepartmentDrawerData, DepartmentFormComponent } from './department-form
                   @for (d of visible(); track d.id) {
                     <tr>
                       <td><span class="nx-trunc">{{ d.name }}</span></td>
-                      <td><span class="nx-trunc">{{ d.supervisorName }}</span></td>
+                      <td><span class="nx-trunc" [attr.title]="d.supervisorNames.join(', ')">{{ d.supervisorNames.join(', ') }}</span></td>
                       <td class="num nx-text-numeric">{{ d.memberCount }}</td>
                       <td class="nx-col-acciones">
                         <span class="nx-acciones-fila">
@@ -125,7 +125,7 @@ export class DepartmentsComponent {
   protected readonly visible = computed(() => {
     const q = this.search().toLowerCase();
     return q
-      ? this.departments().filter((d) => d.name.toLowerCase().includes(q) || d.supervisorName.toLowerCase().includes(q))
+      ? this.departments().filter((d) => d.name.toLowerCase().includes(q) || d.supervisorNames.join(' ').toLowerCase().includes(q))
       : this.departments();
   });
 

@@ -12,6 +12,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -25,10 +26,12 @@ import org.springframework.stereotype.Repository;
 public class DepartmentPersistenceAdapter implements DepartmentRepositoryPort {
 
     private static final String VIEW = """
-            select d.id, d.tenant_id, d.name, d.supervisor_user_id,
-                   trim(concat(s.first_name, ' ', s.last_name)) as supervisor_name,
+            select d.id, d.tenant_id, d.name,
+                   array(select ds.user_id from department_supervisors ds where ds.department_id = d.id) as supervisor_ids,
+                   array(select trim(concat(s.first_name, ' ', s.last_name)) from department_supervisors ds
+                         join users s on s.id = ds.user_id where ds.department_id = d.id order by 1) as supervisor_names,
                    (select count(*) from department_members m where m.department_id = d.id) as members
-            from departments d join users s on s.id = d.supervisor_user_id
+            from departments d
             where d.tenant_id = :tenant""";
 
     private static final String PERSON = """
@@ -66,14 +69,20 @@ public class DepartmentPersistenceAdapter implements DepartmentRepositoryPort {
 
     @Override
     public void insert(Department d) {
-        jdbc.update("insert into departments (id, tenant_id, name, supervisor_user_id) values (:id, :tenant, :name, :sup)",
-                params(d));
+        jdbc.update("insert into departments (id, tenant_id, name) values (:id, :tenant, :name)", params(d));
+        insertSupervisors(d);
     }
 
     @Override
     public void update(Department d) {
-        jdbc.update("update departments set name = :name, supervisor_user_id = :sup where id = :id and tenant_id = :tenant",
-                params(d));
+        jdbc.update("update departments set name = :name where id = :id and tenant_id = :tenant", params(d));
+        jdbc.update("delete from department_supervisors where department_id = :id and tenant_id = :tenant", params(d));
+        insertSupervisors(d);
+    }
+
+    private void insertSupervisors(Department d) {
+        jdbc.batchUpdate("insert into department_supervisors (department_id, user_id, tenant_id) values (:id, :user, :tenant)",
+                d.supervisorIds().stream().map(u -> params(d).addValue("user", u)).toArray(MapSqlParameterSource[]::new));
     }
 
     @Override
@@ -112,9 +121,9 @@ public class DepartmentPersistenceAdapter implements DepartmentRepositoryPort {
     }
 
     @Override
-    public void removeMember(UUID tenantId, UUID departmentId, UUID userId) {
-        jdbc.update("delete from department_members where tenant_id = :tenant and department_id = :dep and user_id = :user",
-                Map.of("tenant", tenantId, "dep", departmentId, "user", userId));
+    public void removeMembers(UUID tenantId, UUID departmentId, Collection<UUID> userIds) {
+        jdbc.update("delete from department_members where tenant_id = :tenant and department_id = :dep and user_id in (:users)",
+                Map.of("tenant", tenantId, "dep", departmentId, "users", userIds));
     }
 
     /** Activo, del tenant y con un rol que aprueba vacaciones o permisos. */
@@ -135,21 +144,22 @@ public class DepartmentPersistenceAdapter implements DepartmentRepositoryPort {
     }
 
     @Override
-    public boolean isEligibleSupervisor(UUID tenantId, UUID userId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from users u where u.id = :user and "
-                + ELIGIBLE + ")", Map.of("tenant", tenantId, "user", userId), Boolean.class));
+    public int countEligibleSupervisors(UUID tenantId, Collection<UUID> userIds) {
+        Integer n = jdbc.queryForObject("select count(*) from users u where u.id in (:users) and " + ELIGIBLE,
+                Map.of("tenant", tenantId, "users", userIds), Integer.class);
+        return n == null ? 0 : n;
     }
 
     private static MapSqlParameterSource params(Department d) {
         return new MapSqlParameterSource("id", d.id()).addValue("tenant", d.tenantId())
-                .addValue("name", d.name()).addValue("sup", d.supervisorId());
+                .addValue("name", d.name());
     }
 
     private static DepartmentView view(ResultSet rs, int i) throws SQLException {
         return new DepartmentView(
                 new Department(rs.getObject("id", UUID.class), rs.getObject("tenant_id", UUID.class),
-                        rs.getString("name"), rs.getObject("supervisor_user_id", UUID.class)),
-                rs.getString("supervisor_name"), rs.getInt("members"));
+                        rs.getString("name"), Set.of((UUID[]) rs.getArray("supervisor_ids").getArray())),
+                List.of((String[]) rs.getArray("supervisor_names").getArray()), rs.getInt("members"));
     }
 
     @Override

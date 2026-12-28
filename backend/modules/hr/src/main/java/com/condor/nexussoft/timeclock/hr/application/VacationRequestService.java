@@ -178,11 +178,14 @@ public class VacationRequestService implements VacationRequestUseCase {
         return saved;
     }
 
-    /** Solo el supervisor del departamento del colaborador (o quien no tiene recorte) decide sus vacaciones. */
+    /** Solo un supervisor del departamento del colaborador (o quien no tiene recorte) decide sus vacaciones. */
     private void requireScope(UUID tenantId, UUID actorId, UUID employeeId) {
+        if (employeeId.equals(actorId)) {
+            throw new AuthorizationException("SELF_DECISION", "No puedes decidir sobre tus propias solicitudes.");
+        }
         if (!scope.covers(tenantId, actorId, employeeId)) {
             throw new AuthorizationException("DEPARTMENT_SCOPE",
-                    "Solo el supervisor del departamento del colaborador puede decidir sus vacaciones.");
+                    "Solo un supervisor del departamento del colaborador, administración o RR. HH. pueden decidir sus vacaciones.");
         }
     }
 

@@ -14,8 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Departamentos: nombre único por empresa, un supervisor que aprueba vacaciones o permisos, y su
- * personal (cada colaborador en a lo más un departamento). El alcance de aprobación que esto
+ * Departamentos: nombre único por empresa, uno o más supervisores que aprueban vacaciones o permisos,
+ * y su personal (cada colaborador en a lo más un departamento). El alcance de aprobación que esto
  * implica se aplica en hr (DepartmentScopeQuery).
  */
 @Service
@@ -41,22 +41,22 @@ public class DepartmentService implements DepartmentManagementUseCase {
 
     @Override
     @Transactional
-    public Department create(UUID tenantId, String name, UUID supervisorId) {
-        Department d = Department.create(tenantId, name, supervisorId);
+    public Department create(UUID tenantId, String name, Set<UUID> supervisorIds) {
+        Department d = Department.create(tenantId, name, supervisorIds);
         checkName(d, null);
-        checkSupervisor(tenantId, supervisorId);
+        checkSupervisors(d);
         departments.insert(d);
         return d;
     }
 
     @Override
     @Transactional
-    public Department update(UUID tenantId, UUID id, String name, UUID supervisorId) {
-        Department d = require(tenantId, id).department().rename(name, supervisorId);
+    public Department update(UUID tenantId, UUID id, String name, Set<UUID> supervisorIds) {
+        Department d = require(tenantId, id).department().rename(name, supervisorIds);
         checkName(d, id);
-        checkSupervisor(tenantId, supervisorId);
+        checkSupervisors(d);
         // Quien pasa a supervisar deja de ser parte del personal: no se aprueba a sí mismo.
-        departments.removeMember(tenantId, id, supervisorId);
+        departments.removeMembers(tenantId, id, d.supervisorIds());
         departments.update(d);
         return d;
     }
@@ -81,9 +81,9 @@ public class DepartmentService implements DepartmentManagementUseCase {
         Department d = require(tenantId, id).department();
         Set<UUID> ids = new LinkedHashSet<>(userIds == null ? List.of() : userIds);
         ids.remove(null);
-        if (ids.contains(d.supervisorId())) {
+        if (ids.stream().anyMatch(d.supervisorIds()::contains)) {
             throw new DomainException("DEPARTMENT_SUPERVISOR_IS_MEMBER",
-                    "El supervisor no puede ser parte del personal que supervisa.");
+                    "Un supervisor no puede ser parte del personal que supervisa.");
         }
         if (departments.countCollaborators(tenantId, ids) != ids.size()) {
             throw new DomainException("DEPARTMENT_MEMBER_NOT_FOUND", "Algún colaborador no existe o está inactivo.");
@@ -114,10 +114,10 @@ public class DepartmentService implements DepartmentManagementUseCase {
         }
     }
 
-    private void checkSupervisor(UUID tenantId, UUID supervisorId) {
-        if (!departments.isEligibleSupervisor(tenantId, supervisorId)) {
+    private void checkSupervisors(Department d) {
+        if (departments.countEligibleSupervisors(d.tenantId(), d.supervisorIds()) != d.supervisorIds().size()) {
             throw new DomainException("DEPARTMENT_SUPERVISOR_INVALID",
-                    "El supervisor debe ser un usuario activo que apruebe vacaciones o permisos.");
+                    "Cada supervisor debe ser un usuario activo que apruebe vacaciones o permisos.");
         }
     }
 }
