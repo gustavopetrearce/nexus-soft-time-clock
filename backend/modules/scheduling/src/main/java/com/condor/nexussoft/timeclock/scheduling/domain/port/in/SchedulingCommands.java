@@ -52,6 +52,11 @@ public final class SchedulingCommands {
         }
     }
 
+    /** Sustituye los datos de una asignación existente; el colaborador se conserva. */
+    public record UpdateAssignmentCommand(UUID shiftId, UUID workSiteId, LocalDate validFrom, LocalDate validTo,
+                                          Set<DayOfWeek> weekdays, int everyWeeks) {
+    }
+
     public record AssignShiftCommand(UUID userId, UUID shiftId, UUID workSiteId,
                                      LocalDate validFrom, LocalDate validTo,
                                      Set<DayOfWeek> weekdays, int everyWeeks) {

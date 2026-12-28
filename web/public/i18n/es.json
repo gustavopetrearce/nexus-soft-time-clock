@@ -241,7 +241,7 @@
     "DEPARTMENT_SUPERVISOR_IS_MEMBER": "El supervisor no puede ser parte del personal que supervisa.",
     "DEPARTMENT_MEMBER_NOT_FOUND": "Algún colaborador no existe o está inactivo.",
     "LATE_DECISION_REQUIRED": "Aprueba o rechaza el retardo: la jornada del colaborador está detenida hasta que se decida.",
-    "SHIFT_OVERLAP": "El turno se empalma con otro que el colaborador ya tiene.",
+    "SHIFT_OVERLAP": "El turno se empalma con otro que el colaborador ya tiene. Elige días distintos o ponle fecha de fin al turno que ya existe.",
     "TIME_CLOCK_INVALID_IP": "Alguna IP no es válida.",
     "DUPLICATE_CURP": "Otra persona de la empresa ya tiene esa CURP.",
     "INVALID_CURP": "La CURP no tiene un formato válido (18 caracteres).",
@@ -920,7 +920,7 @@
     },
     "weekdays": {
       "label": "Días que aplica",
-      "hint": "Sin días marcados aplica todos los días (y el reporte espera de lunes a viernes).",
+      "hint": "Sin días marcados aplica todos los días (y el reporte espera de lunes a viernes). Para darle dos turnos que se empalman en horas, elige días distintos o ponle fecha de fin al primero.",
       "all": "Todos los días",
       "short": {
         "MONDAY": "Lun",
@@ -952,7 +952,19 @@
     "addDepartmentHint": "Suma a la selección a todo su personal.",
     "clearCollaborators": "Quitar todos",
     "assignmentsOfOne": "Elige un solo colaborador para ver sus asignaciones.",
-    "assignmentsCreated": "Turno asignado a {{n}} colaboradores."
+    "assignmentsCreated": "Turno asignado a {{n}} colaboradores.",
+    "editAssignment": "Editar asignación",
+    "editingAssignment": "Editando: {{name}}. El colaborador no cambia.",
+    "editAssignmentOf": "Editar asignación: {{name}}",
+    "cancelEdit": "Cancelar edición",
+    "assignmentUpdated": "Asignación actualizada.",
+    "assignmentUpdateError": "No se pudo actualizar la asignación.",
+    "deleteAssignmentOf": "Eliminar asignación: {{name}}",
+    "deleteAssignmentTitle": "¿Eliminar la asignación?",
+    "deleteAssignmentMessage": "{{name}}. Los reportes de días pasados dejarán de contar este turno. Si quieres conservar el historial, edita la asignación y ponle fecha de fin.",
+    "deleteAssignmentConfirm": "Eliminar",
+    "assignmentDeleted": "Asignación eliminada.",
+    "assignmentDeleteError": "No se pudo eliminar la asignación."
   },
   "settings": {
     "subtitle": "Parámetros generales de la empresa. Aplican a todo el tenant.",

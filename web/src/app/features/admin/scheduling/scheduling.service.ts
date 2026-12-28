@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
 import { PageResponse } from '../../../core/models/common.models';
-import { Assignment, AssignmentRequest, BulkAssignmentRequest, CreateSchedule, Schedule, Shift, ShiftRequest, UpdateSchedule } from './scheduling.models';
+import { Assignment, AssignmentRequest, AssignmentUpdate, BulkAssignmentRequest, CreateSchedule, Schedule, Shift, ShiftRequest, UpdateSchedule } from './scheduling.models';
 
 /** Cliente REST de horarios, turnos y asignaciones (RF-08). Requiere {@code schedule:manage}. */
 @Injectable({ providedIn: 'root' })
@@ -53,6 +53,14 @@ export class SchedulingService {
 
   assignMany(request: BulkAssignmentRequest): Observable<Assignment[]> {
     return this.http.post<Assignment[]>(`${this.base}/shift-assignments/bulk`, request);
+  }
+
+  updateAssignment(id: string, request: AssignmentUpdate): Observable<Assignment> {
+    return this.http.put<Assignment>(`${this.base}/shift-assignments/${id}`, request);
+  }
+
+  deleteAssignment(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/shift-assignments/${id}`);
   }
 
   listAssignments(userId: string): Observable<Assignment[]> {

@@ -156,11 +156,7 @@ public class SchedulingService implements SchedulingUseCase {
      */
     private List<ShiftAssignment> assign(UUID tenantId, List<UUID> userIds, UUID shiftId, UUID workSiteId,
                                          LocalDate validFrom, LocalDate validTo, Set<DayOfWeek> weekdays, int everyWeeks) {
-        Shift shift = shifts.findByIdAndTenant(shiftId, tenantId)
-                .orElseThrow(() -> new ResourceNotFoundException("Turno", shiftId));
-        if (workSiteId != null && !directory.isTenantWorkSite(tenantId, workSiteId)) {
-            throw new ResourceNotFoundException("Centro de trabajo", workSiteId);
-        }
+        Shift shift = requireShiftAndSite(tenantId, shiftId, workSiteId);
         Set<UUID> known = directory.tenantUsers(tenantId, userIds);
         userIds.stream().filter(id -> !known.contains(id)).findFirst().ifPresent(id -> {
             throw new ResourceNotFoundException("Colaborador", id);
@@ -169,6 +165,47 @@ public class SchedulingService implements SchedulingUseCase {
         List<ShiftAssignment> created = userIds.stream()
                 .map(u -> ShiftAssignment.create(tenantId, u, shiftId, workSiteId, validFrom, validTo, weekdays, everyWeeks))
                 .toList();
+        requireNoOverlap(tenantId, shift, created, "No se asignó el turno a nadie porque se empalma con otro que ya tienen. ");
+        assignments.saveAll(created);
+        return created;
+    }
+
+    @Override
+    @Transactional
+    public ShiftAssignment updateAssignment(UUID tenantId, UUID id, SchedulingCommands.UpdateAssignmentCommand c) {
+        ShiftAssignment existing = assignments.findAssignment(id, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Asignación", id));
+        Shift shift = requireShiftAndSite(tenantId, c.shiftId(), c.workSiteId());
+        ShiftAssignment edited = new ShiftAssignment(id, tenantId, existing.userId(), c.shiftId(), c.workSiteId(),
+                c.validFrom(), c.validTo(), c.weekdays(), c.everyWeeks());
+        requireNoOverlap(tenantId, shift, List.of(edited), "No se guardó el cambio porque el turno se empalma con otro. ");
+        return assignments.save(edited);
+    }
+
+    @Override
+    @Transactional
+    public void deleteAssignment(UUID tenantId, UUID id) {
+        if (!assignments.deleteAssignment(id, tenantId)) {
+            throw new ResourceNotFoundException("Asignación", id);
+        }
+    }
+
+    private Shift requireShiftAndSite(UUID tenantId, UUID shiftId, UUID workSiteId) {
+        Shift shift = shifts.findByIdAndTenant(shiftId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Turno", shiftId));
+        if (workSiteId != null && !directory.isTenantWorkSite(tenantId, workSiteId)) {
+            throw new ResourceNotFoundException("Centro de trabajo", workSiteId);
+        }
+        return shift;
+    }
+
+    /**
+     * 409 con todos los empalmes de {@code candidates} (todas del turno {@code shift} y con la misma
+     * vigencia) contra lo que ya tiene cada colaborador. Al editar, la asignación no choca consigo misma.
+     */
+    private void requireNoOverlap(UUID tenantId, Shift shift, List<ShiftAssignment> candidates, String intro) {
+        List<UUID> userIds = candidates.stream().map(ShiftAssignment::userId).toList();
+        LocalDate validFrom = candidates.get(0).validFrom();
         Map<UUID, List<ShiftAssignment>> current = assignments.findCurrentByUsers(userIds, tenantId, validFrom).stream()
                 .collect(Collectors.groupingBy(ShiftAssignment::userId));
         Map<UUID, Shift> shiftsById = shifts.findByIdsAndTenant(current.values().stream().flatMap(List::stream)
@@ -177,8 +214,9 @@ public class SchedulingService implements SchedulingUseCase {
 
         record Clash(UUID userId, ShiftAssignment existing, Shift other, Set<DayOfWeek> days, int[] range) {}
         List<Clash> clashes = new ArrayList<>();
-        for (ShiftAssignment a : created) {
+        for (ShiftAssignment a : candidates) {
             for (ShiftAssignment existing : current.getOrDefault(a.userId(), List.of())) {
+                if (existing.id().equals(a.id())) continue;
                 Set<DayOfWeek> days = a.sharedDays(existing);
                 Shift other = shiftsById.get(existing.shiftId());
                 int[] range = days.isEmpty() || other == null ? null : shift.overlapWith(other);
@@ -195,11 +233,9 @@ public class SchedulingService implements SchedulingUseCase {
                     .toList();
             String more = lines.size() > MAX_LISTED ? "; y " + (lines.size() - MAX_LISTED) + " más" : "";
             throw new ConflictException("SHIFT_OVERLAP",
-                    "No se asignó el turno a nadie porque se empalma con otro que ya tienen. "
-                            + String.join("; ", lines.subList(0, Math.min(MAX_LISTED, lines.size()))) + more + ".");
+                    intro + String.join("; ", lines.subList(0, Math.min(MAX_LISTED, lines.size()))) + more
+                            + ". Elige días distintos o ponle fecha de fin al turno que ya existe.");
         }
-        assignments.saveAll(created);
-        return created;
     }
 
     private static String dayList(Set<DayOfWeek> days) {

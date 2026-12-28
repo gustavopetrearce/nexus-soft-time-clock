@@ -77,6 +77,9 @@ export interface Assignment {
   everyWeeks?: number;
 }
 
+/** Edición de una asignación: el colaborador no cambia. */
+export type AssignmentUpdate = Omit<AssignmentRequest, 'userId'>;
+
 /** El mismo turno para varios colaboradores a la vez (todo o nada). */
 export interface BulkAssignmentRequest extends Omit<AssignmentRequest, 'userId'> {
   userIds: string[];
