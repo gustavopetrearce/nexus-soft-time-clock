@@ -90,6 +90,13 @@ const PAY_TONE: Record<PayStatus, string> = { PENDING_REVIEW: 'PENDING_REVIEW', 
       td { white-space: nowrap; }
       td.notas .nx-trunc { max-width: calc(var(--nx-space-16) * 3); }
       .sub { display: block; }
+      /* La tabla es más ancha que la página: las acciones quedan fijas a la derecha, siempre a la vista.
+         En pantallas angostas no, porque taparían casi toda la tabla. */
+      @media (min-width: 700px) { /* breakpoint-sm */
+        .nx-col-acciones { position: sticky; right: 0; z-index: 1; box-shadow: inset var(--nx-border-width-default) 0 var(--nx-color-border-divider); }
+        td.nx-col-acciones { background: var(--nx-color-surface-default); }
+        tr:hover td.nx-col-acciones { background: var(--nx-color-surface-hover); }
+      }
     `,
   ],
   template: `
