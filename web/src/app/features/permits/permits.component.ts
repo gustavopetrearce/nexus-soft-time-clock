@@ -23,6 +23,7 @@ import { EmptyStateComponent } from '../../core/ui/empty-state.component';
 import { LoadingBarComponent } from '../../core/ui/loading-bar.component';
 import { NotificationService } from '../../core/ui/notification.service';
 import { PageHeaderComponent } from '../../core/ui/page-header.component';
+import { localizedProblem } from '../../core/ui/problem-detail';
 import { ScrollDirective } from '../../core/ui/scroll.directive';
 import { StatusChipComponent } from '../../core/ui/status-chip.component';
 import { PermitDecision, PermitDecisionDialogComponent, PermitDecisionMode } from './permit-decision-dialog.component';
@@ -207,7 +208,7 @@ const PAY_TONE: Record<PayStatus, string> = { PENDING_REVIEW: 'PENDING_REVIEW', 
                       <td class="nx-col-sec"><span class="nx-trunc">{{ p.grantedByName || '—' }}</span></td>
                       <td class="nx-col-sec notas"><span class="nx-trunc" [attr.title]="p.notes || null">{{ p.notes || '—' }}</span></td>
                       <td class="nx-col-acciones">
-                        @if (p.status === 'PENDING' && canManage) {
+                        @if (p.status === 'PENDING' && canManage && p.userId !== myId) {
                           <span class="nx-acciones-fila">
                             <button mat-flat-button type="button" [disabled]="savingId() === p.id" (click)="decide(p, 'approve')">
                               <mat-icon>check</mat-icon>{{ 'permits.approveAction' | transloco }}
@@ -217,7 +218,7 @@ const PAY_TONE: Record<PayStatus, string> = { PENDING_REVIEW: 'PENDING_REVIEW', 
                             </button>
                           </span>
                         }
-                        @if (p.status === 'APPROVED') {
+                        @if (p.status === 'APPROVED' && p.userId !== myId) {
                           <span class="nx-acciones-fila">
                             @if (canDecidePay) {
                               <button mat-stroked-button type="button" [disabled]="savingId() === p.id" (click)="decide(p, 'pay')">
@@ -265,6 +266,8 @@ export class PermitsComponent {
   protected readonly payStatuses = PAY_STATUSES;
   protected readonly payTone = PAY_TONE;
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+  /** Nadie decide lo suyo (el servidor también lo rechaza). */
+  protected readonly myId = this.store.user()?.userId;
   protected readonly canManage = this.store.hasPermission('permit:manage');
   protected readonly canDecidePay = this.store.hasPermission('permit:pay');
   protected readonly time = shortTime;
@@ -386,7 +389,7 @@ export class PermitsComponent {
               this.conflict.set(true);
               this.reload();
             } else {
-              this.notify.error(this.transloco.translate('permits.actionError'));
+              this.notify.error(localizedProblem(this.transloco, err, 'permits.actionError'));
             }
           },
         });

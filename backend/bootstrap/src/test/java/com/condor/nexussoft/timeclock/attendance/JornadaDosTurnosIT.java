@@ -228,12 +228,10 @@ class JornadaDosTurnosIT extends PostgisIntegrationTest {
         UUID supervisor = crearUsuario("sup");
         UUID otroSupervisor = crearUsuario("otro");
         UUID depto = UUID.randomUUID();
-        jdbc.update("INSERT INTO departments (id, tenant_id, name, supervisor_user_id) VALUES (?, ?, 'Ventas', ?)",
-                depto, tenantId, supervisor);
+        crearDepartamento(depto, "Ventas", supervisor);
         jdbc.update("INSERT INTO department_members (user_id, department_id, tenant_id) VALUES (?, ?, ?)",
                 userId, depto, tenantId);
-        jdbc.update("INSERT INTO departments (id, tenant_id, name, supervisor_user_id) VALUES (?, ?, 'Almacén', ?)",
-                UUID.randomUUID(), tenantId, otroSupervisor);
+        crearDepartamento(UUID.randomUUID(), "Almacén", otroSupervisor);
 
         AttendanceResult entrada = registrar(15, 0, "ENTRADA", sitioA);
         assertThat(entrada.status()).isEqualTo("PENDING_REVIEW");
@@ -482,6 +480,12 @@ class JornadaDosTurnosIT extends PostgisIntegrationTest {
         jdbc.update("INSERT INTO shift_assignments (tenant_id, user_id, shift_id, work_site_id, valid_from) "
                         + "VALUES (?, ?, ?, ?, ?)",
                 tenantId, userId, shiftId, workSiteId, DIA);
+    }
+
+    private void crearDepartamento(UUID id, String nombre, UUID supervisor) {
+        jdbc.update("INSERT INTO departments (id, tenant_id, name) VALUES (?, ?, ?)", id, tenantId, nombre);
+        jdbc.update("INSERT INTO department_supervisors (department_id, user_id, tenant_id) VALUES (?, ?, ?)",
+                id, supervisor, tenantId);
     }
 
     private UUID crearUsuario(String prefijo) {

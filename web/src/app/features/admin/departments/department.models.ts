@@ -1,14 +1,15 @@
 export interface Department {
   id: string;
   name: string;
-  supervisorId: string;
-  supervisorName: string;
+  /** Cualquiera de ellos decide las solicitudes del personal; basta uno. */
+  supervisorIds: string[];
+  supervisorNames: string[];
   memberCount: number;
 }
 
 export interface DepartmentRequest {
   name: string;
-  supervisorId: string;
+  supervisorIds: string[];
 }
 
 /** Persona en el personal de un departamento o candidata a supervisarlo. */

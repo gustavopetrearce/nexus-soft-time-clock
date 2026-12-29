@@ -40,7 +40,7 @@ describe('DepartmentMembersPickerComponent', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput('candidates', people);
     fixture.componentRef.setInput('departmentId', 'd-nuevo');
-    fixture.componentRef.setInput('supervisorId', 'u-7');
+    fixture.componentRef.setInput('supervisorIds', ['u-7']);
     fixture.detectChanges();
   });
 

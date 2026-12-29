@@ -50,7 +50,7 @@ public class IncidentService implements IncidentManagementUseCase {
                 .orElseThrow(() -> new ResourceNotFoundException("Incidencia", incidentId));
         if (!scope.covers(tenantId, resolverId, incident.userId())) {
             throw new AuthorizationException("DEPARTMENT_SCOPE",
-                    "Solo el supervisor del departamento del colaborador puede resolver esta incidencia.");
+                    "Solo un supervisor del departamento del colaborador, administración o RR. HH. pueden resolver esta incidencia.");
         }
         Incident.Status newStatus = Incident.Status.valueOf(status);
         incident.resolve(newStatus, note, resolverId, clock.instant());

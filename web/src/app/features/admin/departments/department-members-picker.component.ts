@@ -165,8 +165,8 @@ export class DepartmentMembersPickerComponent {
   readonly candidates = input.required<DepartmentCandidate[]>();
   /** Departamento que se edita; nulo al crear. */
   readonly departmentId = input<string | null>(null);
-  /** El supervisor no puede estar en su propio personal: no se ofrece. */
-  readonly supervisorId = input<string>('');
+  /** Un supervisor no puede estar en el personal que supervisa: no se ofrece. */
+  readonly supervisorIds = input<string[]>([]);
   /** Ids elegidos. */
   readonly selected = model<Set<string>>(new Set());
 
@@ -178,7 +178,7 @@ export class DepartmentMembersPickerComponent {
   protected readonly pasteText = signal('');
   protected readonly pasteResult = signal<PasteResult | null>(null);
 
-  private readonly offered = computed(() => this.candidates().filter((c) => c.id !== this.supervisorId()));
+  private readonly offered = computed(() => this.candidates().filter((c) => !this.supervisorIds().includes(c.id)));
 
   protected readonly sites = computed(() => {
     const seen = new Map<string, string>();

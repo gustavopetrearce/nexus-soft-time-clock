@@ -247,6 +247,7 @@ public class PermitService implements PermitUseCase {
             throw new IllegalArgumentException("El goce de sueldo debe ser WITH_PAY o WITHOUT_PAY.");
         }
         Permit p = load(c.tenantId(), c.permitId());
+        requireNotSelf(c.decidedBy(), p.userId());
         if (p.status() != PermitStatus.APPROVED) {
             throw new IllegalStateException("Solo se decide el goce de un permiso aprobado.");
         }
@@ -254,11 +255,19 @@ public class PermitService implements PermitUseCase {
                 OffsetDateTime.now(ZoneOffset.UTC)));
     }
 
-    /** Solo el supervisor del departamento del colaborador (o quien no tiene recorte) gestiona sus permisos. */
+    /** Solo un supervisor del departamento del colaborador (o quien no tiene recorte) gestiona sus permisos. */
     private void requireScope(UUID tenantId, UUID actorId, UUID employeeId) {
+        requireNotSelf(actorId, employeeId);
         if (!scope.covers(tenantId, actorId, employeeId)) {
             throw new AuthorizationException("DEPARTMENT_SCOPE",
-                    "Solo el supervisor del departamento del colaborador puede gestionar sus permisos.");
+                    "Solo un supervisor del departamento del colaborador, administración o RR. HH. pueden gestionar sus permisos.");
+        }
+    }
+
+    /** Nadie, ni RR. HH., decide lo suyo: lo ve otra persona con permiso. */
+    private static void requireNotSelf(UUID actorId, UUID employeeId) {
+        if (employeeId.equals(actorId)) {
+            throw new AuthorizationException("SELF_DECISION", "No puedes decidir sobre tus propias solicitudes.");
         }
     }
 
