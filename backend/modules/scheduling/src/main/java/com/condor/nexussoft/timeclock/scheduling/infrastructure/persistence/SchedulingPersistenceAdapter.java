@@ -78,6 +78,16 @@ public class SchedulingPersistenceAdapter implements ScheduleRepositoryPort, Shi
     }
 
     @Override
+    public Optional<ShiftAssignment> findAssignment(UUID id, UUID tenantId) {
+        return assignmentRepo.findByIdAndTenantId(id, tenantId).map(this::toAssignment);
+    }
+
+    @Override
+    public boolean deleteAssignment(UUID id, UUID tenantId) {
+        return assignmentRepo.deleteByIdAndTenantId(id, tenantId) > 0;
+    }
+
+    @Override
     public List<ShiftAssignment> findCurrentByUsers(Collection<UUID> userIds, UUID tenantId, LocalDate from) {
         return userIds.isEmpty() ? List.of()
                 : assignmentRepo.findCurrentByUsers(userIds, tenantId, from).stream().map(this::toAssignment).toList();

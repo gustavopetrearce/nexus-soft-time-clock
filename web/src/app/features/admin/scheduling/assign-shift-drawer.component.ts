@@ -1,26 +1,27 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { AppDatePipe } from '../../../core/i18n/app-date.pipe';
 import { AlertComponent } from '../../../core/ui/alert.component';
 import { debouncedSearch } from '../../../core/ui/catalog';
+import { ConfirmDialogComponent } from '../../../core/ui/confirm-dialog.component';
 import { EmptyStateComponent } from '../../../core/ui/empty-state.component';
 import { LoadingBarComponent } from '../../../core/ui/loading-bar.component';
 import { NotificationService } from '../../../core/ui/notification.service';
 import { localizedProblem } from '../../../core/ui/problem-detail';
 import { ScrollDirective } from '../../../core/ui/scroll.directive';
 import { DepartmentOption, DirectoryOptionsService, EmployeeOption, WorkSiteOption, employeeLabel } from '../../../core/directory/directory-options.service';
-import { Assignment, Schedule, Shift, WEEKDAYS, Weekday } from './scheduling.models';
+import { Assignment, AssignmentUpdate, Schedule, Shift, WEEKDAYS, Weekday } from './scheduling.models';
 import { SchedulingService } from './scheduling.service';
 
 export interface AssignShiftData {
@@ -35,7 +36,7 @@ interface ShiftOption extends Shift {
 /**
  * P30 · Asignar turno (drawer): colaborador (buscado en el servidor), turno de cualquier horario,
  * centro opcional y vigencia; el fin es opcional y no puede ser anterior al inicio. Debajo se ven
- * las asignaciones del colaborador elegido.
+ * las asignaciones del colaborador elegido, que se pueden editar (en este mismo formulario) o eliminar.
  */
 @Component({
   selector: 'app-assign-shift-drawer',
@@ -65,7 +66,7 @@ interface ShiftOption extends Shift {
   ],
   template: `
     <div class="nx-capa__enc">
-      <h2 class="nx-text-heading-3" mat-dialog-title>{{ 'scheduling.assignShift' | transloco }}</h2>
+      <h2 class="nx-text-heading-3" mat-dialog-title>{{ (editing() ? 'scheduling.editAssignment' : 'scheduling.assignShift') | transloco }}</h2>
       <button mat-icon-button type="button" mat-dialog-close [attr.aria-label]="'common.close' | transloco"><mat-icon>close</mat-icon></button>
     </div>
 
@@ -74,11 +75,15 @@ interface ShiftOption extends Shift {
       @if (rangeInvalid()) { <app-alert tone="error">{{ 'scheduling.rangeInvalid' | transloco }}</app-alert> }
       @if (problem()) { <app-alert tone="error">{{ problem() }}</app-alert> }
 
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'scheduling.searchCollaborator' | transloco }}</mat-label>
-        <mat-icon matPrefix>search</mat-icon>
-        <input matInput type="search" [formControl]="userSearch" autocomplete="off" />
-      </mat-form-field>
+      @if (editing(); as a) {
+        <app-alert>{{ 'scheduling.editingAssignment' | transloco: { name: assignmentLabel(a) } }}</app-alert>
+      } @else {
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'scheduling.searchCollaborator' | transloco }}</mat-label>
+          <mat-icon matPrefix>search</mat-icon>
+          <input matInput type="search" [formControl]="userSearch" autocomplete="off" />
+        </mat-form-field>
+      }
       <mat-form-field appearance="outline">
         <mat-label>{{ 'scheduling.collaborators' | transloco }}</mat-label>
         <mat-select formControlName="userIds" multiple required>
@@ -88,7 +93,7 @@ interface ShiftOption extends Shift {
         </mat-select>
         <mat-hint>{{ 'scheduling.selectedCount' | transloco: { n: selectedCount() } }}</mat-hint>
       </mat-form-field>
-      @if (departments().length > 0) {
+      @if (!editing() && departments().length > 0) {
         <div class="nx-form__grid">
           <mat-form-field appearance="outline">
             <mat-label>{{ 'scheduling.addDepartment' | transloco }}</mat-label>
@@ -104,7 +109,7 @@ interface ShiftOption extends Shift {
       }
       <mat-form-field appearance="outline">
         <mat-label>{{ 'scheduling.shift' | transloco }}</mat-label>
-        <mat-select formControlName="shiftId" required>
+        <mat-select #shiftSelect formControlName="shiftId" required>
           @for (s of shiftOptions(); track s.id) {
             <mat-option [value]="s.id">{{ s.scheduleName }} · {{ s.name }} {{ s.startTime.substring(0, 5) }}–{{ s.endTime.substring(0, 5) }}</mat-option>
           }
@@ -143,7 +148,7 @@ interface ShiftOption extends Shift {
         <mat-hint>{{ 'scheduling.everyWeeks.hint' | transloco }}</mat-hint>
       </mat-form-field>
 
-      <h3 class="nx-text-heading-4">{{ 'scheduling.assignments' | transloco }}</h3>
+      <h3 #listTitle class="nx-text-heading-4" tabindex="-1">{{ 'scheduling.assignments' | transloco }}</h3>
       @if (selectedCount() === 0) {
         <app-empty-state icon="person" [message]="'scheduling.pickUser' | transloco" />
       } @else if (selectedCount() > 1) {
@@ -162,6 +167,12 @@ interface ShiftOption extends Shift {
                   · {{ daysLabel(a) }}
                 </span>
               </div>
+              <div class="nx-lista__trail">
+                <button mat-icon-button type="button" [disabled]="saving()" (click)="edit(a)"
+                        [attr.aria-label]="'scheduling.editAssignmentOf' | transloco: { name: assignmentLabel(a) }"><mat-icon>edit</mat-icon></button>
+                <button mat-icon-button type="button" [disabled]="saving()" (click)="remove(a)"
+                        [attr.aria-label]="'scheduling.deleteAssignmentOf' | transloco: { name: assignmentLabel(a) }"><mat-icon>delete</mat-icon></button>
+              </div>
             </li>
           }
         </ul>
@@ -169,10 +180,14 @@ interface ShiftOption extends Shift {
     </form>
 
     <div class="nx-capa__pie">
-      <button mat-button type="button" mat-dialog-close><mat-icon>close</mat-icon>{{ 'common.cancel' | transloco }}</button>
+      @if (editing()) {
+        <button mat-button type="button" [disabled]="saving()" (click)="cancelEdit()"><mat-icon>close</mat-icon>{{ 'scheduling.cancelEdit' | transloco }}</button>
+      } @else {
+        <button mat-button type="button" mat-dialog-close><mat-icon>close</mat-icon>{{ 'common.cancel' | transloco }}</button>
+      }
       <button mat-flat-button type="submit" form="asignar-turno" [disabled]="saving()" [attr.aria-busy]="saving()">
         @if (saving()) { <span class="nx-spin" aria-hidden="true"></span> } @else { <mat-icon>save</mat-icon> }
-        {{ 'common.save' | transloco }}
+        {{ (editing() ? 'common.saveChanges' : 'common.save') | transloco }}
       </button>
     </div>
   `,
@@ -185,6 +200,11 @@ export class AssignShiftDrawerComponent {
   private readonly notify = inject(NotificationService);
   private readonly transloco = inject(TranslocoService);
   private readonly fb = inject(FormBuilder);
+  private readonly dialog = inject(MatDialog);
+
+  private readonly formDir = viewChild.required(FormGroupDirective);
+  private readonly shiftSelect = viewChild.required<MatSelect>('shiftSelect');
+  private readonly listTitle = viewChild.required<ElementRef<HTMLElement>>('listTitle');
 
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
@@ -202,6 +222,8 @@ export class AssignShiftDrawerComponent {
   protected readonly label = employeeLabel;
   protected readonly shiftOptions = signal<ShiftOption[]>([]);
   protected readonly assignments = signal<Assignment[]>([]);
+  /** La asignación que se está editando en el formulario; nula = se asigna una nueva. */
+  protected readonly editing = signal<Assignment | null>(null);
 
   protected readonly userSearch = this.fb.nonNullable.control('');
   protected readonly form = this.fb.nonNullable.group({
@@ -227,8 +249,13 @@ export class AssignShiftDrawerComponent {
     return days + every;
   }
 
-  private readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
-  protected readonly selectedCount = computed(() => this.value().userIds?.length ?? 0);
+  // getRawValue: al editar, el colaborador está deshabilitado y `valueChanges` lo omitiría.
+  private readonly value = toSignal(this.form.valueChanges.pipe(map(() => this.form.getRawValue())), {
+    initialValue: this.form.getRawValue(),
+  });
+  protected readonly selectedCount = computed(() => this.value().userIds.length);
+  /** Lo capturado antes de editar: el segundo turno que chocó se retoma al terminar. */
+  private draft = this.form.getRawValue();
 
   /** Suma a la selección a todo el personal del departamento. */
   protected addDepartment(departmentId: string | null): void {
@@ -313,6 +340,74 @@ export class AssignShiftDrawerComponent {
     return (workSiteId && this.workSites().find((w) => w.id === workSiteId)?.name) || '—';
   }
 
+  protected assignmentLabel(a: Assignment): string {
+    return `${this.shiftLabel(a.shiftId)} · ${this.daysLabel(a)}`;
+  }
+
+  protected edit(a: Assignment): void {
+    if (!this.editing()) this.draft = this.form.getRawValue();
+    this.editing.set(a);
+    this.problem.set(null);
+    this.form.controls.userIds.disable({ emitEvent: false });
+    this.form.patchValue({
+      shiftId: a.shiftId,
+      workSiteId: a.workSiteId ?? '',
+      validFrom: a.validFrom,
+      validTo: a.validTo ?? '',
+      weekdays: [...(a.weekdays ?? [])],
+      everyWeeks: a.everyWeeks ?? 1,
+    });
+    this.shiftSelect().focus();
+  }
+
+  protected cancelEdit(): void {
+    this.endEdit();
+    this.shiftSelect().focus();
+  }
+
+  /** Vuelve al alta con lo que había capturado; al reponer el colaborador se recarga su lista. */
+  private endEdit(): void {
+    this.editing.set(null);
+    this.problem.set(null);
+    this.form.controls.userIds.enable({ emitEvent: false });
+    this.formDir().resetForm(this.draft);
+  }
+
+  protected remove(a: Assignment): void {
+    this.dialog
+      .open(ConfirmDialogComponent, {
+        data: {
+          title: this.transloco.translate('scheduling.deleteAssignmentTitle'),
+          message: this.transloco.translate('scheduling.deleteAssignmentMessage', { name: this.assignmentLabel(a) }),
+          confirmText: this.transloco.translate('scheduling.deleteAssignmentConfirm'),
+          color: 'warn',
+        },
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.saving.set(true);
+        this.problem.set(null);
+        this.service.deleteAssignment(a.id).subscribe({
+          next: () => {
+            this.saving.set(false);
+            this.notify.success(this.transloco.translate('scheduling.assignmentDeleted'));
+            if (this.editing()?.id === a.id) {
+              this.endEdit();
+            } else {
+              const ids = this.form.getRawValue().userIds;
+              this.loadAssignments(ids.length === 1 ? ids[0] : '');
+            }
+            this.listTitle().nativeElement.focus();
+          },
+          error: (err) => {
+            this.saving.set(false);
+            this.notify.error(localizedProblem(this.transloco, err, 'scheduling.assignmentDeleteError'));
+          },
+        });
+      });
+  }
+
   protected save(): void {
     if (this.form.invalid || this.rangeInvalid()) {
       this.form.markAllAsTouched();
@@ -321,16 +416,31 @@ export class AssignShiftDrawerComponent {
     const raw = this.form.getRawValue();
     this.saving.set(true);
     this.problem.set(null);
+    const request: AssignmentUpdate = {
+      shiftId: raw.shiftId,
+      workSiteId: raw.workSiteId || undefined,
+      validFrom: raw.validFrom,
+      validTo: raw.validTo || undefined,
+      weekdays: raw.weekdays,
+      everyWeeks: raw.everyWeeks,
+    };
+    const editing = this.editing();
+    if (editing) {
+      this.service.updateAssignment(editing.id, request).subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.notify.success(this.transloco.translate('scheduling.assignmentUpdated'));
+          this.cancelEdit();
+        },
+        error: (err) => {
+          this.saving.set(false);
+          this.problem.set(localizedProblem(this.transloco, err, 'scheduling.assignmentUpdateError'));
+        },
+      });
+      return;
+    }
     this.service
-      .assignMany({
-        userIds: raw.userIds,
-        shiftId: raw.shiftId,
-        workSiteId: raw.workSiteId || undefined,
-        validFrom: raw.validFrom,
-        validTo: raw.validTo || undefined,
-        weekdays: raw.weekdays,
-        everyWeeks: raw.everyWeeks,
-      })
+      .assignMany({ userIds: raw.userIds, ...request })
       .subscribe({
         next: (created) => {
           this.notify.success(this.transloco.translate('scheduling.assignmentsCreated', { n: created.length }));

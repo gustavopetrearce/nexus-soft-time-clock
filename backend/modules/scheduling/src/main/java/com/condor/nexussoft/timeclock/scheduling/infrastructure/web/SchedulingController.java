@@ -97,6 +97,19 @@ public class SchedulingController {
         return scheduling.listAssignments(tenant(), userId).stream().map(AssignmentResponse::from).toList();
     }
 
+    @PutMapping("/api/v1/shift-assignments/{id}")
+    public AssignmentResponse updateAssignment(@PathVariable UUID id, @Valid @RequestBody AssignmentUpdateRequest r) {
+        return AssignmentResponse.from(scheduling.updateAssignment(tenant(), id,
+                new SchedulingCommands.UpdateAssignmentCommand(r.shiftId(), r.workSiteId(), r.validFrom(), r.validTo(),
+                        r.weekdays(), r.everyWeeks() == null ? 1 : r.everyWeeks())));
+    }
+
+    @DeleteMapping("/api/v1/shift-assignments/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteAssignment(@PathVariable UUID id) {
+        scheduling.deleteAssignment(tenant(), id);
+    }
+
     private UUID tenant() {
         return TenantContext.require();
     }

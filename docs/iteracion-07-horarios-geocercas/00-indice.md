@@ -6,7 +6,7 @@
 `schedule:manage`. Un solo controlador expone:
 - Horarios: `POST/GET /api/v1/schedules`, `GET/PUT /{id}`
 - Turnos: `POST/GET /api/v1/schedules/{id}/shifts`, `PUT /api/v1/shifts/{id}` — con `startTime/endTime`, `crossesMidnight`, tolerancias (retardo/anticipo) y ventana de registro (RN-15, RN-16)
-- Asignaciones: `POST /api/v1/shift-assignments`, `GET ?userId=`
+- Asignaciones: `POST /api/v1/shift-assignments`, `GET ?userId=`, `PUT/DELETE /{id}`
 
 ## Geofencing (BC-05) — `backend/modules/geofencing/`
 `geofence:manage`. Base `/api/v1/work-sites/{workSiteId}`:

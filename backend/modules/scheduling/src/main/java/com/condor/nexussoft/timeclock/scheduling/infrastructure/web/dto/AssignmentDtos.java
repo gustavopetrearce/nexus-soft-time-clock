@@ -31,6 +31,16 @@ public final class AssignmentDtos {
             @Min(1) @Max(ShiftAssignment.MAX_EVERY_WEEKS) Integer everyWeeks) {
     }
 
+    /** Edición: el colaborador no cambia. */
+    public record AssignmentUpdateRequest(
+            @NotNull UUID shiftId,
+            UUID workSiteId,
+            @NotNull LocalDate validFrom,
+            LocalDate validTo,
+            Set<DayOfWeek> weekdays,
+            @Min(1) @Max(ShiftAssignment.MAX_EVERY_WEEKS) Integer everyWeeks) {
+    }
+
     /** Varios colaboradores a la vez (máx. 500, el tope de los selectores). */
     public record BulkAssignmentRequest(
             @NotEmpty @Size(max = 500) List<@NotNull UUID> userIds,

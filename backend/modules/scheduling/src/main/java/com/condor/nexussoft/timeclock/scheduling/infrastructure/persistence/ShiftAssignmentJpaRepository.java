@@ -7,9 +7,14 @@ import java.util.Collection;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface ShiftAssignmentJpaRepository extends JpaRepository<ShiftAssignmentJpaEntity, UUID> {
+
+    Optional<ShiftAssignmentJpaEntity> findByIdAndTenantId(UUID id, UUID tenantId);
+
+    long deleteByIdAndTenantId(UUID id, UUID tenantId);
 
     /**
      * Orden explícito: sin él Postgres devuelve las filas en el orden que le conviene y la respuesta

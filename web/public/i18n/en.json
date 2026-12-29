@@ -242,7 +242,7 @@
     "DEPARTMENT_SUPERVISOR_IS_MEMBER": "A supervisor cannot be part of the staff they supervise.",
     "DEPARTMENT_MEMBER_NOT_FOUND": "Some employee does not exist or is inactive.",
     "LATE_DECISION_REQUIRED": "Approve or reject the late arrival: the employee's shift is on hold until it's decided.",
-    "SHIFT_OVERLAP": "The shift was not assigned to anyone because it overlaps a shift they already have. Switch to Spanish to see who and when.",
+    "SHIFT_OVERLAP": "The change was not saved because the shift overlaps one the employee already has. Choose different days or set an end date on the existing one. Switch to Spanish to see who and when.",
     "TIME_CLOCK_INVALID_IP": "Some IP is not valid.",
     "DUPLICATE_CURP": "Another person in the company already has that CURP.",
     "INVALID_CURP": "The CURP format is not valid (18 characters).",
@@ -921,7 +921,7 @@
     },
     "weekdays": {
       "label": "Days it applies",
-      "hint": "With no days selected it applies every day (and the report expects Monday to Friday).",
+      "hint": "With no days selected it applies every day (and the report expects Monday to Friday). To give someone two shifts whose hours overlap, choose different days or set an end date on the first one.",
       "all": "Every day",
       "short": {
         "MONDAY": "Mon",
@@ -953,7 +953,19 @@
     "addDepartmentHint": "Adds all its staff to the selection.",
     "clearCollaborators": "Clear all",
     "assignmentsOfOne": "Pick a single employee to see their assignments.",
-    "assignmentsCreated": "Shift assigned to {{n}} employees."
+    "assignmentsCreated": "Shift assigned to {{n}} employees.",
+    "editAssignment": "Edit assignment",
+    "editingAssignment": "Editing: {{name}}. The employee does not change.",
+    "editAssignmentOf": "Edit assignment: {{name}}",
+    "cancelEdit": "Cancel editing",
+    "assignmentUpdated": "Assignment updated.",
+    "assignmentUpdateError": "Could not update the assignment.",
+    "deleteAssignmentOf": "Delete assignment: {{name}}",
+    "deleteAssignmentTitle": "Delete this assignment?",
+    "deleteAssignmentMessage": "{{name}}. Reports for past days will stop counting this shift. To keep the history, edit the assignment and set an end date.",
+    "deleteAssignmentConfirm": "Delete",
+    "assignmentDeleted": "Assignment deleted.",
+    "assignmentDeleteError": "Could not delete the assignment."
   },
   "settings": {
     "subtitle": "General company parameters. They apply to the whole tenant.",

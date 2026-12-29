@@ -60,5 +60,11 @@ public interface SchedulingUseCase {
 
     List<ShiftAssignment> assignShiftToMany(UUID tenantId, SchedulingCommands.AssignShiftToManyCommand c);
 
+    /** El colaborador no cambia. Valida empalmes contra sus demás asignaciones. */
+    ShiftAssignment updateAssignment(UUID tenantId, UUID assignmentId, SchedulingCommands.UpdateAssignmentCommand command);
+
+    /** Borra la asignación también para los días pasados; para conservar el historial se edita su fin. */
+    void deleteAssignment(UUID tenantId, UUID assignmentId);
+
     List<ShiftAssignment> listAssignments(UUID tenantId, UUID userId);
 }
