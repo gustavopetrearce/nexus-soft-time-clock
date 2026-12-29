@@ -118,6 +118,12 @@ services:
       MAIL_FROM: ${MAIL_FROM:-Nexus Time <no-reply@localhost>}
       WELCOME_MAIL_ENABLED: ${WELCOME_MAIL_ENABLED:-false}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      # Aviso de nueva versión en la app móvil (p. ej. 1.1.11). LATEST avisa; MINIMUM obliga a
+      # actualizar. Cambiar solo cuando la versión ya esté en la tienda. Vacías = sin aviso.
+      APP_ANDROID_LATEST: ${APP_ANDROID_LATEST:-}
+      APP_ANDROID_MINIMUM: ${APP_ANDROID_MINIMUM:-}
+      APP_IOS_LATEST: ${APP_IOS_LATEST:-}
+      APP_IOS_MINIMUM: ${APP_IOS_MINIMUM:-}
       # Sin servidor SMTP en el stack: se desactiva el health de mail para
       # que /actuator/health no salga DOWN (liveness/readiness no lo incluyen).
       MANAGEMENT_HEALTH_MAIL_ENABLED: ${MANAGEMENT_HEALTH_MAIL_ENABLED:-false}

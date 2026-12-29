@@ -96,6 +96,11 @@ MAIL_SMTP_AUTH="${MAIL_SMTP_AUTH:-}"
 MAIL_SMTP_STARTTLS="${MAIL_SMTP_STARTTLS:-}"
 MAIL_FROM="${MAIL_FROM:-}"
 WELCOME_MAIL_ENABLED="${WELCOME_MAIL_ENABLED:-}"
+# Aviso de nueva versión en la app móvil. Vacías = sin aviso.
+APP_ANDROID_LATEST="${APP_ANDROID_LATEST:-}"
+APP_ANDROID_MINIMUM="${APP_ANDROID_MINIMUM:-}"
+APP_IOS_LATEST="${APP_IOS_LATEST:-}"
+APP_IOS_MINIMUM="${APP_IOS_MINIMUM:-}"
 MINIO_KMS_SECRET_KEY="${MINIO_KMS_SECRET_KEY:-}"
 # Origen público del stack: con él se firman las URLs de subida de evidencias. Por defecto,
 # el mismo que APP_URL, que es justo por donde entran el portal y la app.
@@ -233,7 +238,11 @@ PAYLOAD=$(cat <<JSON
     {"name":"MAIL_SMTP_AUTH","value":"$(json_escape "$MAIL_SMTP_AUTH")"},
     {"name":"MAIL_SMTP_STARTTLS","value":"$(json_escape "$MAIL_SMTP_STARTTLS")"},
     {"name":"MAIL_FROM","value":"$(json_escape "$MAIL_FROM")"},
-    {"name":"WELCOME_MAIL_ENABLED","value":"$(json_escape "$WELCOME_MAIL_ENABLED")"}
+    {"name":"WELCOME_MAIL_ENABLED","value":"$(json_escape "$WELCOME_MAIL_ENABLED")"},
+    {"name":"APP_ANDROID_LATEST","value":"$(json_escape "$APP_ANDROID_LATEST")"},
+    {"name":"APP_ANDROID_MINIMUM","value":"$(json_escape "$APP_ANDROID_MINIMUM")"},
+    {"name":"APP_IOS_LATEST","value":"$(json_escape "$APP_IOS_LATEST")"},
+    {"name":"APP_IOS_MINIMUM","value":"$(json_escape "$APP_IOS_MINIMUM")"}
   ]
 }
 JSON

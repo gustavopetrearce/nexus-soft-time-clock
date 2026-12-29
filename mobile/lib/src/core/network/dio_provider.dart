@@ -7,6 +7,9 @@ import '../storage/device_identity_store.dart';
 import '../storage/secure_token_store.dart';
 import 'session_events.dart';
 
+/// Versiones publicadas de la app: público, se consulta también sin sesión.
+const appVersionPath = '/app-version';
+
 /// Cliente Dio con interceptores de sesión:
 /// - `onRequest` adjunta el Bearer JWT (excepto en los endpoints de auth) y el identificador
 ///   del dispositivo, que el servidor guarda en la bitacora (RN-60) y usa para el device
@@ -29,7 +32,9 @@ final dioProvider = Provider<Dio>((ref) {
     ),
   );
 
+  // Los que no llevan sesión: ni Bearer ni renovación ante un 401.
   bool isAuthEndpoint(String path) =>
+      path == appVersionPath ||
       path.contains('/auth/login') ||
       path.contains('/auth/refresh') ||
       path.contains('/auth/logout');

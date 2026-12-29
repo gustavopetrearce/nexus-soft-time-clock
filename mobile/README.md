@@ -67,3 +67,23 @@ flutter build ipa --flavor dev    # TestFlight de la app DEV
 
 Cuando se habilite Firebase, cada flavor llevará su `google-services.json` en
 `android/app/src/<flavor>/`.
+
+
+## Aviso de nueva versión
+
+Al abrir la app (y al volver tras 10 minutos fuera) se consulta `GET /api/v1/app-version` y se
+compara con la versión instalada (`lib/src/features/app_update/`). Sin red no avisa ni bloquea.
+
+Se configura con variables del backend, sin publicar la app. Vacías = sin aviso:
+
+| Variable | Efecto en las versiones anteriores a ese número |
+|---|---|
+| `APP_ANDROID_LATEST`, `APP_IOS_LATEST` | «Hay una nueva versión», con **Actualizar** y **Después** (hasta mañana) |
+| `APP_ANDROID_MINIMUM`, `APP_IOS_MINIMUM` | «Actualiza la app para continuar»: no pueden checar hasta actualizar |
+
+Al publicar: subir `version:` en `pubspec.yaml`, esperar a que la versión **ya se pueda descargar**
+en esa tienda y solo entonces cambiar su variable y redesplegar el backend. En producción van en las
+variables del stack de Portainer; en dev, en las variables de GitHub Actions (el deploy reemplaza
+las del stack). La mínima, solo para fallos graves.
+
+La app dev también abre la ficha de producción: la dev no está en las tiendas.

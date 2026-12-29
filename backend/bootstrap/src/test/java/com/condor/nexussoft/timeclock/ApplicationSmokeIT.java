@@ -60,6 +60,13 @@ class ApplicationSmokeIT {
     }
 
     @Test
+    void versionDeLaApp_seConsultaSinSesion() {
+        ResponseEntity<String> version = restTemplate.getForEntity("/api/v1/app-version", String.class);
+        assertThat(version.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(version.getBody()).contains("play.google.com", "apps.apple.com");
+    }
+
+    @Test
     void healthEndpoint_estaUp() {
         ResponseEntity<String> health = restTemplate.getForEntity("/actuator/health", String.class);
         assertThat(health.getStatusCode().is2xxSuccessful()).isTrue();

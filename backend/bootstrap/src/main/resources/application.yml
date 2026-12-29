@@ -73,6 +73,20 @@ notice-mail:
   from: ${MAIL_FROM:Nexus Time <no-reply@localhost>}
   portal-url: ${PUBLIC_BASE_URL:}
 
+# Aviso de nueva versión en la app (GET /api/v1/app-version). `latest` = publicada en la tienda:
+# las anteriores ven un aviso que se puede posponer. `minimum` = la más antigua admitida: las
+# anteriores no pueden usar la app hasta actualizar. Vacías = sin aviso. Van por tienda porque
+# Google y Apple no publican a la vez: se cambian DESPUÉS de que la versión ya se pueda descargar.
+app-version:
+  android:
+    latest: ${APP_ANDROID_LATEST:}
+    minimum: ${APP_ANDROID_MINIMUM:}
+    url: ${welcome-mail.android-url}
+  ios:
+    latest: ${APP_IOS_LATEST:}
+    minimum: ${APP_IOS_MINIMUM:}
+    url: ${welcome-mail.ios-url}
+
 server:
   port: ${SERVER_PORT:8080}
   forward-headers-strategy: framework   # respeta X-Forwarded-* tras NGINX (TLS termination)
