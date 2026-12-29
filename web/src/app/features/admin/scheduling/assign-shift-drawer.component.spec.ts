@@ -133,6 +133,26 @@ describe('AssignShiftDrawerComponent · varios colaboradores', () => {
       expect(host.textContent).not.toContain('Se empalma con');
     });
 
+    it('el aviso de empalme queda a la vista aunque el formulario esté desplazado', () => {
+      const { fixture, component, service, host, click } = conAsignacion();
+      service.updateAssignment.and.returnValue(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'SHIFT_OVERLAP', detail: 'Se empalma con «Vespertino»' } })),
+      );
+      const body = host.querySelector<HTMLElement>('#asignar-turno')!;
+      body.style.cssText = 'display: block; height: 200px; overflow-y: auto';
+      click('[aria-label^="Editar asignación:"]');
+      body.scrollTop = body.scrollHeight;
+      expect(body.scrollTop).toBeGreaterThan(200);
+
+      component['save']();
+      fixture.detectChanges();
+
+      const alert = host.querySelector('.nx-aviso--error')!.getBoundingClientRect();
+      const view = body.getBoundingClientRect();
+      expect(alert.top).toBeGreaterThanOrEqual(view.top - 1);
+      expect(alert.top).toBeLessThan(view.bottom);
+    });
+
     it('eliminar avisa de los reportes, y solo al confirmar borra y recarga la lista', () => {
       const { fixture, service, click } = conAsignacion();
       const open = confirmar(fixture, false);
