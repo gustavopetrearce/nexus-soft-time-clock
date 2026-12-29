@@ -115,6 +115,11 @@ jobs:
           MAIL_SMTP_STARTTLS: ${{ vars.MAIL_SMTP_STARTTLS }}
           MAIL_FROM: ${{ vars.MAIL_FROM }}
           WELCOME_MAIL_ENABLED: ${{ vars.WELCOME_MAIL_ENABLED }}
+          # Aviso de nueva versión en la app móvil. Vacías = sin aviso.
+          APP_ANDROID_LATEST: ${{ vars.APP_ANDROID_LATEST }}
+          APP_ANDROID_MINIMUM: ${{ vars.APP_ANDROID_MINIMUM }}
+          APP_IOS_LATEST: ${{ vars.APP_IOS_LATEST }}
+          APP_IOS_MINIMUM: ${{ vars.APP_IOS_MINIMUM }}
         run: |
           set -euo pipefail
           # En push automático no hay "inputs" (solo existen en workflow_dispatch): por

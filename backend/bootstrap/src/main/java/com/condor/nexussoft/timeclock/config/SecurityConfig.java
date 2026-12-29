@@ -38,6 +38,8 @@ public class SecurityConfig {
                     "/api/v1/auth/logout",
                     "/api/v1/oauth/token",
                     "/api/v1/ping",
+                    // La app pregunta qué versión hay antes de iniciar sesión (AppVersionController).
+                    "/api/v1/app-version",
                     // Pantalla del QR rotativo de una sede (V41): no inicia sesión; la protege la
                     // clave de la URL (QrDisplayController).
                     "/api/v1/qr-display/*",

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/i18n/l10n.dart';
 import '../core/i18n/locale_controller.dart';
 import '../core/theme/theme_mode_controller.dart';
+import '../features/app_update/app_update_gate.dart';
 import 'app_resume.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -27,7 +28,7 @@ class NexusTimeClockApp extends ConsumerWidget {
       themeMode: ref.watch(themeModeControllerProvider),
       scrollBehavior: const NxScrollBehavior(),
       routerConfig: router,
-      builder: (context, child) => AppResume(child: child!),
+      builder: (context, child) => AppUpdateGate(child: AppResume(child: child!)),
       locale: ref.watch(localeControllerProvider),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
