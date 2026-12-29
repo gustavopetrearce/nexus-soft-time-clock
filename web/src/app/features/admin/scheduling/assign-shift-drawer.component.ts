@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -72,8 +72,8 @@ interface ShiftOption extends Shift {
 
     <form class="nx-capa__cuerpo nx-scroll" nxScroll id="asignar-turno" [formGroup]="form" (ngSubmit)="save()" novalidate aria-live="polite">
       <app-loading-bar [active]="loading()" />
-      @if (rangeInvalid()) { <app-alert tone="error">{{ 'scheduling.rangeInvalid' | transloco }}</app-alert> }
-      @if (problem()) { <app-alert tone="error">{{ problem() }}</app-alert> }
+      @if (rangeInvalid()) { <app-alert #rangeAlert tone="error">{{ 'scheduling.rangeInvalid' | transloco }}</app-alert> }
+      @if (problem()) { <app-alert #problemAlert tone="error">{{ problem() }}</app-alert> }
 
       @if (editing(); as a) {
         <app-alert>{{ 'scheduling.editingAssignment' | transloco: { name: assignmentLabel(a) } }}</app-alert>
@@ -205,6 +205,8 @@ export class AssignShiftDrawerComponent {
   private readonly formDir = viewChild.required(FormGroupDirective);
   private readonly shiftSelect = viewChild.required<MatSelect>('shiftSelect');
   private readonly listTitle = viewChild.required<ElementRef<HTMLElement>>('listTitle');
+  private readonly rangeAlert = viewChild<unknown, ElementRef<HTMLElement>>('rangeAlert', { read: ElementRef });
+  private readonly problemAlert = viewChild<unknown, ElementRef<HTMLElement>>('problemAlert', { read: ElementRef });
 
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
@@ -281,6 +283,8 @@ export class AssignShiftDrawerComponent {
   });
 
   constructor() {
+    // El aviso va arriba del formulario: con el cuerpo desplazado hasta los días no se vería.
+    effect(() => this.problemAlert()?.nativeElement.scrollIntoView({ block: 'nearest' }));
     debouncedSearch(this.userSearch.valueChanges)
       .pipe(
         switchMap((term) => this.directory.employees(term, 50).pipe(catchError(() => of(null)))),
@@ -411,6 +415,8 @@ export class AssignShiftDrawerComponent {
   protected save(): void {
     if (this.form.invalid || this.rangeInvalid()) {
       this.form.markAllAsTouched();
+      // Solo al guardar: mientras se escriben las fechas no se mueve la vista.
+      this.rangeAlert()?.nativeElement.scrollIntoView({ block: 'nearest' });
       return;
     }
     const raw = this.form.getRawValue();
