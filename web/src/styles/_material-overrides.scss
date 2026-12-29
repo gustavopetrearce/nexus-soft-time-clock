@@ -170,6 +170,9 @@ body {
 /* Diálogo: velo del sistema. */
 .cdk-overlay-dark-backdrop { background: var(--nx-color-overlay-scrim); }
 .mat-mdc-dialog-container .mat-mdc-dialog-title { padding-top: var(--nx-space-6); }
+/* El tope de Material es 100 % de un panel sin alto definido y no se aplica: un diálogo largo se salía
+   de la ventana sin poder desplazarse. En unidades de ventana lo heredan contenedor y superficie. */
+.cdk-overlay-pane.mat-mdc-dialog-panel { max-height: calc(100dvh - 2 * var(--nx-space-4)); }
 
 /* Toolbar: alto space-16, superficie elevada; la sombra aparece al desplazar (clase is-raised). */
 .mat-toolbar {
