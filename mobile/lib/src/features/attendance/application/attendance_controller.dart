@@ -190,6 +190,16 @@ class AttendanceController extends Notifier<AttendanceUiState> {
     }
   }
 
+  /// Envío en segundo plano (al volver a la app y cada minuto): sin avisos ni indicador de carga.
+  Future<void> autoSync() async {
+    await _refreshCount();
+    final before = state.pendingCount;
+    if (before == 0 || state.busy) return;
+    await ref.read(attendanceSyncServiceProvider).syncPending(automatic: true);
+    await _refreshCount();
+    if (state.pendingCount < before) ref.invalidate(todayAttendanceProvider);
+  }
+
   Future<void> _refreshCount() async {
     final status = await ref.read(appDatabaseProvider).queueStatus();
     state = AttendanceUiState(

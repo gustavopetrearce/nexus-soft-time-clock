@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/i18n/l10n.dart';
 import '../../../core/ui/nx_ui.dart';
+import '../../auth/data/auth_repository.dart';
 import '../../vacations/presentation/vacations_screen.dart' show vacationStatusLabel;
 import '../application/admin_vacations_controller.dart';
 import '../domain/admin_vacation_models.dart';
@@ -18,7 +19,14 @@ class AdminVacationsScreen extends ConsumerWidget {
     final state = ref.watch(adminVacationsControllerProvider);
     final controller = ref.read(adminVacationsControllerProvider.notifier);
     final l10n = context.l10n;
-    final failed = state.error == AdminVacationsError.load && state.items.isEmpty && !state.loading;
+    // Las propias no se listan: el servidor no deja decidirlas (403 SELF_DECISION). Se quitan aquí y
+    // no en el controlador para que «Cargar más» siga contando con el total del servidor.
+    final myId = ref.watch(meProvider).valueOrNull?.userId;
+    final items = [
+      for (final r in state.items)
+        if (myId == null || r.userId != myId) r,
+    ];
+    final failed = state.error == AdminVacationsError.load && items.isEmpty && !state.loading;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.homeApproveVacationsTitle)),
@@ -45,15 +53,16 @@ class AdminVacationsScreen extends ConsumerWidget {
                   retryLabel: l10n.commonRetry,
                   onRetry: controller.load,
                 )
-              else if (state.items.isEmpty && !state.loading)
+              else if (items.isEmpty && !state.loading && (state.items.isEmpty || !state.hasMore))
                 NxEstadoVacio(icon: Icons.beach_access_outlined, title: l10n.adminVacationsEmpty)
               else if (state.items.isNotEmpty) ...[
-                NxLista(
-                  children: [
-                    for (final r in state.items)
-                      _RequestTile(request: r, onTap: () => _openDetail(context, r, controller)),
-                  ],
-                ),
+                if (items.isNotEmpty)
+                  NxLista(
+                    children: [
+                      for (final r in items)
+                        _RequestTile(request: r, onTap: () => _openDetail(context, r, controller)),
+                    ],
+                  ),
                 if (state.error == AdminVacationsError.loadMore)
                   NxAviso(tone: NxTone.error, message: l10n.adminVacationsLoadMoreError),
                 if (state.hasMore)

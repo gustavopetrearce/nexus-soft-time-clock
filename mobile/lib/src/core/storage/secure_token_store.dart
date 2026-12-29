@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../features/auth/domain/auth_models.dart';
+import 'secure_read.dart';
 
 /// Almacenamiento seguro de tokens (Keychain/Keystore) — nunca en texto plano (RNF-08).
 class SecureTokenStore {
@@ -27,9 +28,9 @@ class SecureTokenStore {
     await _storage.write(key: _refreshKey, value: tokens.refreshToken);
   }
 
-  Future<String?> accessToken() async => _accessCache ??= await _storage.read(key: _accessKey);
+  Future<String?> accessToken() async => _accessCache ??= await readOrDiscard(_storage, _accessKey);
 
-  Future<String?> refreshToken() async => _refreshCache ??= await _storage.read(key: _refreshKey);
+  Future<String?> refreshToken() async => _refreshCache ??= await readOrDiscard(_storage, _refreshKey);
 
   Future<void> clear() async {
     _accessCache = null;

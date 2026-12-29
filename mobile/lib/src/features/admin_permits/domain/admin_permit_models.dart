@@ -2,9 +2,10 @@ import '../../permits/domain/permit_models.dart';
 
 /// Solicitud de permiso en la bandeja de aprobación: el permiso más quién lo pidió.
 class AdminPermit {
-  const AdminPermit({required this.permit, required this.userName, this.employeeCode});
+  const AdminPermit({required this.permit, required this.userName, this.userId, this.employeeCode});
 
   final MyPermit permit;
+  final String? userId;
   final String userName;
   final String? employeeCode;
 
@@ -13,6 +14,7 @@ class AdminPermit {
 
   factory AdminPermit.fromJson(Map<String, dynamic> j) => AdminPermit(
         permit: MyPermit.fromJson(j),
+        userId: j['userId'] as String?,
         userName: (j['userName'] as String?)?.trim().isNotEmpty == true ? j['userName'] as String : '—',
         employeeCode: j['employeeCode'] as String?,
       );

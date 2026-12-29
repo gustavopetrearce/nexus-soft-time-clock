@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:uuid/uuid.dart';
 
+import 'secure_read.dart';
+
 /// Identidad estable del dispositivo para device binding (RF-28, RN-27).
 ///
 /// Genera y persiste un identificador propio la primera vez (get-or-create) en el
@@ -33,20 +35,24 @@ class DeviceIdentityStore {
   static const _deviceIdKey = 'nexus.deviceId';
   static const _uuid = Uuid();
 
-  DeviceIdentity? _cache;
+  Future<DeviceIdentity>? _current;
 
-  /// Devuelve la identidad del dispositivo, creándola la primera vez.
-  Future<DeviceIdentity> current() async {
-    if (_cache != null) return _cache!;
+  /// Devuelve la identidad del dispositivo, creándola la primera vez. Las llamadas simultáneas
+  /// comparten la misma lectura: por separado, cada una crearía un identificador distinto.
+  Future<DeviceIdentity> current() => _current ??= _load().onError<Object>((e, stack) {
+        _current = null;
+        Error.throwWithStackTrace(e, stack);
+      });
 
-    var deviceId = await _storage.read(key: _deviceIdKey);
+  Future<DeviceIdentity> _load() async {
+    var deviceId = await readOrDiscard(_storage, _deviceIdKey);
     if (deviceId == null || deviceId.isEmpty) {
       deviceId = _uuid.v4();
       await _storage.write(key: _deviceIdKey, value: deviceId);
     }
 
     final info = await _readInfo();
-    return _cache = DeviceIdentity(
+    return DeviceIdentity(
       deviceId: deviceId,
       platform: info.$1,
       model: info.$2,

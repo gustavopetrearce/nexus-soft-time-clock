@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/i18n/locale_controller.dart';
 import '../../../core/network/session_events.dart';
 import '../../../core/storage/secure_token_store.dart';
 import '../../admin_permits/application/admin_permits_controller.dart';
@@ -68,6 +69,13 @@ class AuthController extends Notifier<AuthState> {
       // splash (`unknown`): se trata como sesión ausente y se va a login.
       refreshToken = null;
     }
+    if (refreshToken != null) {
+      try {
+        await _claimQueue(await ref.read(secureTokenStoreProvider).accessToken());
+      } catch (_) {
+        // No poder anotar de quién es la cola no cierra una sesión válida.
+      }
+    }
     state = AuthState(
       status: refreshToken != null
           ? AuthStatus.authenticated
@@ -75,10 +83,25 @@ class AuthController extends Notifier<AuthState> {
     );
   }
 
+  static const _queueOwnerKey = 'session.queueOwner';
+
+  /// La cola es del dispositivo y sobrevive a una sesión terminada por el servidor o a tokens
+  /// ilegibles: se conserva si vuelve a entrar la misma persona y se vacía si entra otra.
+  Future<void> _claimQueue(String? accessToken) async {
+    final userId = userIdFromToken(accessToken);
+    if (userId == null) return;
+    final prefs = ref.read(sharedPreferencesProvider);
+    final owner = prefs.getString(_queueOwnerKey);
+    if (owner == userId) return;
+    if (owner != null) await ref.read(appDatabaseProvider).clearAll();
+    await prefs.setString(_queueOwnerKey, userId);
+  }
+
   Future<void> login(Credentials credentials) async {
     state = state.copyWith(loading: true);
     try {
-      await ref.read(authRepositoryProvider).login(credentials);
+      final tokens = await ref.read(authRepositoryProvider).login(credentials);
+      await _claimQueue(tokens.accessToken);
       state = const AuthState(status: AuthStatus.authenticated);
     } catch (e) {
       final locked = e is DioException && e.response?.statusCode == 423;
@@ -90,6 +113,8 @@ class AuthController extends Notifier<AuthState> {
   }
 
   Future<void> logout() async {
+    // `loading` detiene el envío automático: no debe empezar otro mientras se cierra la sesión.
+    state = state.copyWith(loading: true);
     // 1. Best-effort: intentar vaciar la cola offline mientras el token aún es válido,
     //    para no perder marcaciones que sí tienen red. Offline no debe romper el logout.
     try {
@@ -112,9 +137,11 @@ class AuthController extends Notifier<AuthState> {
   /// Sesión terminada por el servidor (refresh token inválido/expirado/reuso). A diferencia
   /// de [logout], no intenta hablar con el backend —el token ya no sirve— ni sincronizar la
   /// cola: solo limpia el estado local y vuelve a `unauthenticated` para redirigir a login.
+  /// Los registros sin enviar se conservan para cuando la misma persona vuelva a entrar.
   Future<void> sessionExpired() async {
+    // Un 401 rezagado de la sesión anterior no debe borrar los tokens de un inicio en curso.
+    if (!state.isAuthenticated) return;
     await ref.read(secureTokenStoreProvider).clear();
-    await ref.read(appDatabaseProvider).clearAll();
     // Categorías de descanso cacheadas para fichar sin red: son de la empresa del usuario saliente.
     await ref.read(breakTypeServiceProvider).clearCache();
     _clearUserScopedState();
